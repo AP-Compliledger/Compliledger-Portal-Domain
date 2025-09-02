@@ -1,0 +1,298 @@
+const PROD_FALLBACK = 'https://poc-production-4050.up.railway.app';
+export const BASE_URL =
+  (import.meta.env.VITE_API_BASE_URL && import.meta.env.VITE_API_BASE_URL.trim()) ||
+  PROD_FALLBACK;
+
+// --------------------
+// Types (from backend docs)
+// --------------------
+export interface ApiError { detail: string | { msg: string; type: string; loc?: (string|number)[] }[] }
+
+// Artifacts
+export interface UploadArtifactResponse {
+  artifact_id: string;
+  artifact_hash: string;
+  type: 'sbom' | 'smart_contract' | string;
+  status: string;
+  filename: string;
+  dependencies_count?: number;
+}
+export interface ProfileItem { id: string; name: string; description: string; controls_count: number }
+export interface ProfilesResponse { profiles: ProfileItem[] }
+export interface ArtifactsListResponse { artifacts: ArtifactListItem[]; count: number }
+export interface ArtifactListItem { artifact_id: string; type: 'sbom'|'smart_contract'|string; filename: string; hash: string; description?: string }
+export interface ArtifactDetailsResponse extends ArtifactListItem { created_at?: string; size_bytes?: number; format?: string }
+
+// Verification
+export interface SubmitVerificationResponse { verification_request_id: string; status: 'submitted'|string; artifact_hash: string }
+export interface VerificationStatusResponse {
+  request_id?: string;
+  artifact_hash?: string;
+  status: 'pending'|'completed'|'failed'|'unknown'|string;
+  progress?: number;
+  created_at?: string;
+  updated_at?: string;
+  completed_at?: string | null;
+  blockchain_txn_id?: string | null;
+  oscal_cid?: string | null;
+  registry_app_id?: number | string | null;
+  status_code?: 0 | 1 | 2;
+}
+export interface DownloadLinksResponse { download_links: { all?: string; component_definition?: string; assessment_plan?: string; assessment_results?: string; poam?: string } }
+export interface ReportsResponse {
+  artifact_hash: string;
+  verified?: { directory_cid: string; directory_url: string; component_definition?: string; assessment_plan?: string; assessment_results?: string; poam?: string };
+  initial?: ReportsResponse['verified'];
+}
+export interface BlockchainIntegrationResponse {
+  request_id: string;
+  status: 'success' | 'error';
+  artifact_hash: string;
+  profile_id: string;
+  oscal_cid?: string;
+  oscal_url?: string;
+  registry_app_id?: number | string;
+  oracle_app_id?: number | string;
+  registry_tx_id?: string;
+  registry_tx_url?: string;
+  oracle_tx_id?: string;
+  oracle_tx_url?: string;
+  compliance_score?: number;
+  message?: string;
+}
+
+// IPFS
+export interface IpfsPinResponse { cid: string; url: string; alt_url?: string }
+export interface IpfsResolveResponse { cid: string; url: string; alt_url: string }
+
+// Controls
+export interface ControlItem { id: string; title: string; category: string; criticality: 'low'|'medium'|'high'|string }
+export interface ControlsListResponse { items: ControlItem[]; total: number }
+export interface ControlFamily { key: string; count: number }
+export interface ControlFamiliesResponse { families: ControlFamily[] }
+export interface RecommendedControl extends ControlItem { relevance_score: number }
+export interface ControlsRecommendResponse { items: RecommendedControl[]; total: number }
+
+// Auditor
+export interface AuditorSearchItem { artifact_hash: string; company_name?: string; verification_id?: string; profile_id?: string; status?: string; created_at?: string }
+export interface AuditorSearchResponse { items: AuditorSearchItem[]; total?: number }
+export interface AuditorStatusResponse { artifact_hash: string; registry_app_id: number | string; status_code: 0|1|2; status: string }
+export interface AuditorVerifyResponse { verified: boolean; artifact_hash: string; blockchain_proof?: { registry_tx_id?: string; oracle_tx_id?: string; network?: string }; oscal_documents?: { component_definition?: string; assessment_plan?: string; assessment_results?: string; poam?: string } }
+export interface AuditorOscalResponse { urls: { component_definition?: string; assessment_plan?: string; assessment_results?: string; poam?: string } }
+export interface AuditTrailEvent { id: string; timestamp: string; action: string; metadata?: Record<string, unknown> }
+export interface AuditTrailResponse { company_id: string; history: AuditTrailEvent[]; compliance_trend?: number[]; verifications?: string[] }
+
+// --------------------
+// Core request helpers
+// --------------------
+async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), 20000);
+  try {
+    const url = `${BASE_URL}${path}`;
+    const method = (init?.method || 'GET').toUpperCase();
+    try {
+      const bodyPreview = init?.body ? (typeof init.body === 'string' ? `${init.body.length}b` : 'body') : '—';
+      // eslint-disable-next-line no-console
+      console.debug('[api] request', { method, path, url, body: bodyPreview });
+    } catch {}
+
+    const res = await fetch(url, {
+      headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+      signal: controller.signal,
+      ...init,
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      // eslint-disable-next-line no-console
+      console.error('[api] response error', { method, path, status: res.status, statusText: res.statusText, body: text.slice(0, 500) });
+      throw new Error(`${res.status} ${res.statusText}${text ? `: ${text}` : ''}`);
+    }
+    const ct = res.headers.get('content-type') || '';
+    const out = (ct.includes('application/json') ? (await res.json()) : (await res.text())) as T;
+    try {
+      // eslint-disable-next-line no-console
+      console.debug('[api] response ok', { method, path, status: res.status, ct });
+    } catch {}
+    return out;
+  } finally {
+    clearTimeout(id);
+  }
+}
+
+async function reqForm<T>(path: string, form: FormData, init?: RequestInit): Promise<T> {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), 30000);
+  try {
+    const url = `${BASE_URL}${path}`;
+    try {
+      // eslint-disable-next-line no-console
+      console.debug('[api] request(form)', { method: 'POST', path, url });
+    } catch {}
+    const res = await fetch(url, {
+      method: 'POST',
+      body: form,
+      signal: controller.signal,
+      ...(init || {}),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      // eslint-disable-next-line no-console
+      console.error('[api] response error(form)', { path, status: res.status, statusText: res.statusText, body: text.slice(0, 500) });
+      throw new Error(`${res.status} ${res.statusText}${text ? `: ${text}` : ''}`);
+    }
+    try {
+      // eslint-disable-next-line no-console
+      console.debug('[api] response ok(form)', { path, status: res.status });
+    } catch {}
+    return (await res.json()) as T;
+  } finally {
+    clearTimeout(id);
+  }
+}
+
+async function reqUrlEncoded<T>(path: string, body: Record<string, string>, init?: RequestInit): Promise<T> {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), 20000);
+  try {
+    const url = `${BASE_URL}${path}`;
+    const payload = new URLSearchParams(body).toString();
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...(init?.headers || {}) },
+      body: payload,
+      signal: controller.signal,
+      ...(init || {}),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      // eslint-disable-next-line no-console
+      console.error('[api] response error(urlencoded)', { path, status: res.status, statusText: res.statusText, body: text.slice(0, 500) });
+      throw new Error(`${res.status} ${res.statusText}${text ? `: ${text}` : ''}`);
+    }
+    return (await res.json()) as T;
+  } finally {
+    clearTimeout(id);
+  }
+}
+
+// --------------------
+// Artifacts endpoints
+// --------------------
+export const artifactsApi = {
+  upload: (file: File, description?: string) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    if (description) fd.append('description', description);
+    return reqForm<UploadArtifactResponse>(`/api/v1/artifacts/upload`, fd);
+  },
+  list: () => req<ArtifactsListResponse>(`/api/v1/artifacts/`),
+  details: (artifact_id: string) => req<ArtifactDetailsResponse>(`/api/v1/artifacts/${artifact_id}`),
+  profiles: () => req<ProfilesResponse>(`/api/v1/artifacts/profiles`),
+  baselines: () => req<ProfilesResponse>(`/api/baselines`), // alias
+};
+
+// --------------------
+// Verification endpoints
+// --------------------
+export const verificationApi = {
+  // Company portal flow (alias submit)
+  submit: (artifact_id: string, profile_id: string, wallet_address: string) =>
+    reqUrlEncoded<SubmitVerificationResponse>(`/api/verify`, { artifact_id, profile_id, wallet_address }),
+
+  // Versioned endpoints
+  statusByRequest: (request_id: string) => req<VerificationStatusResponse>(`/api/v1/verification/${request_id}/status`),
+  downloadByRequest: (request_id: string) => req<DownloadLinksResponse>(`/api/v1/verification/${request_id}/download`),
+  resultsByRequest: (request_id: string) => req<any>(`/api/v1/verification/${request_id}/results`),
+
+  // On-chain status and reports by artifact hash
+  status: (artifact_hash: string) => req<AuditorStatusResponse>(`/api/v1/verification/status/${artifact_hash}`),
+  reports: (artifact_hash: string) => req<ReportsResponse>(`/api/v1/verification/reports/${artifact_hash}`),
+
+  // Full blockchain integration
+  blockchainIntegration: (payload: {
+    artifact_data: {
+      hash: string; name: string; description?: string; type: string; format?: string; content?: string; analysis_results?: Record<string, unknown>
+    };
+    profile_id: string;
+    skip_oracle?: boolean;
+  }) => req<BlockchainIntegrationResponse>(`/api/v1/verification/blockchain-integration`, { method: 'POST', body: JSON.stringify(payload) }),
+
+  submitByArtifact: (artifact_id: string, profile_id: string, skipOracle = false) =>
+    req<BlockchainIntegrationResponse>(
+      `/api/v1/verification/blockchain-integration/by-artifact/${artifact_id}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profile_id, skip_oracle: skipOracle }),
+      }
+    ),
+};
+
+// --------------------
+// IPFS endpoints
+// --------------------
+export const ipfsApi = {
+  pinJson: (name: string, artifact_hash: string, data: unknown) =>
+    req<IpfsPinResponse>(`/api/v1/ipfs/pin-json`, { method: 'POST', body: JSON.stringify({ name, artifact_hash, data }) }),
+  pinFile: (file: File, artifact_hash: string, name?: string) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('artifact_hash', artifact_hash);
+    if (name) fd.append('name', name);
+    return reqForm<IpfsPinResponse>(`/api/v1/ipfs/pin-file`, fd);
+  },
+  resolve: (cid: string) => req<IpfsResolveResponse>(`/api/v1/ipfs/resolve/${cid}`),
+};
+
+// --------------------
+// Controls endpoints
+// --------------------
+export const controlsApi = {
+  families: () => req<ControlFamiliesResponse>(`/api/v1/controls/families`),
+  list: (params?: { family?: string; limit?: number; q?: string; field?: string }) => {
+    const p = params || {};
+    const q = new URLSearchParams();
+    if (p.family) q.set('family', p.family);
+    if (p.limit != null) q.set('limit', String(p.limit));
+    if (p.q) q.set('q', p.q);
+    if (p.field) q.set('field', p.field);
+    const qs = q.toString();
+    return req<ControlsListResponse>(`/api/v1/controls${qs ? `?${qs}` : ''}`);
+  },
+  recommend: (artifact_text: string, limit = 5) =>
+    req<ControlsRecommendResponse>(`/api/v1/controls/recommend`, { method: 'POST', body: JSON.stringify({ artifact_text, limit }) }),
+};
+
+// --------------------
+// Auditor endpoints
+// --------------------
+export const auditorApi = {
+  // On-chain status lookup
+  status: (artifact_hash: string) => req<AuditorStatusResponse>(`/api/v1/auditor/status/${artifact_hash}`),
+
+  // Verification summary (may be mock upstream if backend not fully wired)
+  verify: (artifact_hash: string) => req<AuditorVerifyResponse>(`/api/v1/auditor/verify/${artifact_hash}`),
+
+  // Search
+  search: (params: { control_id?: string; artifact_hash?: string; company_name?: string; from_date?: string; to_date?: string; page?: number; page_size?: number }) => {
+    const q = new URLSearchParams();
+    Object.entries(params || {}).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && `${v}` !== '') q.set(k, String(v));
+    });
+    const qs = q.toString();
+    return req<AuditorSearchResponse>(`/api/v1/auditor/search${qs ? `?${qs}` : ''}`);
+  },
+
+  // OSCAL links by verification id
+  oscal: (verification_id: string) => req<AuditorOscalResponse>(`/api/v1/auditor/oscal/${verification_id}`),
+
+  // Audit trail export
+  auditTrail: (company_id: string) => req<AuditTrailResponse>(`/api/v1/auditor/audit-trail/${company_id}`),
+
+  // Existing attestations endpoints (keeping for compatibility if used elsewhere)
+  reports: (artifact_hash: string) => req<ReportsResponse>(`/api/v1/auditor/reports/${artifact_hash}`),
+  attest: (body: { artifact_hash: string; auditor_id?: string; statement: string; evidence_url?: string; status?: string }) =>
+    req<{ status: string; attestation: unknown }>(`/api/v1/auditor/attestations`, { method: 'POST', body: JSON.stringify(body) }),
+  listAttestations: (artifact_hash: string) => req<{ artifact_hash: string; count: number; items: unknown[] }>(`/api/v1/auditor/attestations/${artifact_hash}`),
+};
