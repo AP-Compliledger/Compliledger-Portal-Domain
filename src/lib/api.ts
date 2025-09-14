@@ -43,6 +43,8 @@ export interface ReportsResponse {
   artifact_hash: string;
   verified?: { directory_cid: string; directory_url: string; component_definition?: string; assessment_plan?: string; assessment_results?: string; poam?: string };
   initial?: ReportsResponse['verified'];
+  // Some environments return a combined bundle directory alongside verified/initial
+  bundle?: ReportsResponse['verified'];
 }
 export interface BlockchainIntegrationResponse {
   request_id: string;
@@ -51,6 +53,9 @@ export interface BlockchainIntegrationResponse {
   profile_id: string;
   oscal_cid?: string;
   oscal_url?: string;
+  // Some environments also return a bundle directory of OSCAL outputs
+  oscal_bundle_cid?: string;
+  oscal_bundle_url?: string;
   registry_app_id?: number | string;
   oracle_app_id?: number | string;
   registry_tx_id?: string;
@@ -59,6 +64,44 @@ export interface BlockchainIntegrationResponse {
   oracle_tx_url?: string;
   compliance_score?: number;
   message?: string;
+}
+
+// Composite poll-friendly verification summary
+export interface VerificationSummaryResponse {
+  artifact_hash: string;
+  request_id?: string;
+  overall_status?: string;
+  steps?: Array<{
+    name: string;
+    status: string;
+    // optional step-specific data
+    score?: number;
+    controls_passed?: number;
+    controls_failed?: number;
+    initial_oscal_cid?: string;
+    verified_oscal_cid?: string;
+    initial_oscal_url?: string;
+    verified_oscal_url?: string;
+    registry_tx_id?: string | null;
+    registry_tx_url?: string | null;
+    oracle_tx_id?: string | null;
+    oracle_tx_url?: string | null;
+  }>;
+  ai?: { score?: number; controls_passed?: number; controls_failed?: number };
+  oscal?: {
+    initial_cid?: string; initial_url?: string;
+    verified_cid?: string; verified_url?: string;
+    bundle_cid?: string; bundle_url?: string;
+    children?: unknown[];
+  };
+  chain?: {
+    registry_app_id?: number | string;
+    oracle_app_id?: number | string;
+    registry_tx_id?: string | null; registry_tx_url?: string | null;
+    oracle_tx_id?: string | null; oracle_tx_url?: string | null;
+    onchain_status?: string | null;
+  };
+  updated_at?: string;
 }
 
 // IPFS
@@ -105,9 +148,9 @@ export async function supabaseGuard<T>(
 // --------------------
 // Core request helpers
 // --------------------
-async function req<T>(path: string, init?: RequestInit): Promise<T> {
+async function req<T>(path: string, init?: (RequestInit & { suppressErrorLog?: boolean; timeoutMs?: number })): Promise<T> {
   const controller = new AbortController();
-  const id = setTimeout(() => controller.abort(), 20000);
+  const id = setTimeout(() => controller.abort(), init?.timeoutMs ?? 20000);
   try {
     const url = `${BASE_URL}${path}`;
     const method = (init?.method || 'GET').toUpperCase();
@@ -125,7 +168,9 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
     if (!res.ok) {
       const text = await res.text().catch(() => '');
       // eslint-disable-next-line no-console
-      console.error('[api] response error', { method, path, status: res.status, statusText: res.statusText, body: text.slice(0, 500) });
+      if (!init?.suppressErrorLog) {
+        console.error('[api] response error', { method, path, status: res.status, statusText: res.statusText, body: text.slice(0, 500) });
+      }
       throw new Error(`${res.status} ${res.statusText}${text ? `: ${text}` : ''}`);
     }
     const ct = res.headers.get('content-type') || '';
@@ -205,7 +250,27 @@ export const artifactsApi = {
   },
   list: () => req<ArtifactsListResponse>(`/api/v1/artifacts/`),
   details: (artifact_id: string) => req<ArtifactDetailsResponse>(`/api/v1/artifacts/${artifact_id}`),
-  profiles: () => req<ProfilesResponse>(`/api/v1/artifacts/profiles`),
+  profiles: async () => {
+    try {
+      return await req<ProfilesResponse>(`/api/v1/artifacts/profiles`, { suppressErrorLog: true });
+    } catch (e: any) {
+      const msg = String(e?.message || e);
+      // Fallback if profiles path is shadowed by /artifacts/{artifact_id} or not present
+      if (/\b404\b/.test(msg) || /Artifact not found/i.test(msg)) {
+        try {
+          return await req<ProfilesResponse>(`/api/baselines`, { suppressErrorLog: true });
+        } catch (e2: any) {
+          const msg2 = String(e2?.message || e2);
+          if (/\b404\b/.test(msg2) || /Not Found/i.test(msg2)) {
+            // Return empty list so UI uses local fallback without error noise
+            return { profiles: [] } as ProfilesResponse;
+          }
+          throw e2;
+        }
+      }
+      throw e;
+    }
+  },
   baselines: () => req<ProfilesResponse>(`/api/baselines`), // alias
 };
 
@@ -225,6 +290,7 @@ export const verificationApi = {
   // On-chain status and reports by artifact hash
   status: (artifact_hash: string) => req<AuditorStatusResponse>(`/api/v1/verification/status/${artifact_hash}`),
   reports: (artifact_hash: string) => req<ReportsResponse>(`/api/v1/verification/reports/${artifact_hash}`),
+  summary: (artifact_hash: string) => req<VerificationSummaryResponse>(`/api/v1/verification/summary/${artifact_hash}`),
 
   // Full blockchain integration
   blockchainIntegration: (payload: {
@@ -235,15 +301,40 @@ export const verificationApi = {
     skip_oracle?: boolean;
   }) => req<BlockchainIntegrationResponse>(`/api/v1/verification/blockchain-integration`, { method: 'POST', body: JSON.stringify(payload) }),
 
-  submitByArtifact: (artifact_id: string, profile_id: string, skipOracle = false) =>
-    req<BlockchainIntegrationResponse>(
-      `/api/v1/verification/blockchain-integration/by-artifact/${artifact_id}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profile_id, skip_oracle: skipOracle }),
+  submitByArtifact: async (artifact_id: string, profile_id: string, skipOracle = false) => {
+    // Primary contract in your environment: raw JSON string body (e.g., "default")
+    const base = `/api/v1/verification/blockchain-integration/by-artifact/${artifact_id}`;
+    try {
+      return await req<BlockchainIntegrationResponse>(
+        `${base}?v=1`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(profile_id),
+          timeoutMs: 90000,
+        }
+      );
+    } catch (e: any) {
+      const msg = String(e?.message || e);
+      // If server expects object instead (profile_id + skip_oracle), try that format
+      if (/\b400\b|\b415\b|\b422\b/.test(msg)) {
+        try {
+          return await req<BlockchainIntegrationResponse>(
+            `${base}?v=2`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ profile_id, skip_oracle: skipOracle }),
+              timeoutMs: 90000,
+            }
+          );
+        } catch (e2) {
+          throw e2;
+        }
       }
-    ),
+      throw e;
+    }
+  },
 };
 
 // --------------------

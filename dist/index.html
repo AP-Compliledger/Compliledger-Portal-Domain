@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>CompliLedger | OSCAL-Integrated On‑Chain SBOM Compliance</title>
     <meta name="description" content="CompliLedger is a PoC for AI‑assisted SBOM verification with OSCAL documents anchored on Algorand. Upload artifacts, run compliance analysis, and verify results on‑chain." />
     <meta name="author" content="CompliLedger" />
@@ -14,14 +14,16 @@
 
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="/placeholder.svg" />
-    <meta name="theme-color" content="#0ea5e9" />
+    <!-- Match browser chrome to site background in both themes -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f7f7" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c0d0e" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <script type="module" crossorigin src="/assets/index-BdUQnR8X.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-5aqVSXe8.css">
+    <script type="module" crossorigin src="/assets/index-BqJRGGy1.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-rTnHmA8z.css">
   </head>
 
   <body>
@@ -36,5 +38,24 @@
     </script>
     <!-- IMPORTANT: DO NOT REMOVE THIS SCRIPT TAG OR THIS VERY COMMENT! -->
     <script src="https://cdn.gpteng.co/gptengineer.js" type="module"></script>
+    <script>
+      // Keep theme-color meta in sync with manual theme toggles
+      (function () {
+        const pickColor = () => {
+          const dark = document.documentElement.classList.contains('dark-mode');
+          return dark ? '#0c0d0e' : '#f7f7f7';
+        };
+        const applyThemeColor = () => {
+          const meta = document.querySelector('meta[name="theme-color"]:not([media])') || document.createElement('meta');
+          meta.setAttribute('name', 'theme-color');
+          meta.setAttribute('content', pickColor());
+          if (!meta.parentNode) document.head.appendChild(meta);
+        };
+        applyThemeColor();
+        const observer = new MutationObserver(applyThemeColor);
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+        window.addEventListener('auth:change', applyThemeColor);
+      })();
+    </script>
   </body>
 </html>
