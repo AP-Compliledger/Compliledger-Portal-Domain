@@ -82,6 +82,26 @@ export interface AuditorOscalResponse { urls: { component_definition?: string; a
 export interface AuditTrailEvent { id: string; timestamp: string; action: string; metadata?: Record<string, unknown> }
 export interface AuditTrailResponse { company_id: string; history: AuditTrailEvent[]; compliance_trend?: number[]; verifications?: string[] }
 
+// Supabase helper (centralized error handling)
+export async function supabaseGuard<T>(
+  action: Promise<{ data: T | null; error: unknown }>,
+  opts?: { label?: string; silent?: boolean }
+): Promise<T> {
+  const label = opts?.label || 'supabase';
+  const { data, error } = await action;
+  if (error) {
+    const msg = typeof (error as any)?.message === 'string' ? (error as any).message : String(error);
+    try { if (!opts?.silent) console.error(`[${label}]`, msg); } catch {}
+    throw new Error(msg);
+  }
+  if (data == null) {
+    const msg = `[${label}] empty result`;
+    try { if (!opts?.silent) console.error(msg); } catch {}
+    throw new Error(msg);
+  }
+  return data as T;
+}
+
 // --------------------
 // Core request helpers
 // --------------------
@@ -126,7 +146,6 @@ async function reqForm<T>(path: string, form: FormData, init?: RequestInit): Pro
   try {
     const url = `${BASE_URL}${path}`;
     try {
-      // eslint-disable-next-line no-console
       console.debug('[api] request(form)', { method: 'POST', path, url });
     } catch {}
     const res = await fetch(url, {
@@ -137,12 +156,10 @@ async function reqForm<T>(path: string, form: FormData, init?: RequestInit): Pro
     });
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      // eslint-disable-next-line no-console
       console.error('[api] response error(form)', { path, status: res.status, statusText: res.statusText, body: text.slice(0, 500) });
       throw new Error(`${res.status} ${res.statusText}${text ? `: ${text}` : ''}`);
     }
     try {
-      // eslint-disable-next-line no-console
       console.debug('[api] response ok(form)', { path, status: res.status });
     } catch {}
     return (await res.json()) as T;

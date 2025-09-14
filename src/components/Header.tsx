@@ -1,30 +1,94 @@
 
 import React, { useState, useEffect } from 'react';
-import { Button } from '@/components/ui/button';
 import Logo from './Logo';
 import { Sun, Moon } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
-import { usePeraWallet } from '@/hooks/usePeraWallet';
 import { Link, useLocation } from 'react-router-dom';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { usePeraWallet } from '@/hooks/usePeraWallet';
+import { toast } from 'sonner';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 const Header = () => {
   const [isDarkMode, setIsDarkMode] = useState(false); // Default to light mode
-  const { isConnected, shortAddress, connect, disconnect } = usePeraWallet();
+  const [authUser, setAuthUser] = useState<null | {
+    wallet_address: string;
+    full_name: string;
+    email: string;
+    company?: string;
+    role?: string;
+  }>(null);
   const location = useLocation();
+  const { disconnect } = usePeraWallet();
+
+  // Initialize theme from localStorage or prefers-color-scheme
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('theme_mode_v1');
+      if (saved === 'dark') setIsDarkMode(true);
+      else if (saved === 'light') setIsDarkMode(false);
+      else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) setIsDarkMode(true);
+    } catch {}
+  }, []);
 
   useEffect(() => {
     // Apply the theme to the document when it changes
     if (isDarkMode) {
       document.documentElement.classList.remove('light-mode');
       document.documentElement.classList.add('dark-mode');
+      try { localStorage.setItem('theme_mode_v1', 'dark'); } catch {}
     } else {
       document.documentElement.classList.remove('dark-mode');
       document.documentElement.classList.add('light-mode');
+      try { localStorage.setItem('theme_mode_v1', 'light'); } catch {}
     }
   }, [isDarkMode]);
 
   const toggleTheme = () => {
     setIsDarkMode(!isDarkMode);
+  };
+
+  // Load auth profile from localStorage
+  useEffect(() => {
+    const load = () => {
+      try {
+        const raw = localStorage.getItem('auth_user_v1');
+        setAuthUser(raw ? JSON.parse(raw) : null);
+      } catch {
+        setAuthUser(null);
+      }
+    };
+    load();
+    const onAuth = () => load();
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'auth_user_v1') load();
+    };
+    window.addEventListener('auth:change', onAuth as EventListener);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('auth:change', onAuth as EventListener);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const initials = (name?: string) => {
+    if (!name) return 'U';
+    const parts = name.trim().split(/\s+/);
+    const first = parts[0]?.[0] || '';
+    const last = parts[1]?.[0] || '';
+    return (first + last || first || 'U').toUpperCase();
+  };
+  const shortEmail = (email?: string) => {
+    if (!email) return '';
+    if (email.length <= 22) return email;
+    const [user, domain] = email.split('@');
+    const u = user.length > 10 ? user.slice(0, 10) + '…' : user;
+    return `${u}@${domain}`;
   };
 
   // Dynamic navbar styles based on theme toggle
@@ -47,19 +111,54 @@ const Header = () => {
       };
 
   return (
-    <div className="sticky top-0 z-50 px-3 border" style={navStyle}>
-      <header className="w-full max-w-7xl mx-auto py-2 px-4 md:px-6 flex items-center justify-between">
+    <div className="sticky top-0 z-50 px-3 border safe-px" style={navStyle}>
+      <header role="banner" className="w-full max-w-7xl mx-auto py-2 px-4 md:px-6 flex items-center justify-between">
         <div className="p-1">
           <Logo />
+        </div>
+
+        {/* Mobile controls on right (md:hidden) */}
+        <div className="flex md:hidden items-center gap-2">
+          {/* Theme toggle (compact) */}
+          <button
+            aria-label="Toggle theme"
+            onClick={toggleTheme}
+            className="inline-flex items-center justify-center h-8 w-8 rounded-md hover:bg-muted/50"
+          >
+            {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
+          {/* User dropdown on mobile */}
+          {authUser && (
+            <DropdownMenu>
+              <DropdownMenuTrigger className="flex items-center gap-2 px-2 py-1 rounded-md hover:bg-muted/50">
+                <Avatar className="h-7 w-7">
+                  <AvatarFallback>{initials(authUser.full_name)}</AvatarFallback>
+                </Avatar>
+                <div className="text-[11px] leading-tight max-w-[40vw] truncate">
+                  {authUser.full_name}
+                </div>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-40">
+                <DropdownMenuItem
+                  onClick={async () => {
+                    try { localStorage.removeItem('auth_user_v1'); window.dispatchEvent(new CustomEvent('auth:change')); } catch {}
+                    try { await disconnect(); } catch {}
+                    try { toast.success('Signed out'); } catch {}
+                  }}
+                >
+                  Logout
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
 
         {/* Primary navigation */}
         <nav className="hidden md:flex items-center gap-2 text-sm">
           {[
             { to: '/compli', label: 'Home' },
-            { to: '/company', label: 'Company' },
-            { to: '/auditor', label: 'Auditor' },
-            { to: '/users', label: 'Users' },
+            { to: '/company', label: 'CompliPortal' },
+            { to: '/auditor', label: 'AuditSync' },
           ].map((item) => {
             const isActive = location.pathname === item.to || (item.to === '/compli' && location.pathname === '/');
             return (
@@ -81,7 +180,7 @@ const Header = () => {
         {/* Right controls */}
         <div className="hidden md:flex items-center gap-3">
           {/* Theme toggle for desktop */}
-          <div className="flex items-center gap-2 rounded-full px-2 py-1">
+          <div className="flex items-center gap-2 rounded-full px-2 py-1" aria-label="Theme toggle">
             <Moon size={18} className={`${isDarkMode ? 'text-primary' : 'text-muted-foreground'}`} />
             <Switch
               checked={!isDarkMode}
@@ -90,25 +189,62 @@ const Header = () => {
             />
             <Sun size={18} className={`${!isDarkMode ? 'text-primary' : 'text-muted-foreground'}`} />
           </div>
-          <div className="rounded-2xl flex items-center gap-2">
-            {isConnected ? (
-              <Button variant="outline" onClick={disconnect} title="Disconnect Pera Wallet" className="h-9 px-3 py-1">
-                {shortAddress}
-              </Button>
-            ) : (
-              <Button onClick={connect} className="h-9 px-3 py-1">Connect Pera</Button>
-            )}
-          </div>
-        </div>
-
-        {/* Compact mobile nav */}
-        <div className="md:hidden flex items-center gap-2">
-          <Link to="/compli" className={`px-2 py-1 rounded-md text-xs text-inherit ${location.pathname==='/'||location.pathname==='/compli'?'bg-muted':'hover:bg-muted/50'}`}>Home</Link>
-          <Link to="/company" className={`px-2 py-1 rounded-md text-xs text-inherit ${location.pathname==='/company'?'bg-muted':'hover:bg-muted/50'}`}>Company</Link>
-          <Link to="/auditor" className={`px-2 py-1 rounded-md text-xs text-inherit ${location.pathname==='/auditor'?'bg-muted':'hover:bg-muted/50'}`}>Auditor</Link>
-          <Link to="/users" className={`px-2 py-1 rounded-md text-xs text-inherit ${location.pathname==='/users'?'bg-muted':'hover:bg-muted/50'}`}>Users</Link>
+          {authUser && (
+            <DropdownMenu>
+              <DropdownMenuTrigger className="flex items-center gap-2 px-2 py-1 rounded-md hover:bg-muted/50">
+                <Avatar className="h-8 w-8">
+                  <AvatarFallback>{initials(authUser.full_name)}</AvatarFallback>
+                </Avatar>
+                <div className="text-sm leading-tight">
+                  <div className="font-medium">{authUser.full_name}</div>
+                </div>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-40">
+                <DropdownMenuItem
+                  onClick={async () => {
+                    try {
+                      localStorage.removeItem('auth_user_v1');
+                      window.dispatchEvent(new CustomEvent('auth:change'));
+                    } catch {}
+                    try {
+                      await disconnect();
+                    } catch {}
+                    try {
+                      toast.success('Signed out');
+                    } catch {}
+                  }}
+                >
+                  Logout
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </header>
+      {/* Mobile: second row with full-width nav */}
+      <div className="w-full max-w-7xl mx-auto px-4 md:px-6 pb-2 md:hidden">
+        <nav role="navigation" aria-label="Primary" className="mt-2 grid grid-cols-3 gap-2 text-[12px]">
+          {[
+            { to: '/compli', label: 'Home' },
+            { to: '/company', label: 'CompliPortal' },
+            { to: '/auditor', label: 'AuditSync' },
+          ].map((item) => {
+            const isActive = location.pathname === item.to || (item.to === '/compli' && (location.pathname === '/' || location.pathname === '/compli'));
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                aria-current={isActive ? 'page' : undefined}
+                className={`text-center px-2 py-1.5 rounded-md whitespace-nowrap ${
+                  isActive ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/50'
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
     </div>
   );
 };

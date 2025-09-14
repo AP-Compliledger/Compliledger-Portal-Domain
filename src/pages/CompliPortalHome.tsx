@@ -24,13 +24,13 @@ const CompliPortalHome = () => {
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Button asChild size="lg" className="text-lg px-8">
               <Link to="/company">
-                Company Portal
+                CompliPortal
                 <ArrowRight className="ml-2 h-5 w-5" />
               </Link>
             </Button>
             <Button asChild variant="outline" size="lg" className="text-lg px-8">
               <Link to="/auditor">
-                Auditor Portal
+                AuditSync
                 <Users className="ml-2 h-5 w-5" />
               </Link>
             </Button>
@@ -137,7 +137,7 @@ const CompliPortalHome = () => {
                   </div>
                 </div>
                 <Button asChild className="w-full">
-                  <Link to="/company">Start Company Portal</Link>
+                  <Link to="/company">Start CompliPortal</Link>
                 </Button>
               </CardContent>
             </Card>
@@ -174,7 +174,7 @@ const CompliPortalHome = () => {
                   </div>
                 </div>
                 <Button asChild variant="outline" className="w-full">
-                  <Link to="/auditor">Access Auditor Portal</Link>
+                  <Link to="/auditor">Access AuditSync</Link>
                 </Button>
               </CardContent>
             </Card>

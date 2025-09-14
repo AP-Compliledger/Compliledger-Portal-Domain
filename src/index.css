@@ -38,6 +38,29 @@
     --radius: 0.5rem;
   }
 
+@layer utilities {
+  /* Subtle grid background for modals or cards */
+  .modal-grid-bg {
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+    background-size: 24px 24px;
+    opacity: 0.15;
+  }
+
+  .light-mode .modal-grid-bg {
+    background-image:
+      linear-gradient(rgba(64, 64, 64, 0.10) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(64, 64, 64, 0.10) 1px, transparent 1px);
+  }
+
+  /* Temporary success glow for header after auth */
+  .header-success-glow {
+    box-shadow: 0 0 0 2px hsl(var(--primary) / 0.5), 0 8px 24px rgba(0,0,0,0.12);
+    transition: box-shadow 300ms ease;
+  }
+}
+
   .light-mode {
     --background: 0 0% 98%; /* Very light grey */
     --foreground: 0 0% 20%; /* Dark grey */
@@ -65,14 +88,39 @@
     --ring: 0 0% 25%; /* Dark grey ring */
   }
 
-  * {
-    @apply border-border;
+  /* Global box sizing and border color default */
+  html { box-sizing: border-box; }
+  *, *::before, *::after { box-sizing: inherit; }
+  * { @apply border-border; }
+
+  html {
+    /* Solid base background to avoid blue overscroll underlay */
+    background-color: hsl(var(--background));
+    overflow-x: hidden;
+    overscroll-behavior-x: none; /* keep vertical bounce, avoid lateral rubber-band */
+    max-width: 100%;
+    touch-action: pan-y; /* restrict gestures to vertical scrolling */
   }
 
   body {
     @apply bg-background font-inter text-foreground antialiased;
     letter-spacing: -0.025em;
+    overflow-x: hidden; /* prevent accidental horizontal scroll */
+    min-height: 100dvh;
+    -webkit-tap-highlight-color: transparent; /* cleaner tap feedback on mobile */
+    max-width: 100%;
+    touch-action: pan-y; /* iOS Safari respects this to avoid horizontal pan */
+    scrollbar-gutter: stable both-edges; /* reduce layout shift when scrollbars appear */
   }
+
+  #root {
+    min-height: 100dvh; /* ensure background covers full viewport */
+  }
+
+  /* Media and long-text safety on small screens */
+  img, svg, video, canvas { max-width: 100%; height: auto; }
+  pre, code, kbd, samp { max-width: 100%; overflow-x: auto; }
+  .break-anywhere { overflow-wrap: anywhere; word-break: break-word; }
 
   /* Site-wide gradient and grid overlay */
   .site-gradient {
@@ -137,6 +185,7 @@
   }
 
   .cosmic-grid {
+    background-color: hsl(var(--background)); /* paint base color so bounce matches */
     background-image:
       linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
       linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
@@ -229,4 +278,49 @@
   .column-highlight {
     @apply bg-accent/20 transition-all duration-300;
   }
+}
+/* When Pera modal is open, let it be on top and clickable */
+body.pera-open .app-dialog-overlay,
+body.pera-open .app-dialog-content {
+  pointer-events: none !important;
+  z-index: 1 !important; /* lower than Pera modal */
+}
+
+/* Optional: if you use other overlays with high z-index, keep them below Pera */
+body.pera-open .site-overlay,
+body.pera-open .site-modal {
+  pointer-events: none !important;
+  z-index: 1 !important;
+}
+
+/* Ensure Pera modal always floats on top and accepts clicks while open */
+body.pera-open #pera-wallet-connect-modal-desktop-mode,
+body.pera-open #pera-wallet-connect-modal-mobile-mode,
+body.pera-open [id^="pera-wallet-connect-modal"],
+body.pera-open [class*="pera-wallet-connect-modal"] {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483647 !important; /* highest practical */
+}
+body.pera-open #pera-wallet-connect-modal-desktop-mode,
+body.pera-open #pera-wallet-connect-modal-mobile-mode,
+body.pera-open [id^="pera-wallet-connect-modal"],
+body.pera-open [class*="pera-wallet-connect-modal"],
+body.pera-open #pera-wallet-connect-modal-desktop-mode *,
+body.pera-open #pera-wallet-connect-modal-mobile-mode *,
+body.pera-open [id^="pera-wallet-connect-modal"] *,
+body.pera-open [class*="pera-wallet-connect-modal"] * {
+  pointer-events: auto !important;
+}
+
+/* Safe-area utilities for iOS/Android devices with notches/home indicators */
+.safe-px {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+.safe-pt {
+  padding-top: max(1rem, env(safe-area-inset-top));
+}
+.safe-pb {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
