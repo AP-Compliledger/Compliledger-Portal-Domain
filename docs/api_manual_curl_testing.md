@@ -1,235 +1,363 @@
-# API Manual cURL Testing Guide
+# Manual API Testing (cURL)
 
-Base URL examples:
-- Production (Railway): https://poc-production-4050.up.railway.app
+This guide provides step-by-step instructions for manually testing the CompliLedger API using cURL commands. It uses your in-repo sample SBOMs and covers all active endpoints.
 
-Replace BASE with your target. Save the SBOM path as an env var for convenience:
+## Sample Files Used
+
+- `compliledger/tests/sampli_sbom.json`
+- `compliledger/tests/another_sbom.json`
+
+## Active Endpoints Covered
+
+- `POST /api/v1/artifacts/upload`
+- `GET /api/v1/artifacts/{artifact_id}`
+- `POST /api/v1/verification/blockchain-integration/by-artifact/{artifact_id}`
+- `GET /api/v1/verification/summary/{artifact_hash}`
+- `GET /api/v1/verification/reports/{artifact_hash}`
+- `GET /api/v1/verification/status/{artifact_hash}`
+
+## Prerequisites
+
+- **jq**: Required for extracting JSON fields into environment variables
+  ```bash
+  # Install jq (if not already installed)
+  # Ubuntu/Debian: sudo apt-get install jq
+  # macOS: brew install jq
+  # Windows: Download from https://stedolan.github.io/jq/
+  ```
+
+## Environment Variables Setup
+
+Run these commands from your repository root directory:
 
 ```bash
-export BASE=https://poc-production-4050.up.railway.app
-export SBOM=compliledger/tests/sampli_sbom.json
+# Base configuration
+BASE_URL="https://poc-production-4050.up.railway.app"
+PROFILE_ID="default"           # verification profile id
+PREFER_GATEWAY="https://gateway.pinata.cloud"
+
+# Optional chain info (for reference)
+REGISTRY_APP_ID=744263858
+ALGOD_URL="https://testnet-api.algonode.cloud"
+INDEXER_URL="https://testnet-idx.algonode.cloud"
+
+# SBOM file paths (relative to repository root)
+SBOM_A="compliledger/tests/sampli_sbom.json"
+SBOM_B="compliledger/tests/another_sbom.json"
 ```
 
-Note: Some endpoints depend on values returned by previous calls (artifact_id, artifact_hash, verification_request_id). Capture them as shown.
+## Important Notes
+
+- The verification start endpoint expects a **raw JSON string body**, e.g., `"default"` (including quotes)
+- All commands should be run from the repository root directory
+- Environment variables are used to chain responses between requests
+- Responses are saved to `/tmp/` files for variable extraction
 
 ---
 
-## 1) Health
-```bash
-curl -sSL "$BASE/" | jq .
-```
-Expected: 200 OK, JSON or landing text with service info.
+## Flow A: Testing with sampli_sbom.json
 
-## 2) Upload Artifact (SBOM)
+### Step 1: Upload Artifact (SBOM A)
+
 ```bash
-UPLOAD=$(curl -sS -F "file=@$SBOM" -F "description=Manual test SBOM" \
-  "$BASE/api/v1/artifacts/upload")
-echo "$UPLOAD" | jq .
-ARTIFACT_ID=$(echo "$UPLOAD" | jq -r .artifact_id)
-ARTIFACT_HASH=$(echo "$UPLOAD" | jq -r .artifact_hash)
-echo "ARTIFACT_ID=$ARTIFACT_ID"; echo "ARTIFACT_HASH=$ARTIFACT_HASH"
+curl -sS -X POST "$BASE_URL/api/v1/artifacts/upload" \
+  -H "Accept: application/json" \
+  -F "file=@$SBOM_A;type=application/json" \
+  -F "description=Manual curl test (sampli_sbom.json)" | tee /tmp/upload_a.json
+
+export ARTIFACT_ID_A=$(jq -r '.artifact_id' /tmp/upload_a.json)
+export ARTIFACT_HASH_A=$(jq -r '.artifact_hash' /tmp/upload_a.json)
+echo "ARTIFACT_ID_A=$ARTIFACT_ID_A"
+echo "ARTIFACT_HASH_A=$ARTIFACT_HASH_A"
 ```
-Expected (200):
+
+**Expected Response:**
 ```json
 {
-  "artifact_id": "<uuid>",
-  "artifact_hash": "<hex>",
-  "type": "sbom",
-  "filename": "sampli_sbom.json",
-  "status": "parsed"
+  "artifact_id": "380ea909-a4ab-4d41-8c0e-1b3d1f3059ad",
+  "artifact_hash": "f875b34d91bb7b185f3795a2a1751a7c8402a7bfaf3fe8b23eafae8ef9381fd9",
+  "type": "smart_contract",
+  "status": "parsed",
+  "filename": "JP.json",
+  "dependencies_count": 0
 }
 ```
 
-## 3) List Artifacts
-```bash
-curl -sSL "$BASE/api/v1/artifacts/" | jq .
-```
-Expected: { artifacts: [ ... ], count: N }
+### Step 2: Fetch Artifact Details
 
-## 4) Profiles
 ```bash
-curl -sSL "$BASE/api/v1/artifacts/profiles" | jq .
+curl -sS -X GET "$BASE_URL/api/v1/artifacts/$ARTIFACT_ID_A" \
+  -H "Accept: application/json"
 ```
-Expected: { profiles: [ { id: "nist-800-53-high", ...}, ... ] }
 
-## 5) Artifact Details
-```bash
-curl -sSL "$BASE/api/v1/artifacts/$ARTIFACT_ID" | jq .
+**Expected Response:**
+```json
+{
+  "type": "smart_contract",
+  "language": "unknown",
+  "name": "UnnamedContract",
+  "code_size": 275,
+  "functions": [],
+  "imports": [],
+  "id": "380ea909-a4ab-4d41-8c0e-1b3d1f3059ad",
+  "hash": "f875b34d91bb7b185f3795a2a1751a7c8402a7bfaf3fe8b23eafae8ef9381fd9",
+  "filename": "JP.json",
+  "description": "Colab SBOM upload test",
+  "dependencies": []
+}
 ```
-Expected: includes keys like id, hash (matches $ARTIFACT_HASH), filename.
+
+### Step 3: Start Verification (by Artifact)
+
+⚠️ **Important**: Body must be a raw JSON string (`"default"`).
+
+```bash
+curl -sS -X POST "$BASE_URL/api/v1/verification/blockchain-integration/by-artifact/$ARTIFACT_ID_A" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  --data-raw "\"$PROFILE_ID\"" | tee /tmp/start_a.json
+
+export REQUEST_ID_A=$(jq -r '.request_id' /tmp/start_a.json)
+echo "REQUEST_ID_A=$REQUEST_ID_A"
+```
+
+**Expected Response:**
+```json
+{
+  "request_id": "01913f39-1dc7-4636-b44b-543a5b5da847",
+  "status": "success",
+  "artifact_id": "380ea909-a4ab-4d41-8c0e-1b3d1f3059ad",
+  "artifact_hash": "f875b34d91bb7b185f3795a2a1751a7c8402a7bfaf3fe8b23eafae8ef9381fd9",
+  "profile_id": "default",
+  "oscal_cid": "QmYMaQoiZLC2w8n69dTPXALguD9qyPczrVhjaJGwhBfudF",
+  "oscal_url": "https://gateway.pinata.cloud/ipfs/QmYMaQoiZLC2w8n69dTPXALguD9qyPczrVhjaJGwhBfudF",
+  "oscal_bundle_cid": "QmeNBvC7KqnY78pgDnjdoiZWmhmzyfyfXk7nyLNUT1VtDT",
+  "oscal_bundle_url": "https://gateway.pinata.cloud/ipfs/QmeNBvC7KqnY78pgDnjdoiZWmhmzyfyfXk7nyLNUT1VtDT",
+  "registry_app_id": 744263858,
+  "oracle_app_id": 744263859,
+  "registry_tx_id": null,
+  "registry_tx_url": null,
+  "oracle_tx_id": null,
+  "oracle_tx_url": null,
+  "compliance_score": 0,
+  "message": "Artifact successfully processed through blockchain integration"
+}
+```
+
+### Step 4: Poll Verification Summary
+
+```bash
+curl -sS -X GET "$BASE_URL/api/v1/verification/summary/$ARTIFACT_HASH_A" \
+  -H "Accept: application/json"
+```
+
+**Expected Response:**
+```json
+{
+  "artifact_hash": "f875b34d91bb7b185f3795a2a1751a7c8402a7bfaf3fe8b23eafae8ef9381fd9",
+  "request_id": "01913f39-1dc7-4636-b44b-543a5b5da847",
+  "overall_status": "completed",
+  "steps": [
+    {
+      "name": "ai_analysis",
+      "status": "done",
+      "score": 0,
+      "controls_passed": 0,
+      "controls_failed": 0
+    },
+    {
+      "name": "oscal_generation",
+      "status": "done",
+      "initial_oscal_cid": "QmPfwWGPUDHSgeNBeXYCHDwasxQQXsPT7E3S2FP819feZi",
+      "verified_oscal_cid": "QmYMaQoiZLC2w8n69dTPXALguD9qyPczrVhjaJGwhBfudF",
+      "initial_oscal_url": "https://gateway.pinata.cloud/ipfs/QmPfwWGPUDHSgeNBeXYCHDwasxQQXsPT7E3S2FP819feZi",
+      "verified_oscal_url": "https://gateway.pinata.cloud/ipfs/QmYMaQoiZLC2w8n69dTPXALguD9qyPczrVhjaJGwhBfudF"
+    },
+    {
+      "name": "ipfs_pinning",
+      "status": "done",
+      "children": []
+    },
+    {
+      "name": "registry_update",
+      "status": "pending",
+      "registry_tx_id": null,
+      "registry_tx_url": null
+    },
+    {
+      "name": "oracle_submit",
+      "status": "pending",
+      "oracle_tx_id": null,
+      "oracle_tx_url": null
+    }
+  ],
+  "ai": {
+    "score": 0,
+    "controls_passed": 0,
+    "controls_failed": 0
+  },
+  "oscal": {
+    "initial_cid": "QmPfwWGPUDHSgeNBeXYCHDwasxQQXsPT7E3S2FP819feZi",
+    "initial_url": "https://gateway.pinata.cloud/ipfs/QmPfwWGPUDHSgeNBeXYCHDwasxQQXsPT7E3S2FP819feZi",
+    "verified_cid": "QmYMaQoiZLC2w8n69dTPXALguD9qyPczrVhjaJGwhBfudF",
+    "verified_url": "https://gateway.pinata.cloud/ipfs/QmYMaQoiZLC2w8n69dTPXALguD9qyPczrVhjaJGwhBfudF",
+    "bundle_cid": "QmeNBvC7KqnY78pgDnjdoiZWmhmzyfyfXk7nyLNUT1VtDT",
+    "bundle_url": "https://gateway.pinata.cloud/ipfs/QmeNBvC7KqnY78pgDnjdoiZWmhmzyfyfXk7nyLNUT1VtDT",
+    "children": []
+  },
+  "chain": {
+    "registry_app_id": 744263858,
+    "oracle_app_id": 744263859,
+    "registry_tx_id": null,
+    "registry_tx_url": null,
+    "oracle_tx_id": null,
+    "oracle_tx_url": null,
+    "onchain_status": null
+  },
+  "updated_at": "2025-09-15T10:12:14.073911"
+}
+```
+
+### Step 5: Fetch OSCAL Report Links
+
+```bash
+curl -sS -X GET "$BASE_URL/api/v1/verification/reports/$ARTIFACT_HASH_A" \
+  -H "Accept: application/json"
+```
+
+**Expected Response:**
+```json
+{
+  "artifact_hash": "f875b34d91bb7b185f3795a2a1751a7c8402a7bfaf3fe8b23eafae8ef9381fd9",
+  "bundle": {
+    "directory_cid": "QmeNBvC7KqnY78pgDnjdoiZWmhmzyfyfXk7nyLNUT1VtDT",
+    "directory_url": "https://gateway.pinata.cloud/ipfs/QmeNBvC7KqnY78pgDnjdoiZWmhmzyfyfXk7nyLNUT1VtDT",
+    "component_definition": "https://gateway.pinata.cloud/ipfs/QmeNBvC7KqnY78pgDnjdoiZWmhmzyfyfXk7nyLNUT1VtDT/component-definition.json",
+    "assessment_plan": "https://gateway.pinata.cloud/ipfs/QmeNBvC7KqnY78pgDnjdoiZWmhmzyfyfXk7nyLNUT1VtDT/assessment-plan.json",
+    "assessment_results": "https://gateway.pinata.cloud/ipfs/QmeNBvC7KqnY78pgDnjdoiZWmhmzyfyfXk7nyLNUT1VtDT/assessment-results.json",
+    "poam": "https://gateway.pinata.cloud/ipfs/QmeNBvC7KqnY78pgDnjdoiZWmhmzyfyfXk7nyLNUT1VtDT/poam.json"
+  },
+  "verified": {
+    "directory_cid": "QmYMaQoiZLC2w8n69dTPXALguD9qyPczrVhjaJGwhBfudF",
+    "directory_url": "https://gateway.pinata.cloud/ipfs/QmYMaQoiZLC2w8n69dTPXALguD9qyPczrVhjaJGwhBfudF",
+    "component_definition": "https://gateway.pinata.cloud/ipfs/QmYMaQoiZLC2w8n69dTPXALguD9qyPczrVhjaJGwhBfudF/component-definition.json",
+    "assessment_plan": "https://gateway.pinata.cloud/ipfs/QmYMaQoiZLC2w8n69dTPXALguD9qyPczrVhjaJGwhBfudF/assessment-plan.json",
+    "assessment_results": "https://gateway.pinata.cloud/ipfs/QmYMaQoiZLC2w8n69dTPXALguD9qyPczrVhjaJGwhBfudF/assessment-results.json",
+    "poam": "https://gateway.pinata.cloud/ipfs/QmYMaQoiZLC2w8n69dTPXALguD9qyPczrVhjaJGwhBfudF/poam.json"
+  },
+  "initial": {
+    "directory_cid": "QmPfwWGPUDHSgeNBeXYCHDwasxQQXsPT7E3S2FP819feZi",
+    "directory_url": "https://gateway.pinata.cloud/ipfs/QmPfwWGPUDHSgeNBeXYCHDwasxQQXsPT7E3S2FP819feZi",
+    "component_definition": "https://gateway.pinata.cloud/ipfs/QmPfwWGPUDHSgeNBeXYCHDwasxQQXsPT7E3S2FP819feZi/component-definition.json",
+    "assessment_plan": "https://gateway.pinata.cloud/ipfs/QmPfwWGPUDHSgeNBeXYCHDwasxQQXsPT7E3S2FP819feZi/assessment-plan.json",
+    "assessment_results": "https://gateway.pinata.cloud/ipfs/QmPfwWGPUDHSgeNBeXYCHDwasxQQXsPT7E3S2FP819feZi/assessment-results.json",
+    "poam": "https://gateway.pinata.cloud/ipfs/QmPfwWGPUDHSgeNBeXYCHDwasxQQXsPT7E3S2FP819feZi/poam.json"
+  }
+}
+```
+
+### Step 6: Check On-chain Status (by Artifact Hash)
+
+```bash
+curl -sS -X GET "$BASE_URL/api/v1/verification/status/$ARTIFACT_HASH_A" \
+  -H "Accept: application/json"
+```
+
+**Expected Response:**
+```json
+{
+  "artifact_hash": "f875b34d91bb7b185f3795a2a1751a7c8402a7bfaf3fe8b23eafae8ef9381fd9",
+  "registry_app_id": 744263858,
+  "status_code": 1,
+  "status": "Verified"
+}
+```
 
 ---
 
-## 6) Submit Verification
-```bash
-PROFILE_ID=nist-800-53-high
-SUBMIT=$(curl -sS -X POST \
-  -F "artifact_id=$ARTIFACT_ID" \
-  -F "profile_id=$PROFILE_ID" \
-  -F "wallet_address=MANUAL-WALLET" \
-  "$BASE/api/v1/verification/submit")
-echo "$SUBMIT" | jq .
-REQ_ID=$(echo "$SUBMIT" | jq -r .verification_request_id)
-echo "REQ_ID=$REQ_ID"
-```
-Expected (200): { verification_request_id: "...", status: "submitted", artifact_hash: "..." }
+## Flow B: Testing with another_sbom.json
 
-## 7) Poll Verification Status
-```bash
-curl -sSL "$BASE/api/v1/verification/$REQ_ID/status" | jq .
-```
-Expected: status progresses to "completed".
+Repeat the same steps for SBOM B (all variables carry the `_B` suffix for distinction).
 
-## 8) Verification Results
-```bash
-curl -sSL "$BASE/api/v1/verification/$REQ_ID/results" | jq .
-```
-Expected: { compliance_score, controls: {passed, failed, ...}, oscal_documents: {...} }
+### Step 1: Upload Artifact (SBOM B)
 
-## 9) Verification Downloads
 ```bash
-curl -sSL "$BASE/api/v1/verification/$REQ_ID/download" | jq .
+curl -sS -X POST "$BASE_URL/api/v1/artifacts/upload" \
+  -H "Accept: application/json" \
+  -F "file=@$SBOM_B;type=application/json" \
+  -F "description=Manual curl test (another_sbom.json)" | tee /tmp/upload_b.json
+
+export ARTIFACT_ID_B=$(jq -r '.artifact_id' /tmp/upload_b.json)
+export ARTIFACT_HASH_B=$(jq -r '.artifact_hash' /tmp/upload_b.json)
+echo "ARTIFACT_ID_B=$ARTIFACT_ID_B"
+echo "ARTIFACT_HASH_B=$ARTIFACT_HASH_B"
 ```
-Expected: { download_links: {...} }
+
+### Step 2: Fetch Artifact Details
+
+```bash
+curl -sS -X GET "$BASE_URL/api/v1/artifacts/$ARTIFACT_ID_B" \
+  -H "Accept: application/json"
+```
+
+### Step 3: Start Verification
+
+```bash
+curl -sS -X POST "$BASE_URL/api/v1/verification/blockchain-integration/by-artifact/$ARTIFACT_ID_B" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  --data-raw "\"$PROFILE_ID\"" | tee /tmp/start_b.json
+
+export REQUEST_ID_B=$(jq -r '.request_id' /tmp/start_b.json)
+echo "REQUEST_ID_B=$REQUEST_ID_B"
+```
+
+### Step 4: Poll Verification Summary
+
+```bash
+curl -sS -X GET "$BASE_URL/api/v1/verification/summary/$ARTIFACT_HASH_B" \
+  -H "Accept: application/json"
+```
+
+### Step 5: Fetch OSCAL Report Links
+
+```bash
+curl -sS -X GET "$BASE_URL/api/v1/verification/reports/$ARTIFACT_HASH_B" \
+  -H "Accept: application/json"
+```
+
+### Step 6: Check On-chain Status
+
+```bash
+curl -sS -X GET "$BASE_URL/api/v1/verification/status/$ARTIFACT_HASH_B" \
+  -H "Accept: application/json"
+```
 
 ---
 
-## 10) Blockchain Integration (Direct)
-```bash
-ARTIFACT_DATA=$(jq -n \
-  --arg h "$ARTIFACT_HASH" \
-  '{artifact_data: {hash: $h, name: "sampli_sbom.json", type: "sbom", analysis_results: {summary: "ok"}}, profile_id: "nist-800-53-high"}')
-BI=$(curl -sS -H 'Content-Type: application/json' \
-  -d "$ARTIFACT_DATA" "$BASE/api/v1/verification/blockchain-integration")
-echo "$BI" | jq .
-```
-Expected: { status: "success", oscal_url: "https://.../ipfs/Qm...", registry_app_id, oracle_app_id, ... }
+## Troubleshooting
 
-## 11) Blockchain Integration by Artifact
-```bash
-curl -sSL -H 'Content-Type: application/json' \
-  -d '{"profile_id":"nist-800-53-high"}' \
-  "$BASE/api/v1/verification/blockchain-integration/by-artifact/$ARTIFACT_ID" | jq .
-```
-Expected: similar to direct call, includes artifact_id.
+### Common Issues
 
-## 12) Status by Artifact Hash
-```bash
-curl -sSL "$BASE/api/v1/verification/status/$ARTIFACT_HASH" | jq .
-```
-Expected: { artifact_hash, status: "Verified" | "Pending", ... }
+1. **File not found errors**: Ensure you're running commands from the repository root directory
+2. **jq command not found**: Install jq using your package manager
+3. **Environment variables not set**: Check that all required variables are exported
+4. **JSON parsing errors**: Verify the raw JSON string format for verification start requests
 
-## 13) Reports by Artifact Hash
-```bash
-curl -sSL "$BASE/api/v1/verification/reports/$ARTIFACT_HASH" | jq .
-```
-Expected: { verified: { directory_cid, directory_url, component_definition, assessment_plan, assessment_results, poam }, initial: {...} }
+### Verification Steps
 
-## 14) Debug by Artifact Hash
-```bash
-curl -sSL "$BASE/api/v1/verification/debug/$ARTIFACT_HASH" | jq .
-```
-Expected: signer, app ids, minimal global state.
+- Check that both SBOM files exist in the specified paths
+- Verify the BASE_URL is accessible
+- Ensure environment variables are properly set before running subsequent commands
+- Monitor the verification summary endpoint for status updates
 
----
+### Expected Workflow
 
-## 15) Auditor Search
-```bash
-curl -sSL "$BASE/api/v1/auditor/search?artifact_hash=$ARTIFACT_HASH" | jq .
-```
-Expected: list of verifications (demo/mock dependent).
+1. Upload artifact → Get artifact_id and artifact_hash
+2. Fetch artifact details → Verify upload success
+3. Start verification → Get request_id and OSCAL links
+4. Poll summary → Monitor verification progress
+5. Fetch reports → Access OSCAL compliance reports
+6. Check status → Verify blockchain registration
 
-## 16) Auditor Status
-```bash
-curl -sSL "$BASE/api/v1/auditor/status/$ARTIFACT_HASH" | jq .
-```
-Expected: mirrors verification status.
-
-## 17) Auditor Reports
-```bash
-curl -sSL "$BASE/api/v1/auditor/reports/$ARTIFACT_HASH" | jq .
-```
-Expected: report bundle references or not-found message in demo.
-
-## 18) Auditor Attestations (Create)
-```bash
-curl -sSL -H 'Content-Type: application/json' \
-  -d '{"artifact_hash":"'$ARTIFACT_HASH'","auditor_id":"aud-manual","statement":"Looks good","status":"attested"}' \
-  "$BASE/api/v1/auditor/attestations" | jq .
-```
-Expected: { status: "accepted", attestation: {...} }
-
-### 18b) Auditor Attestations (List)
-```bash
-curl -sSL "$BASE/api/v1/auditor/attestations/$ARTIFACT_HASH" | jq .
-```
-Expected: { artifact_hash, items: [ ... ] }
-
-## 19) Auditor OSCAL by Verification ID
-```bash
-curl -sSL "$BASE/api/v1/auditor/oscal/$REQ_ID" | jq .
-```
-Expected: oscal_documents with URLs.
-
-## 20) Auditor Audit-Trail
-```bash
-curl -sSL "$BASE/api/v1/auditor/audit-trail/demo-co" | jq .
-```
-Expected: company summary, trend, examples.
-
----
-
-## 21) Controls Families
-```bash
-curl -sSL "$BASE/api/v1/controls/families" | jq .
-```
-Expected: { families: [ { key, count }, ... ] }
-
-## 22) Controls List
-```bash
-curl -sSL "$BASE/api/v1/controls?limit=5" | jq .
-```
-Expected: { items: [...], total: 5 }
-
-## 23) Controls Recommend
-```bash
-curl -sSL -H 'Content-Type: application/json' \
-  -d '{"artifact_text":"ERC20 transfer requires role-based access control and pausable mechanisms","limit":3}' \
-  "$BASE/api/v1/controls/recommend" | jq .
-```
-Expected: { items: [ { id, title, category, criticality, relevance_score }, ... ], total }
-
----
-
-## IPFS Utilities
-
-### Pin JSON
-```bash
-PIN=$(curl -sSL -H 'Content-Type: application/json' \
-  -d '{"name":"manual-json","artifact_hash":"'$ARTIFACT_HASH'","data":{"hello":"world"}}' \
-  "$BASE/api/v1/ipfs/pin-json")
-echo "$PIN" | jq .
-CID=$(echo "$PIN" | jq -r '.cid // .ipfs_cid')
-echo "CID=$CID"
-```
-Expected: { cid or ipfs_cid, ipfs_url }
-
-### Resolve
-```bash
-curl -sSL "$BASE/api/v1/ipfs/resolve/$CID" | jq .
-```
-Expected: resolved JSON data.
-
-### Fetch
-```bash
-curl -sSL -o /dev/null -w "%{http_code}\n" "$BASE/api/v1/ipfs/fetch/$CID"
-```
-Expected: 200, body may be non-JSON (raw file).
-
----
-
-# Troubleshooting
-- 400 on upload: ensure the file field is present and SBOM is valid JSON (CycloneDX/SPDX accepted in demo).
-- 404 on verification subroutes: ensure submit succeeded and you use the returned verification_request_id.
-- 307 redirects: re-run with `-L` to follow redirects (the updated test script does this by default).
-- Some endpoints return mock/demo data depending on environment readiness.
+Each step depends on the previous step's output, so ensure each command completes successfully before proceeding.

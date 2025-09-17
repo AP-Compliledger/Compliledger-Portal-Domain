@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useRef } from 'react';
 import { Shield, Download, CheckCircle2, XCircle, AlertTriangle, Hash, FileCheck2, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,8 +14,11 @@ const AuditorPortal = () => {
   const [reports, setReports] = useState<any | null>(null);
   const [loading, setLoading] = useState({ lookup: false, download: false });
   const [assessment, setAssessment] = useState<any | null>(null);
+  const [summary, setSummary] = useState<any | null>(null);
+  const summaryRef = useRef<number | null>(null);
+  const activeHashRef = useRef<string | null>(null);
 
-  const NETWORK_BASE = 'https://testnet.explorer.perawallet.app';
+  
 
   // Download helpers
   const saveBlob = (blob: Blob, filename: string) => {
@@ -30,13 +33,17 @@ const AuditorPortal = () => {
   };
 
   // UI helpers
-  const score = assessment?.results?.score as number | undefined;
+  const rawScore = assessment?.results?.score as number | undefined;
+  const displayScore: number | undefined = typeof summary?.ai?.score === 'number' ? summary.ai.score : rawScore;
   const scoreColor = useMemo(() => {
-    if (typeof score !== 'number') return 'from-zinc-700 to-zinc-800';
-    if (score >= 85) return 'from-emerald-500 to-emerald-600';
-    if (score >= 70) return 'from-amber-500 to-amber-600';
+    if (typeof displayScore !== 'number') return 'from-zinc-700 to-zinc-800';
+    if (displayScore >= 85) return 'from-emerald-500 to-emerald-600';
+    if (displayScore >= 70) return 'from-amber-500 to-amber-600';
     return 'from-rose-500 to-rose-600';
-  }, [score]);
+  }, [displayScore]);
+
+  const displayPassed = (typeof summary?.ai?.controls_passed === 'number' ? summary.ai.controls_passed : undefined);
+  const displayFailed = (typeof summary?.ai?.controls_failed === 'number' ? summary.ai.controls_failed : undefined);
 
   const severityColor = (sev?: string) => {
     switch ((sev || '').toLowerCase()) {
@@ -54,12 +61,32 @@ const AuditorPortal = () => {
 
   // (Explorer button removed in simplified view)
 
+  // Short-lived summary polling (~5s) to surface AI score and counts quickly
+  const startSummaryPolling = (hash: string) => {
+    try { if (summaryRef.current) { window.clearTimeout(summaryRef.current); summaryRef.current = null; } } catch {}
+    const start = Date.now();
+    const loop = async () => {
+      try {
+        // stop if a new lookup started
+        if (activeHashRef.current && activeHashRef.current !== hash) return;
+        const s = await verificationApi.summary(hash);
+        if (activeHashRef.current && activeHashRef.current !== hash) return;
+        setSummary(s);
+      } catch {}
+      // poll for up to ~5 seconds (env shows 2–3s lag)
+      if (Date.now() - start < 5000 && (!activeHashRef.current || activeHashRef.current === hash)) {
+        summaryRef.current = window.setTimeout(loop, 2000) as any;
+      }
+    };
+    summaryRef.current = window.setTimeout(loop, 0) as any;
+  };
+
   // Download from current live lookup 'reports'
   const downloadLiveOscal = async () => {
-    if (!reports?.verified) { toast({ title: 'No verified OSCAL available', variant: 'destructive' }); return; }
+    const v = (reports?.verified || reports?.bundle || reports?.initial) as any;
+    if (!v) { toast({ title: 'No OSCAL links available', variant: 'destructive' }); return; }
     try {
       setLoading((s) => ({ ...s, download: true }));
-      const v = reports.verified as any;
       const urls = [v.component_definition, v.assessment_plan, v.assessment_results, v.poam].filter(Boolean) as string[];
       if (!urls.length) { toast({ title: 'No OSCAL links available', variant: 'destructive' }); return; }
       for (const u of urls) {
@@ -108,12 +135,27 @@ const AuditorPortal = () => {
     }
     try {
       setLoading((s) => ({ ...s, lookup: true }));
-      // Canonical: fetch reports by artifact hash
-      const r = await verificationApi.reports(artifactHash.trim());
-      setReports(r);
+      const hash = artifactHash.trim();
+      activeHashRef.current = hash;
+      setSummary(null);
+      // Start summary polling to surface score within ~2–3s
+      startSummaryPolling(hash);
+      // Fetch reports once; treat 404 as not-ready without toasting
+      let r: any = null;
+      try {
+        r = await verificationApi.reports(hash);
+        setReports(r);
+      } catch (e: any) {
+        const msg = String(e?.message || e);
+        if (/\b404\b/i.test(msg) || /No OSCAL CIDs/i.test(msg)) {
+          setReports(null);
+        } else {
+          throw e;
+        }
+      }
       // Load assessment-results JSON for summary if available
       try {
-        const arUrl = r?.verified?.assessment_results;
+        const arUrl = r?.verified?.assessment_results || r?.bundle?.assessment_results || r?.initial?.assessment_results;
         if (arUrl) {
           const res = await fetch(toProxy(arUrl));
           if (res.ok) {
@@ -175,12 +217,12 @@ const AuditorPortal = () => {
             {reports && (
               <div className="space-y-6">
                 {/* Verified */}
-                {reports.verified && (
+                {(reports.verified || reports.bundle || reports.initial) && (
                   <Card className="border-foreground/10 overflow-hidden">
                     <CardHeader>
                       <div className="flex items-center justify-between">
                         <CardTitle className="text-base flex items-center gap-2">
-                          <Shield className="h-4 w-4 text-emerald-400" /> Verified OSCAL
+                          <Shield className="h-4 w-4 text-emerald-400" /> OSCAL Outputs
                         </CardTitle>
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
                           <Clock className="h-3.5 w-3.5" />
@@ -189,33 +231,35 @@ const AuditorPortal = () => {
                       </div>
                     </CardHeader>
                     <CardContent className="space-y-4">
+                      {(() => { const best = (reports.verified || reports.bundle || reports.initial) as any; const kind = reports.verified ? 'Verified' : (reports.bundle ? 'Bundle' : 'Initial'); return (
                       <div className="flex flex-wrap items-center gap-2 text-sm">
                         <span className="text-muted-foreground flex items-center gap-1"><Hash className="h-3.5 w-3.5" /> CID</span>
                         <span className="px-2 py-1 rounded-md bg-muted/40 font-mono text-xs">
-                          {reports.verified.directory_cid}
+                          {best?.directory_cid}
                         </span>
                         <span className="px-2 py-1 rounded-md text-emerald-300 border border-emerald-500/30 bg-emerald-500/10 text-xs flex items-center gap-1">
-                          <CheckCircle2 className="h-3.5 w-3.5" /> Verified
+                          <CheckCircle2 className="h-3.5 w-3.5" /> {kind}
                         </span>
                       </div>
+                      ); })()}
                       <div className="grid md:grid-cols-2 gap-2">
-                        {reports.verified.component_definition && (
-                          <Button size="sm" variant="secondary" className="justify-start gap-2" onClick={() => downloadUrlAs(reports.verified.component_definition, 'component-definition.json')}>
+                        {((reports.verified || reports.bundle || reports.initial) as any)?.component_definition && (
+                          <Button size="sm" variant="secondary" className="justify-start gap-2" onClick={() => downloadUrlAs(((reports.verified || reports.bundle || reports.initial) as any).component_definition, 'component-definition.json')}>
                             <FileCheck2 className="h-4 w-4" /> Component Definition
                           </Button>
                         )}
-                        {reports.verified.assessment_plan && (
-                          <Button size="sm" variant="secondary" className="justify-start gap-2" onClick={() => downloadUrlAs(reports.verified.assessment_plan, 'assessment-plan.json')}>
+                        {((reports.verified || reports.bundle || reports.initial) as any)?.assessment_plan && (
+                          <Button size="sm" variant="secondary" className="justify-start gap-2" onClick={() => downloadUrlAs(((reports.verified || reports.bundle || reports.initial) as any).assessment_plan, 'assessment-plan.json')}>
                             <FileCheck2 className="h-4 w-4" /> Assessment Plan
                           </Button>
                         )}
-                        {reports.verified.assessment_results && (
-                          <Button size="sm" variant="secondary" className="justify-start gap-2" onClick={() => downloadUrlAs(reports.verified.assessment_results, 'assessment-results.json')}>
+                        {((reports.verified || reports.bundle || reports.initial) as any)?.assessment_results && (
+                          <Button size="sm" variant="secondary" className="justify-start gap-2" onClick={() => downloadUrlAs(((reports.verified || reports.bundle || reports.initial) as any).assessment_results, 'assessment-results.json')}>
                             <FileCheck2 className="h-4 w-4" /> Assessment Results
                           </Button>
                         )}
-                        {reports.verified.poam && (
-                          <Button size="sm" variant="secondary" className="justify-start gap-2" onClick={() => downloadUrlAs(reports.verified.poam, 'poam.json')}>
+                        {((reports.verified || reports.bundle || reports.initial) as any)?.poam && (
+                          <Button size="sm" variant="secondary" className="justify-start gap-2" onClick={() => downloadUrlAs(((reports.verified || reports.bundle || reports.initial) as any).poam, 'poam.json')}>
                             <FileCheck2 className="h-4 w-4" /> POA&M
                           </Button>
                         )}
@@ -228,12 +272,12 @@ const AuditorPortal = () => {
                 )}
                 {/* Initial hidden as requested */}
 
-                {!reports.verified && (
+                {!(reports.verified || reports.bundle || reports.initial) && (
                   <div className="text-sm text-muted-foreground">No OSCAL links available for this artifact.</div>
                 )}
 
                 {/* Assessment summary extracted from assessment-results JSON */}
-                {assessment && (
+                {(assessment || typeof displayScore === 'number' || typeof displayPassed === 'number' || typeof displayFailed === 'number') && (
                   <Card className="border-foreground/10 overflow-hidden">
                     <CardHeader>
                       <CardTitle className="text-base">Assessment Summary</CardTitle>
@@ -250,7 +294,7 @@ const AuditorPortal = () => {
                           <div className={`absolute inset-0 rounded-full bg-gradient-to-br ${scoreColor}`} />
                           <div className="absolute inset-[6px] rounded-full bg-background" />
                           <div className="relative z-10 text-center">
-                            <div className="text-2xl font-bold">{typeof score === 'number' ? score : '—'}</div>
+                            <div className="text-2xl font-bold">{typeof displayScore === 'number' ? displayScore : '—'}</div>
                             <div className="text-[10px] text-muted-foreground">Score</div>
                           </div>
                         </div>
@@ -274,11 +318,11 @@ const AuditorPortal = () => {
                         </div>
                         <div>
                           <div className="text-xs text-muted-foreground">Controls Passed</div>
-                          <div className="text-lg flex items-center gap-1 text-emerald-300"><CheckCircle2 className="h-4 w-4" /> {assessment?.results?.controls_passed ?? '—'}</div>
+                          <div className="text-lg flex items-center gap-1 text-emerald-300"><CheckCircle2 className="h-4 w-4" /> {(displayPassed ?? assessment?.results?.controls_passed) ?? '—'}</div>
                         </div>
                         <div>
                           <div className="text-xs text-muted-foreground">Controls Failed</div>
-                          <div className="text-lg flex items-center gap-1 text-rose-300"><XCircle className="h-4 w-4" /> {assessment?.results?.controls_failed ?? '—'}</div>
+                          <div className="text-lg flex items-center gap-1 text-rose-300"><XCircle className="h-4 w-4" /> {(displayFailed ?? assessment?.results?.controls_failed) ?? '—'}</div>
                         </div>
                       </div>
                       {/* Findings */}

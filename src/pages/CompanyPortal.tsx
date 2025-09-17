@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import jsPDF from 'jspdf';
 import { Upload, Shield, FileCheck, Download, ExternalLink, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,6 +14,7 @@ const CompanyPortal = () => {
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [artifactId, setArtifactId] = useState<string | null>(null);
   const [artifactHash, setArtifactHash] = useState<string | null>(null);
+  const [artifactDetails, setArtifactDetails] = useState<any | null>(null);
   const [profiles, setProfiles] = useState<{ id: string; name: string }[]>([
     { id: 'default', name: 'NIST 800-53 Low (default)' },
   ]);
@@ -49,24 +49,38 @@ const CompanyPortal = () => {
     assessment_results?: string;
     poam?: string;
   }>(null);
-  // Only show final Verified UI when reports are actually available
-  const [reportsReady, setReportsReady] = useState(false);
-  const reportsRetryRef = useRef<number | null>(null);
+  // Removed unused: reportsReady/retry, advanced toggle, network constants, and request-scoped ids
   const [showAdvanced, setShowAdvanced] = useState(false);
+  // Explorer base URL (used for external links)
   const NETWORK_BASE = 'https://testnet.explorer.perawallet.app';
-  // Feature flag: disable HTML index scraping if needed
-  const DISABLE_INDEX_SCRAPE = (import.meta as any)?.env?.VITE_DISABLE_INDEX_SCRAPE === 'true';
-  // Track verification request id for downloads
-  const [requestId, setRequestId] = useState<string | null>(null);
   // Summary polling ref
   const summaryRef = useRef<number | null>(null);
-  // Estimated read time (minutes) for assessment results
-  const [readMinutes, setReadMinutes] = useState<number | null>(null);
+  // Slow mode for summary polling after we already have score + directory
+  const summarySlowModeRef = useRef<boolean>(false);
+  const summarySlowTickRef = useRef<number>(0);
+  // Guard to ignore stale updates from previous runs
+  const activeArtifactRef = useRef<string | null>(null);
+  // Guard findings loader
+  const findingsLoadedForRef = useRef<string | null>(null);
+  const findingsLoadingRef = useRef<boolean>(false);
+  // Avoid refetching download links repeatedly per request
+  // const downloadedForRequestRef = useRef<string | null>(null); // removed: using reports endpoint directly
+  // Removed results/status by request fallbacks; rely on summary and reports only
+  const reportsAttemptedForArtifactRef = useRef<string | null>(null);
+  // Count how many times we've retried /reports for the current artifact
+  const reportsAttemptCountRef = useRef<number>(0);
   // Live summary payload to render steps and status
   const [summary, setSummary] = useState<any | null>(null);
   // When summary says completed but no OSCAL URLs/CIDs, stop polling and show message
   const [reportsUnavailable, setReportsUnavailable] = useState<string | null>(null);
   const noUrlCompletedRef = useRef(0);
+  // Smooth progress animation while waiting for first summary
+  const progressTickerRef = useRef<number | null>(null);
+  // Smooth progress target and timing config
+  const progressTargetRef = useRef<number>(0);
+  const progressConfigRef = useRef<{ p1Ceil: number; p1Ms: number; p2Ceil: number; p2Ms: number; startTs: number }>({ p1Ceil: 60, p1Ms: 43000, p2Ceil: 85, p2Ms: 30000, startTs: 0 });
+  // Estimated read time (minutes) for assessment results
+  const [readMinutes, setReadMinutes] = useState<number | null>(null);
 
   // Shared util: copy text and notify
   const copyToClipboard = async (label: string, value?: string | null) => {
@@ -79,15 +93,117 @@ const CompanyPortal = () => {
     }
   };
 
+  // Removed deprecated seedResultsFromRequest; server-side /results is unavailable
+
+  // Smooth progress ticker utilities
+  const stopProgressTicker = () => {
+    if (progressTickerRef.current) {
+      window.clearInterval(progressTickerRef.current);
+      progressTickerRef.current = null;
+    }
+  };
+  const startProgressTicker = (p1Ceil: number = 60, p1Ms: number = 43000, p2Ceil: number = 85, p2Ms: number = 30000) => {
+    stopProgressTicker();
+    // initialize config and reset start timestamp
+    progressConfigRef.current = { p1Ceil: p1Ceil ?? 60, p1Ms: p1Ms ?? 43000, p2Ceil: p2Ceil ?? 85, p2Ms: p2Ms ?? 30000, startTs: Date.now() };
+    progressTargetRef.current = 0;
+    // Single ticker that eases toward the max of phase target and summary target
+    progressTickerRef.current = window.setInterval(() => {
+      const now = Date.now();
+      const { p1Ceil: C1, p1Ms: T1, p2Ceil: C2, p2Ms: T2, startTs } = progressConfigRef.current;
+      const elapsed = Math.max(0, now - (startTs || now));
+      // Quadratic ease-out helper
+      const easeOut = (t: number) => 1 - Math.pow(1 - t, 2);
+      let phaseTarget = 0;
+      if (elapsed <= T1) {
+        const t = easeOut(Math.min(1, elapsed / T1));
+        phaseTarget = C1 * t;
+      } else {
+        const t2 = easeOut(Math.min(1, (elapsed - T1) / Math.max(1, T2)));
+        phaseTarget = C1 + (C2 - C1) * t2;
+      }
+      const combinedTarget = Math.max(phaseTarget, progressTargetRef.current || 0);
+      setAnalysisProgress((prev) => {
+        if (combinedTarget <= prev) return prev;
+        // Move smoothly toward target; smaller when close, larger when far
+        const gap = combinedTarget - prev;
+        // Slightly larger easing and floor on very small gaps
+        const step = Math.max(0.25, Math.min(1.5, gap * 0.12));
+        let next = Math.min(combinedTarget, prev + step);
+        let rounded = Math.round(next);
+        // Ensure we don't stall due to rounding (e.g., 96.2 rounding to 96 repeatedly)
+        if (rounded === prev && combinedTarget > prev) {
+          // Nudge at least +1 when we still have headroom
+          rounded = Math.min(100, prev + 1);
+        }
+        return rounded;
+      });
+    }, 300) as any;
+  };
+
+  // Cleanup ticker on unmount
+  useEffect(() => {
+    return () => {
+      stopProgressTicker();
+      if (summaryRef.current) { window.clearTimeout(summaryRef.current); summaryRef.current = null; }
+    };
+  }, []);
+
+  // Removed unused helpers: seedLinksFromReports, deriveDirFromFileUrl
+
+  // Attempt a single immediate /reports fetch after kickoff to render per-file links fast
+  const attemptReportsOnce = async (hash: string | null) => {
+    if (!hash) return;
+    // Ignore if a newer run has started
+    if (activeArtifactRef.current && activeArtifactRef.current !== hash) return;
+    if (reportsAttemptedForArtifactRef.current === hash) return;
+    reportsAttemptedForArtifactRef.current = hash;
+    reportsAttemptCountRef.current += 1;
+    try {
+      const rep = await verificationApi.reports(hash);
+      const prefer: any = (rep as any)?.bundle || (rep as any)?.verified || (rep as any)?.initial;
+      const dir = prefer?.directory_url || (prefer?.directory_cid ? `https://gateway.pinata.cloud/ipfs/${prefer.directory_cid}` : null);
+      if (dir) {
+        const baseDir = dir.endsWith('/') ? dir : `${dir}/`;
+        // Only show the standard bundle file links derived from the selected directory
+        setOscalLinks({
+          directory_url: dir,
+          component_definition: resolveUrl('component-definition.json', baseDir),
+          assessment_plan: resolveUrl('assessment-plan.json', baseDir),
+          assessment_results: resolveUrl('assessment-results.json', baseDir),
+          poam: resolveUrl('poam.json', baseDir),
+        });
+        setReportsUnavailable(null);
+        if (findingsLoadedForRef.current !== hash && !findingsLoadingRef.current) {
+          await loadFindings(hash);
+        }
+      }
+    } catch {
+      // 404 or transient errors are treated as "not ready yet"; keep showing bundle link
+    }
+  };
+
   // Poll verification summary to pick up directory_url quickly and update tx info
   const startSummaryPolling = (hash: string | null) => {
     if (!hash) return;
     // Clear any prior
     if (summaryRef.current) { window.clearTimeout(summaryRef.current); summaryRef.current = null; }
     noUrlCompletedRef.current = 0;
+    summarySlowModeRef.current = false;
+    summarySlowTickRef.current = 0;
     const loop = async () => {
       try {
+        // If this poller is stale for a previous run, stop immediately
+        if (activeArtifactRef.current && activeArtifactRef.current !== hash) {
+          return;
+        }
         const s = await verificationApi.summary(hash);
+        // Ignore if a newer run started since this request was sent
+        if (activeArtifactRef.current && activeArtifactRef.current !== hash) {
+          return;
+        }
+        // If the summary belongs to a different request than this run, do not hard-stop.
+        // We still allow OSCAL links and scores to surface for this artifact hash.
         // Update tx/link state opportunistically
         setStatusData((prev: any) => ({
           ...(prev || {}),
@@ -97,37 +213,79 @@ const CompanyPortal = () => {
           oracle_tx_id: s?.chain?.oracle_tx_id ?? prev?.oracle_tx_id,
           oracle_tx_url: s?.chain?.oracle_tx_url ?? prev?.oracle_tx_url,
         }));
-        if ((s as any)?.request_id && !requestId) {
-          try { setRequestId((s as any).request_id); } catch {}
-        }
+        // removed request-scoped id handling
         setSummary(s as any);
+        // Update smooth progress target from summary; do not stop ticker here
+        // Reflect overall status directly in the banner for accurate state, independent of directory_url
+        try {
+          const ov = String((s as any)?.overall_status || '').toLowerCase();
+          if (ov === 'completed') setVerificationStatus('verified');
+          else if (ov === 'failed') setVerificationStatus('failed');
+          else setVerificationStatus('pending');
+        } catch {}
         // If Summary includes score and control counts, surface them early (accept number or string)
         try {
           const ai: any = (s as any)?.ai || {};
           const toNum = (v: any) => (typeof v === 'number' ? v : (typeof v === 'string' ? parseFloat(String(v).replace('%', '')) : null));
           const toInt = (v: any) => (typeof v === 'number' ? v : (typeof v === 'string' ? parseInt(v, 10) : null));
-          const earlyScore = toNum(ai.score) ?? toNum((s as any)?.score) ?? toNum((s as any)?.results?.score) ?? toNum((s as any)?.overall?.score);
+          const stepsArrRaw: any[] = Array.isArray((s as any)?.steps) ? (s as any)?.steps : [];
+          // Exclude registry_update and oracle_submit from visual progress calculation per UX request
+          const stepsArr: any[] = stepsArrRaw.filter((st: any) => {
+            const nm = String(st?.name || '').toLowerCase();
+            return nm !== 'registry_update' && nm !== 'oracle_submit';
+          });
+          const aiStep = stepsArr.find((st: any) => String(st?.name || '').toLowerCase().includes('ai') && String(st?.name || '').toLowerCase().includes('analysis')) || null;
+          const earlyScore = (
+            toNum(ai.score) ??
+            toNum((s as any)?.score) ??
+            toNum((s as any)?.results?.score) ??
+            toNum((s as any)?.overall?.score) ??
+            toNum(aiStep?.score)
+          );
           if (earlyScore !== null && !Number.isNaN(earlyScore)) setComplianceScore(earlyScore);
-          const p = toInt(ai.controls_passed ?? (s as any)?.results?.controls_passed ?? (s as any)?.overall?.passed);
-          const f = toInt(ai.controls_failed ?? (s as any)?.results?.controls_failed ?? (s as any)?.overall?.failed);
+          const p = toInt(
+            ai.controls_passed ??
+            (s as any)?.results?.controls_passed ??
+            (s as any)?.overall?.passed ??
+            aiStep?.controls_passed
+          );
+          const f = toInt(
+            ai.controls_failed ??
+            (s as any)?.results?.controls_failed ??
+            (s as any)?.overall?.failed ??
+            aiStep?.controls_failed
+          );
           if (p !== null && !Number.isNaN(p)) setControlsPassed(p);
           if (f !== null && !Number.isNaN(f)) setControlsFailed(f);
+
+          // Compute dynamic progress from steps and keep the progress bar visible while running
+          try {
+            let progressPct = 0;
+            if (Array.isArray(stepsArr) && stepsArr.length > 0) {
+              const total = stepsArr.length;
+              const norm = (v: any) => String(v || '').toLowerCase();
+              const doneCount = stepsArr.filter((st: any) => ['done', 'completed', 'success'].includes(norm(st?.status))).length;
+              const runningCount = stepsArr.filter((st: any) => /running|in[-_ ]?progress/.test(norm(st?.status))).length;
+              progressPct = Math.round(((doneCount + 0.5 * runningCount) / total) * 100);
+            } else {
+              // Fallback heuristic if steps not provided
+              progressPct = (earlyScore !== null ? 70 : 30);
+              if (oscalLinks?.directory_url) progressPct = Math.max(progressPct, 85);
+            }
+            const overall = String((s as any)?.overall_status || '').toLowerCase();
+            if (overall === 'completed' || overall === 'failed') progressPct = 100;
+            // Feed target for the smooth ticker; avoid regressions
+            progressTargetRef.current = Math.max(progressTargetRef.current || 0, Math.min(progressPct, 100));
+          } catch {}
         } catch {}
         // Prefer bundle -> verified -> initial URLs; handle multiple shapes and CID-only cases
+        let dirUrl: string | null = null;
         const os = (s as any)?.oscal || {};
         const pick = (...vals: Array<any>) => vals.find((v) => typeof v === 'string' && v);
-        let dirUrl = pick(
-          os.directory_url,
-          os.bundle_url,
-          os.verified_url,
-          os.initial_url,
-          os.bundle?.directory_url,
-          os.verified?.directory_url,
-          os.initial?.directory_url,
-        ) || null;
+        // Prefer bundle over verified, then initial
+        dirUrl = os?.bundle_url || os?.verified_url || os?.initial_url || null;
         if (!dirUrl) {
           const cid = pick(
-            os.directory_cid,
             os.bundle_cid,
             os.verified_cid,
             os.initial_cid,
@@ -138,63 +296,107 @@ const CompanyPortal = () => {
           if (cid) dirUrl = `https://gateway.pinata.cloud/ipfs/${cid}`;
         }
         if (dirUrl) {
-          setOscalLinks({ directory_url: dirUrl });
-          // Kick findings load from this directory
-          try { await loadFindings(hash); } catch {}
+          const baseDir = dirUrl.endsWith('/') ? dirUrl : `${dirUrl}/`;
+          setOscalLinks({
+            directory_url: dirUrl,
+            component_definition: resolveUrl('component-definition.json', baseDir),
+            assessment_plan: resolveUrl('assessment-plan.json', baseDir),
+            assessment_results: resolveUrl('assessment-results.json', baseDir),
+            poam: resolveUrl('poam.json', baseDir),
+          });
+          setReportsUnavailable(null);
+          // If summary is completed and we have a directory URL, reflect Verified state visually
+          try {
+            if ((s as any)?.overall_status === 'completed') setVerificationStatus('verified');
+          } catch {}
+          // Findings loading removed in simplified flow
         }
-        // Stop when completed and we have a directory_url
-        if ((s?.overall_status === 'completed') && dirUrl) {
+        // Decide whether to stop polling
+        // Stop when completed/failed and we have a directory URL, OR when links and score are present with high progress
+        const overallNow = String((s as any)?.overall_status || '').toLowerCase();
+        const completeOrFailed = overallNow === 'completed' || overallNow === 'failed';
+        const hasScoreNow = (complianceScore !== null) || (typeof (s as any)?.ai?.score !== 'undefined');
+        const hasDirNow = !!dirUrl || !!oscalLinks?.directory_url;
+        // If we have both links and score, show Verified independent of on-chain pending steps
+        if (!completeOrFailed && hasScoreNow && hasDirNow) {
+          setVerificationStatus('verified');
+        }
+        // Shift to slow polling if we have both score and directory but overall is not yet completed/failed
+        if (!completeOrFailed && hasScoreNow && hasDirNow) {
+          summarySlowModeRef.current = true;
+        }
+        // Estimate progress once more for early stop check (safe if steps missing)
+        let progressForStop = analysisProgress;
+        try {
+          const stepsArr2Raw: any[] = Array.isArray((s as any)?.steps) ? (s as any)?.steps : [];
+          const stepsArr2: any[] = stepsArr2Raw.filter((st: any) => {
+            const nm = String(st?.name || '').toLowerCase();
+            return nm !== 'registry_update' && nm !== 'oracle_submit';
+          });
+          if (stepsArr2.length > 0) {
+            const norm = (v: any) => String(v || '').toLowerCase();
+            const doneCount2 = stepsArr2.filter((st: any) => ['done', 'completed', 'success'].includes(norm(st?.status))).length;
+            const runningCount2 = stepsArr2.filter((st: any) => /running|in[-_ ]?progress/.test(norm(st?.status))).length;
+            progressForStop = Math.round(((doneCount2 + 0.5 * runningCount2) / stepsArr2.length) * 100);
+          }
+        } catch {}
+        // Stop immediately when verification has completed/failed and we have links
+        if (completeOrFailed && hasDirNow) {
+          try { setIsAnalyzing(false); } catch {}
+          stopProgressTicker();
           summaryRef.current = null;
           return;
         }
-        // If completed but no URLs or CIDs, stop after a few cycles and show message
-        if ((s?.overall_status === 'completed') && !dirUrl) {
-          const hasAnyCid = !!(s?.oscal?.bundle_cid || s?.oscal?.verified_cid || s?.oscal?.initial_cid);
-          if (!hasAnyCid) {
-            noUrlCompletedRef.current += 1;
-            if (noUrlCompletedRef.current >= 6) { // ~15s at 2.5s interval
-              setReportsUnavailable('Verification completed, but no OSCAL outputs were published for this artifact.');
-              summaryRef.current = null;
-              return;
-            }
-          }
+        // Otherwise, if we are in slow mode and have ticked several times, auto-stop to avoid spam
+        if (summarySlowModeRef.current && summarySlowTickRef.current >= 5) {
+          try { setIsAnalyzing(false); } catch {}
+          stopProgressTicker();
+          summaryRef.current = null;
+          return;
         }
       } catch {}
-      summaryRef.current = window.setTimeout(loop, 2500) as any;
+      // If a newer run started, don't reschedule this loop
+      if (activeArtifactRef.current && activeArtifactRef.current !== hash) {
+        return;
+      }
+      // Choose delay based on mode and increment slow ticks when applicable
+      const delay = summarySlowModeRef.current ? 12000 : 2500;
+      if (summarySlowModeRef.current) {
+        summarySlowTickRef.current += 1;
+      }
+      summaryRef.current = window.setTimeout(loop, delay) as any;
     };
     summaryRef.current = window.setTimeout(loop, 0) as any;
   };
 
   // Download all verification files using request_id download links
   const downloadAllVerificationFiles = async () => {
-    if (!requestId) {
-      toast({ title: 'No request id', description: 'Start verification to obtain download links', variant: 'destructive' });
-      return;
-    }
     try {
-      const dl = await verificationApi.downloadByRequest(requestId);
-      const allUrl = dl?.download_links?.all;
-      if (allUrl) {
-        try {
-          await downloadUrlAs(allUrl, `verification-${requestId}.zip`);
-          toast({ title: 'Download started', description: 'All verification files are downloading.' });
-          return;
-        } catch {}
+      // Use existing links in state only. Do not call /reports here to avoid repeated requests.
+      const links = oscalLinks;
+      if (!links) {
+        toast({ title: 'No files available', description: 'Report links not available yet. Please wait for reports to publish.', variant: 'destructive' });
+        return;
       }
-      // Fallback: download individual if present
-      const entries = Object.entries(dl?.download_links || {}).filter(([k, v]) => k !== 'all' && !!v) as Array<[string, string]>;
-      if (entries.length === 0) {
-        toast({ title: 'No files available', description: 'Links not returned by backend yet', variant: 'destructive' });
+      const items: Array<{ url?: string; name: string }> = [
+        { url: links.component_definition, name: 'component-definition.json' },
+        { url: links.assessment_plan, name: 'assessment-plan.json' },
+        { url: links.assessment_results, name: 'assessment-results.json' },
+        { url: links.poam, name: 'poam.json' },
+      ];
+      const toDownload = items.filter((i) => !!i.url) as Array<{ url: string; name: string }>;
+      if (toDownload.length === 0) {
+        toast({ title: 'No files available', description: 'Report file links not present in backend response', variant: 'destructive' });
         return;
       }
       const successes: string[] = [];
       const failures: string[] = [];
-      for (const [name, url] of entries) {
+      for (const file of toDownload) {
         try {
-          await downloadUrlAs(url, `${name}.json`);
-          successes.push(name);
+          await downloadUrlAs(file.url, file.name);
+          successes.push(file.name);
         } catch {
-          failures.push(name);
+          failures.push(file.name);
         }
       }
       if (successes.length) {
@@ -381,20 +583,30 @@ const CompanyPortal = () => {
     try { console.debug('[ui] profiles: using local default only'); } catch {}
   }, []);
 
-  // Mark verified when reports are available
-  useEffect(() => {
-    if (reportsReady) setVerificationStatus('verified');
-  }, [reportsReady]);
+  // Removed reportsReady effect
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
       setUploadedFile(file);
+      setArtifactDetails(null);
       try {
         try { console.debug('[ui] file selected', { name: file.name, size: file.size, type: file.type }); } catch {}
         const res = await artifactsApi.upload(file);
         setArtifactId(res.artifact_id);
         setArtifactHash(res.artifact_hash);
+        // Fetch parsed artifact details for richer UI context
+        try {
+          const det = await artifactsApi.details(res.artifact_id);
+          setArtifactDetails(det);
+          // Refresh artifact hash from details to avoid stale hashes
+          if (det?.hash && typeof det.hash === 'string') {
+            setArtifactHash(det.hash);
+            activeArtifactRef.current = det.hash;
+          }
+        } catch (e) {
+          try { console.warn('[ui] artifact details fetch failed', e); } catch {}
+        }
         try { console.debug('[ui] upload success', { artifact_id: res.artifact_id, artifact_hash: res.artifact_hash, filename: res.filename, type: res.type }); } catch {}
         toast({ title: 'Artifact parsed', description: `${res.filename} • ${res.type}` });
       } catch (e: any) {
@@ -416,9 +628,21 @@ const CompanyPortal = () => {
       const jsonStr = JSON.stringify(obj);
       const file = new File([jsonStr], 'pasted-sbom.json', { type: 'application/json' });
       setUploadedFile(file);
+      setArtifactDetails(null);
       const res = await artifactsApi.upload(file);
       setArtifactId(res.artifact_id);
       setArtifactHash(res.artifact_hash);
+      // Fetch parsed artifact details for richer UI context
+      try {
+        const det = await artifactsApi.details(res.artifact_id);
+        setArtifactDetails(det);
+        if (det?.hash && typeof det.hash === 'string') {
+          setArtifactHash(det.hash);
+          activeArtifactRef.current = det.hash;
+        }
+      } catch (e) {
+        try { console.warn('[ui] artifact details fetch failed (paste)', e); } catch {}
+      }
       try { console.debug('[ui] paste upload success', { artifact_id: res.artifact_id, artifact_hash: res.artifact_hash }); } catch {}
       toast({ title: 'Artifact parsed (pasted JSON)', description: `${res.filename} • ${res.type}` });
     } catch (e: any) {
@@ -439,8 +663,9 @@ const CompanyPortal = () => {
 
     setIsAnalyzing(true);
     setAnalysisProgress(0);
+    // Begin a smooth progress ticker immediately at kickoff: 0→60 in ~43s, then toward 85%
+    startProgressTicker();
     // Reset report/link and computed state for this run
-    setReportsReady(false);
     setOscalLinks(null);
     setSummary(null);
     setReportsUnavailable(null);
@@ -449,20 +674,53 @@ const CompanyPortal = () => {
     setControlsPassed(null);
     setControlsFailed(null);
     setFindings([]);
-    if (reportsRetryRef.current) { window.clearTimeout(reportsRetryRef.current); reportsRetryRef.current = null; }
+    findingsLoadedForRef.current = null;
+    findingsLoadingRef.current = false;
+    // removed: no longer using request-based download endpoint
+    // removed results/status request-scoped refs
+    reportsAttemptedForArtifactRef.current = null;
+    reportsAttemptCountRef.current = 0;
 
     try {
       // Kick off full blockchain integration and capture authoritative ids
       try { console.debug('[ui] startAnalysis', { artifactId, profile: complianceStandard, skipOracle }); } catch {}
       const res = await verificationApi.submitByArtifact(artifactId, complianceStandard, skipOracle);
       try { console.debug('[ui] verification started', { response: res }); } catch {}
-      if (res?.artifact_hash) setArtifactHash(res.artifact_hash);
-      if (res?.request_id) setRequestId(res.request_id as any);
-      // If backend already returns OSCAL URLs on submit, seed directory immediately
-      const dirFromSubmit = (res as any)?.oscal_bundle_url || (res as any)?.oscal_url;
-      if (typeof dirFromSubmit === 'string' && dirFromSubmit) {
-        setOscalLinks({ directory_url: dirFromSubmit });
+      if (res?.artifact_hash) {
+        setArtifactHash(res.artifact_hash);
+        activeArtifactRef.current = res.artifact_hash;
       }
+      // removed request-scoped id handling
+      // If backend already returns OSCAL URLs on submit, seed directory immediately (and derive file links)
+      const dirFromSubmit = (res as any)?.oscal_bundle_url || (res as any)?.oscal_url || (res as any)?.oscal?.bundle_url || (res as any)?.oscal?.verified_url || (res as any)?.oscal?.initial_url;
+      if (typeof dirFromSubmit === 'string' && dirFromSubmit) {
+        const baseDir = dirFromSubmit.endsWith('/') ? dirFromSubmit : `${dirFromSubmit}/`;
+        setOscalLinks({
+          directory_url: dirFromSubmit,
+          component_definition: resolveUrl('component-definition.json', baseDir),
+          assessment_plan: resolveUrl('assessment-plan.json', baseDir),
+          assessment_results: resolveUrl('assessment-results.json', baseDir),
+          poam: resolveUrl('poam.json', baseDir),
+        });
+        try { if (!findingsLoadingRef.current) await loadFindings(res?.artifact_hash || artifactHash || null); } catch {}
+      } else if ((res as any)?.oscal_bundle_cid || (res as any)?.oscal_cid || (res as any)?.oscal?.bundle_cid || (res as any)?.oscal?.verified_cid || (res as any)?.oscal?.initial_cid) {
+        const cid = (res as any)?.oscal_bundle_cid || (res as any)?.oscal_cid || (res as any)?.oscal?.bundle_cid || (res as any)?.oscal?.verified_cid || (res as any)?.oscal?.initial_cid;
+        const dirUrl = `https://gateway.pinata.cloud/ipfs/${cid}`;
+        const baseDir = dirUrl.endsWith('/') ? dirUrl : `${dirUrl}/`;
+        setOscalLinks({
+          directory_url: dirUrl,
+          component_definition: resolveUrl('component-definition.json', baseDir),
+          assessment_plan: resolveUrl('assessment-plan.json', baseDir),
+          assessment_results: resolveUrl('assessment-results.json', baseDir),
+          poam: resolveUrl('poam.json', baseDir),
+        });
+        try { if (!findingsLoadingRef.current) await loadFindings(res?.artifact_hash || artifactHash || null); } catch {}
+      }
+      // If the backend returns an early compliance score, show it immediately
+      try {
+        const cs = (res as any)?.compliance_score;
+        if (typeof cs === 'number' && Number.isFinite(cs)) setComplianceScore(cs);
+      } catch {}
       // Seed status data so UI can link out immediately
       setStatusData((prev: any) => ({
         ...(prev || {}),
@@ -473,12 +731,30 @@ const CompanyPortal = () => {
         oracle_tx_url: (res as any)?.oracle_tx_url ?? (prev as any)?.oracle_tx_url,
       }));
 
-      // Transition UI and begin loading reports until ready
-      setAnalysisProgress(100);
-      setIsAnalyzing(false);
+      // Determine the artifact hash to poll: prefer kickoff → details(current artifact) → fallback previous
+      let pollHash = res?.artifact_hash || null;
+      if (!pollHash) {
+        try {
+          const det2 = await artifactsApi.details(artifactId);
+          if (det2?.hash) {
+            pollHash = det2.hash;
+            setArtifactHash(det2.hash);
+            activeArtifactRef.current = det2.hash;
+          }
+        } catch {}
+      }
+      if (!pollHash) pollHash = artifactHash; // last resort
+      // Try a single /reports fetch shortly after kickoff to populate per-file links
+      try {
+        const h = pollHash || null;
+        if (h) {
+          window.setTimeout(() => { void attemptReportsOnce(h); }, 1200);
+        }
+      } catch {}
+      // Begin summary polling; progress and completion will be driven by summary updates
       setVerificationStatus('pending');
       // Start summary polling; findings will be fetched once directory_url appears in summary
-      try { startSummaryPolling(res?.artifact_hash || artifactHash || null); } catch {}
+      try { startSummaryPolling(pollHash || null); } catch {}
       toast({ title: 'Verification started', description: 'Processing: AI → IPFS → Algorand. Reports will appear automatically.' });
     } catch (e: any) {
       setIsAnalyzing(false);
@@ -491,8 +767,12 @@ const CompanyPortal = () => {
   const loadFindings = async (hash?: string | null) => {
     const h = hash || artifactHash;
     if (!h) return;
+    // Ignore if a newer run is active
+    if (activeArtifactRef.current && activeArtifactRef.current !== h) return;
+    if (findingsLoadingRef.current) return;
     try {
       try { console.debug('[ui] loadFindings begin', { artifactHash: h }); } catch {}
+      findingsLoadingRef.current = true;
       // If we already have directory_url from summary, use it directly and avoid reports 404 loops
       let effectiveLinks = oscalLinks && oscalLinks.directory_url ? oscalLinks : null;
       if (!effectiveLinks) {
@@ -599,47 +879,9 @@ const CompanyPortal = () => {
           }
         }
       }
-      if (!data && !DISABLE_INDEX_SCRAPE) {
-        // Try to scrape directory index for any JSON filenames
-        try {
-          const discovered = await discoverJsonFromIndex(baseDir);
-          for (const d of discovered) {
-            try { console.debug('[ui] findings discovered json url', { jsonUrl: d }); } catch {}
-            try {
-              const r = await fetch(toProxy(d), { headers: { Accept: 'application/json,text/plain;q=0.9,*/*;q=0.8' } });
-              if (r.ok) {
-                const ct = r.headers.get('content-type') || '';
-                if (ct.includes('application/json')) {
-                  data = await r.json();
-                } else {
-                  try { console.debug('[ui] non-json content for findings (discovered proxy)', { ct, url: d }); } catch {}
-                  data = null;
-                }
-                break;
-              }
-            } catch {
-              // last resort: direct
-              try {
-                const r2 = await fetch(d, { mode: 'cors' as RequestMode, headers: { Accept: 'application/json,text/plain;q=0.9,*/*;q=0.8' } });
-                if (r2.ok) {
-                  const ct2 = r2.headers.get('content-type') || '';
-                  if (ct2.includes('application/json')) {
-                    data = await r2.json();
-                  } else {
-                    try { console.debug('[ui] non-json content for findings (discovered direct)', { ct: ct2, url: d }); } catch {}
-                    data = null;
-                  }
-                  break;
-                }
-              } catch {}
-            }
-          }
-        } catch {}
-      }
       if (!data) {
         // Nothing found yet; retry briefly while backend/gateway propagates
-        if (reportsRetryRef.current) window.clearTimeout(reportsRetryRef.current);
-        reportsRetryRef.current = window.setTimeout(() => { void loadFindings(h); }, 2500);
+        window.setTimeout(() => { void loadFindings(h); }, 2500);
         return;
       }
       // Extract results flexibly
@@ -669,10 +911,15 @@ const CompanyPortal = () => {
         setReadMinutes(mins || 1);
       } catch {}
       try { console.debug('[ui] loadFindings ok', { findings: f.length, score: results.score, passed: results.controls_passed, failed: results.controls_failed }); } catch {}
-      setReportsReady(true);
+      // Only mark ready if still the active run
+      if (!activeArtifactRef.current || activeArtifactRef.current === h) {
+        findingsLoadedForRef.current = h;
+      }
     } catch (err) {
       // Silent failure; user can still download via links
       try { console.error('[ui] loadFindings error', err); } catch {}
+    } finally {
+      findingsLoadingRef.current = false;
     }
   };
 
@@ -681,11 +928,18 @@ const CompanyPortal = () => {
       toast({ title: 'No reports yet', description: 'Reports will be available once verification completes', variant: 'destructive' });
       return;
     }
+    const baseDir = (oscalLinks?.directory_url || '').endsWith('/') ? (oscalLinks?.directory_url || '') : `${oscalLinks?.directory_url || ''}/`;
+    const derived = {
+      component_definition: oscalLinks.component_definition || (baseDir ? resolveUrl('component-definition.json', baseDir) : undefined),
+      assessment_plan: oscalLinks.assessment_plan || (baseDir ? resolveUrl('assessment-plan.json', baseDir) : undefined),
+      assessment_results: oscalLinks.assessment_results || (baseDir ? resolveUrl('assessment-results.json', baseDir) : undefined),
+      poam: oscalLinks.poam || (baseDir ? resolveUrl('poam.json', baseDir) : undefined),
+    } as const;
     const items: Array<{ url?: string; name: string }> = [
-      { url: oscalLinks.component_definition, name: 'component-definition.json' },
-      { url: oscalLinks.assessment_plan, name: 'assessment-plan.json' },
-      { url: oscalLinks.assessment_results, name: 'assessment-results.json' },
-      { url: oscalLinks.poam, name: 'poam.json' },
+      { url: derived.component_definition, name: 'component-definition.json' },
+      { url: derived.assessment_plan, name: 'assessment-plan.json' },
+      { url: derived.assessment_results, name: 'assessment-results.json' },
+      { url: derived.poam, name: 'poam.json' },
     ];
     const toDownload = items.filter((i) => !!i.url) as Array<{ url: string; name: string }>;
     if (toDownload.length === 0) {
@@ -716,117 +970,150 @@ const CompanyPortal = () => {
     }
   };
 
-  const exportPdf = async () => {
+  const generatePdf = async (mode: 'download' | 'open') => {
+    // Shared generator used by exportPdf and viewPdf
     try {
-      if (!oscalLinks?.directory_url && !oscalLinks?.assessment_results && !oscalLinks?.assessment_plan && !oscalLinks?.component_definition && !oscalLinks?.poam) {
-        toast({ title: 'No OSCAL bundle', description: 'directory_url or file links not available yet', variant: 'destructive' });
+      // Lazy-load pdfmake only when generating
+      const pdfMakeMod = await import('pdfmake/build/pdfmake.js');
+      const pm: any = (pdfMakeMod as any)?.default || (pdfMakeMod as any);
+      // Attach pm to window so the side-effect vfs module writes into the same instance
+      if (typeof window !== 'undefined') {
+        (window as any).pdfMake = pm;
+      }
+      const pdfFontsMod = await import('pdfmake/build/vfs_fonts.js');
+      // Ensure fonts VFS only (let pdfmake use its built-in Roboto mapping)
+      try {
+        const pf: any = (pdfFontsMod as any)?.default || (pdfFontsMod as any);
+        const wpm: any = (typeof window !== 'undefined' ? (window as any).pdfMake : undefined);
+        const fontsVfs = (wpm && wpm.vfs) || pf?.pdfMake?.vfs || pf?.vfs || pm?.vfs;
+        if (fontsVfs) {
+          pm.vfs = fontsVfs;
+          if (wpm) wpm.vfs = fontsVfs;
+        }
+      } catch {}
+
+      // Removed VFS readiness toast
+
+      // Require verified directory
+      let verifiedDir: string | null = null;
+      try {
+        if (artifactHash) {
+          const rep = await verificationApi.reports(artifactHash);
+          verifiedDir = (rep as any)?.verified?.directory_url
+            || ((rep as any)?.verified?.directory_cid ? `https://gateway.pinata.cloud/ipfs/${(rep as any)?.verified?.directory_cid}` : null);
+        }
+      } catch {}
+      if (!verifiedDir) {
+        toast({ title: 'Verified report unavailable', description: 'Verified directory not available yet. Please retry in a few seconds.', variant: 'destructive' });
         return;
       }
-
-      // Build canonical URLs for the 4 OSCAL JSONs, preferring explicit links if present, otherwise using bundle directory_url
-      const baseDir = (oscalLinks?.directory_url || '').endsWith('/') ? (oscalLinks?.directory_url || '') : `${oscalLinks?.directory_url || ''}/`;
-      const candidates = {
-        component_definition: oscalLinks?.component_definition || (baseDir ? resolveUrl('component-definition.json', baseDir) : undefined),
-        assessment_plan: oscalLinks?.assessment_plan || (baseDir ? resolveUrl('assessment-plan.json', baseDir) : undefined),
-        assessment_results: oscalLinks?.assessment_results || (baseDir ? resolveUrl('assessment-results.json', baseDir) : undefined),
-        poam: oscalLinks?.poam || (baseDir ? resolveUrl('poam.json', baseDir) : undefined),
-      } as const;
+      const baseChoice = verifiedDir;
+      const baseDir = baseChoice.endsWith('/') ? baseChoice : '';
 
       const fetchJson = async (url?: string) => {
         if (!url) return null;
         const tryUrls = [toProxy(url), url, ...alternateGateways(url)];
         for (const u of tryUrls) {
           try {
-            if (u.endsWith('/')) continue; // skip directory
+            if (u.endsWith('/')) continue;
             const r = await fetch(u, { headers: { Accept: 'application/json,text/plain;q=0.9,*/*;q=0.8' } });
             if (!r.ok) continue;
-            const ct = r.headers.get('content-type') || '';
-            if (!ct.includes('application/json')) continue;
-            return await r.json();
-          } catch { /* try next */ }
+            try { return await r.json(); } catch {
+              try { const t = await r.text(); return JSON.parse(t); } catch {}
+            }
+          } catch {}
         }
         return null;
       };
 
-      const [cd, ap, ar, poam] = await Promise.all([
-        fetchJson(candidates.component_definition),
-        fetchJson(candidates.assessment_plan),
-        fetchJson(candidates.assessment_results),
-        fetchJson(candidates.poam),
-      ]);
-
-      // Extract useful fields with strong defaults
-      const cdMeta = cd?.['component-definition']?.metadata || cd?.metadata || {};
-      const cdComponent = (cd?.['component-definition']?.components?.[0]) || (cd?.components?.[0]) || {};
-      const apMeta = ap?.['assessment-plan']?.metadata || ap?.metadata || {};
-      const apTasks = ap?.['assessment-plan']?.tasks || ap?.tasks || [];
-      const arMeta = ar?.['assessment-results']?.metadata || ar?.metadata || {};
-      const arResults = (ar?.['assessment-results']?.results?.[0]) || (ar?.results?.[0]) || {};
-      const overall = arResults?.framework_summary?.overall || {};
-      const arFindings = Array.isArray(arResults?.findings) ? arResults.findings : [];
-
-      // Compose PDF
-      const doc = new jsPDF({ unit: 'pt', format: 'a4' });
-      const margin = 36;
-      let y = margin;
-      const line = (txt: string, size = 12, bold = false) => {
-        doc.setFont('helvetica', bold ? 'bold' : 'normal');
-        doc.setFontSize(size);
-        doc.text(txt, margin, y);
-        y += size + 6;
-      };
-      const kv = (k: string, v: string) => {
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text(`${k}:`, margin, y);
-        doc.setFont('helvetica', 'normal'); doc.text(v || '—', margin + 140, y); y += 16;
+      const fetchSingleFromVerified = async () => {
+        const j1 = await fetchJson(baseChoice);
+        if (j1) return { data: j1, url: baseChoice };
+        if (baseDir) {
+          const noSlash = baseChoice.slice(0, -1);
+          const j2 = await fetchJson(noSlash);
+          if (j2) return { data: j2, url: noSlash };
+        }
+        return null;
       };
 
-      line('CompliLedger Verification Report', 18, true);
-      kv('Generated', new Date().toLocaleString());
-      if (artifactHash) kv('Artifact', artifactHash);
-      if (statusData?.registry_tx_id) kv('Registry Tx', statusData.registry_tx_id);
-      if (statusData?.oracle_tx_id) kv('Oracle Tx', statusData.oracle_tx_id);
-      if (oscalLinks?.directory_url) kv('OSCAL Directory', oscalLinks.directory_url);
-
-      y += 8; line('Component Definition', 14, true);
-      kv('Title', String(cdMeta?.title || cdComponent?.title || '—'));
-      kv('Version', String(cdMeta?.version || '—'));
-      kv('Purpose', String(cdComponent?.purpose || '—'));
-      kv('Language', String((cdComponent?.properties || []).find((p: any) => p?.name === 'language')?.value || '—'));
-      kv('Compliance Score', String(((cdComponent?.properties || []).find((p: any) => p?.name === 'compliance-score')?.value) ?? (overall?.score ?? (complianceScore ?? '—'))));
-
-      y += 8; line('Assessment Plan', 14, true);
-      kv('Title', String(apMeta?.title || '—'));
-      kv('Version', String(apMeta?.version || '—'));
-      kv('Tasks', String(Array.isArray(apTasks) ? apTasks.length : 0));
-
-      y += 8; line('Assessment Results', 14, true);
-      kv('Title', String(arMeta?.title || '—'));
-      kv('Score', String(overall?.score ?? '0'));
-      kv('Passed', String(overall?.passed ?? '0'));
-      kv('Failed', String(overall?.failed ?? '0'));
-
-      const list = (arFindings || []).slice(0, 100);
-      if (list.length) {
-        y += 8; line(`Findings (${list.length > 100 ? '100+' : list.length})`, 14, true);
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
-        list.forEach((f: any, i: number) => {
-          const title = String(f?.title || f?.id || `Finding ${i + 1}`);
-          const sev = f?.severity ? ` [${String(f.severity)}]` : '';
-          const text = doc.splitTextToSize(`${i + 1}. ${title}${sev}${f?.description ? ' — ' + String(f.description) : ''}`, 522);
-          text.forEach((t: string) => {
-            if (y > 792 - margin) { doc.addPage(); y = margin; }
-            doc.text(t, margin, y); y += 14;
-          });
-        });
+      const single = await fetchSingleFromVerified();
+      if (!single) {
+        toast({ title: 'Verified report unavailable', description: 'Results JSON not found in the verified directory yet. Please retry shortly.', variant: 'destructive' });
+        return;
       }
 
+      const root = single.data || {};
+      const resultsObj = root.results || root;
+      const normNum = (v: any) => (typeof v === 'number' ? v : (typeof v === 'string' ? parseFloat(String(v).replace('%','')) : undefined));
+      const scoreVal = normNum(resultsObj?.score) ?? (complianceScore ?? 0);
+      const passedVal = normNum(resultsObj?.controls_passed) ?? 0;
+      const failedVal = normNum(resultsObj?.controls_failed) ?? 0;
+      const findingsArr: any[] = Array.isArray(resultsObj?.findings) ? resultsObj.findings : [];
+
+      const sevColor = (sev: string) => { const s = String(sev || '').toLowerCase(); if (s === 'critical') return '#FEE2E2'; if (s === 'high') return '#FFEDD5'; if (s === 'medium') return '#FEF3C7'; if (s === 'low') return '#DCFCE7'; return '#F3F4F6'; };
+
+      const findingsTableBody: any[] = [[
+        { text: 'Controls', style: 'tableHeader' },
+        { text: 'Severity', style: 'tableHeader' },
+        { text: 'Description', style: 'tableHeader' },
+        { text: 'Recommendation', style: 'tableHeader' },
+      ]];
+      findingsArr.slice(0, 200).forEach((f: any) => {
+        const controlsRaw: string = String((f?.control_id || f?.control || f?.id || '—'));
+        const controlsList = controlsRaw.split(',').map((s) => s.trim()).filter(Boolean);
+        findingsTableBody.push([
+          { text: controlsList.length ? controlsList.join(', ') : '—', margin: [0, 3, 0, 2] },
+          { text: String(f?.severity || '—'), margin: [0, 3, 0, 2], fillColor: sevColor(String(f?.severity)) },
+          { text: String(f?.description || '—'), margin: [0, 3, 0, 2] },
+          { text: String(f?.recommendation || '—'), margin: [0, 3, 0, 2] },
+        ]);
+      });
+
+      const headerBox: any = { table: { widths: ['*'], body: [[{ text: 'CompliLedger Verification Report', style: 'h1' }]] }, layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 12, paddingRight: () => 12, paddingTop: () => 10, paddingBottom: () => 10 }, fillColor: '#111827', margin: [0, 0, 0, 8] };
+      const metaGrid: any = { table: { widths: ['auto', '*'], body: [ [{ text: 'Generated:', style: 'kvKey' }, { text: new Date().toLocaleString(), style: 'kvVal' }], ...(artifactHash ? [[{ text: 'Artifact:', style: 'kvKey' }, { text: artifactHash, style: 'kvVal' }]] : []), ...(baseChoice ? [[{ text: 'OSCAL Directory:', style: 'kvKey' }, { text: baseChoice, style: 'kvVal' }]] : []) ] }, layout: 'lightHorizontalLines', margin: [0, 0, 0, 8] };
+      const panel: any = { table: { widths: ['*', '*', '*'], body: [ [{ text: 'Score', style: 'panelKey' }, { text: 'Passed', style: 'panelKey' }, { text: 'Failed', style: 'panelKey' }], [{ text: `${scoreVal}%`, style: 'panelBig', color: '#10B981' }, { text: String(passedVal), style: 'panelBig', color: '#10B981' }, { text: String(failedVal), style: 'panelBig', color: '#EF4444' }] ] }, layout: 'lightHorizontalLines', margin: [0, 0, 0, 12] };
+      const findingsPanel: any = findingsTableBody.length > 1 ? { table: { headerRows: 1, widths: ['*', 70, '*', '*'], body: findingsTableBody }, layout: 'lightHorizontalLines', margin: [0, 6, 0, 0] } : { text: 'No findings available', margin: [0, 6, 0, 0] };
+
+      const docDefinition: any = { pageSize: 'A4', pageMargins: [36, 36, 36, 36], content: [ headerBox, metaGrid, panel, { text: `Findings (${findingsArr.length})`, style: 'h2', margin: [0, 12, 0, 4] }, findingsPanel ], styles: { h1: { fontSize: 18, bold: true, color: '#F9FAFB' }, h2: { fontSize: 14, bold: true, color: '#111827' }, kvKey: { fontSize: 10, bold: true, color: '#374151', margin: [0, 2, 8, 2] }, kvVal: { fontSize: 10, color: '#111827', margin: [0, 2, 0, 2] }, panelKey: { fontSize: 10, bold: true, color: '#374151', margin: [0, 4, 0, 2] }, panelBig: { fontSize: 20, bold: true, alignment: 'left', margin: [0, 2, 0, 4] }, tableHeader: { bold: true, fillColor: '#F3F4F6', color: '#111827' } }, defaultStyle: { font: 'Roboto' } };
+
       const filename = `CompliLedger_Verification_${artifactHash ? artifactHash.slice(0, 8) : 'report'}.pdf`;
-      doc.save(filename);
-      toast({ title: 'PDF exported', description: filename });
+      const maker: any = (typeof window !== 'undefined' && (window as any).pdfMake) ? (window as any).pdfMake : pm;
+      const instance = maker.createPdf(docDefinition);
+      if (mode === 'open') {
+        try {
+          instance.getBlob((blob: Blob) => {
+            if (!blob) { toast({ title: 'Export failed', description: 'No PDF blob generated', variant: 'destructive' }); return; }
+            const url = URL.createObjectURL(blob);
+            const win = window.open(url, '_blank');
+            if (!win) {
+              toast({ title: 'Popup blocked', description: 'Allow popups or use Download the Report.', variant: 'destructive' });
+            } else {
+              toast({ title: 'Report opened', description: 'PDF opened in a new tab' });
+            }
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+          });
+        } catch (e) {
+          toast({ title: 'Export failed', description: String(e), variant: 'destructive' });
+        }
+      } else {
+        try {
+          instance.getBlob((blob: Blob) => {
+            if (!blob) { toast({ title: 'Export failed', description: 'No PDF blob generated', variant: 'destructive' }); return; }
+            saveBlob(blob, filename);
+            toast({ title: 'PDF exported', description: filename });
+          });
+        } catch (e) {
+          toast({ title: 'Export failed', description: String(e), variant: 'destructive' });
+        }
+      }
     } catch (e) {
       toast({ title: 'Export failed', description: String(e), variant: 'destructive' });
     }
   };
+
+  const exportPdf = async () => { await generatePdf('download'); };
+  const viewPdf = async () => { await generatePdf('open'); };
 
   return (
     <div className="min-h-screen bg-background p-6 cosmic-grid">
@@ -908,6 +1195,28 @@ const CompanyPortal = () => {
                 </div>
               )}
 
+              {artifactDetails && (
+                <div className="p-3 border border-border rounded-lg text-xs space-y-1">
+                  <div className="font-medium text-sm">Parsed Artifact</div>
+                  <div className="grid grid-cols-2 gap-1">
+                    <div className="opacity-70">Type</div>
+                    <div>{String(artifactDetails.type || '—')}</div>
+                    <div className="opacity-70">Format</div>
+                    <div>{String(artifactDetails.format || '—')}</div>
+                    <div className="opacity-70">Name</div>
+                    <div>{String(artifactDetails.name || artifactDetails.metadata?.name || uploadedFile?.name || '—')}</div>
+                    {artifactDetails.version && (
+                      <>
+                        <div className="opacity-70">Version</div>
+                        <div>{String(artifactDetails.version)}</div>
+                      </>
+                    )}
+                    <div className="opacity-70">Components</div>
+                    <div>{Array.isArray(artifactDetails.components) ? artifactDetails.components.length : (Array.isArray(artifactDetails.dependencies) ? artifactDetails.dependencies.length : 0)}</div>
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-2">
                 <label className="text-sm font-medium">Compliance Standard</label>
                 <Select value={complianceStandard} onValueChange={(v) => { try { console.debug('[ui] select profile', { value: v }); } catch {}; setComplianceStandard(v); }}>
@@ -965,15 +1274,15 @@ const CompanyPortal = () => {
               )}
 
               {(verificationStatus || shouldPoll) && (
-                <div className={`flex items-center justify-between gap-3 p-3 rounded-lg border ${(() => { const isVerifiedVisual = verificationStatus === 'verified' && reportsReady; return isVerifiedVisual ? 'bg-green-500/10 border-green-500/20' : verificationStatus === 'failed' ? 'bg-red-500/10 border-red-500/20' : 'bg-amber-500/10 border-amber-500/20'; })()}`}>
+                <div className={`flex items-center justify-between gap-3 p-3 rounded-lg border ${(() => { const isVerifiedVisual = verificationStatus === 'verified'; return isVerifiedVisual ? 'bg-green-500/10 border-green-500/20' : verificationStatus === 'failed' ? 'bg-red-500/10 border-red-500/20' : 'bg-amber-500/10 border-amber-500/20'; })()}`}>
                   <div className="flex items-center gap-2">
                     {(() => {
-                      const isVerifiedVisual = verificationStatus === 'verified' && reportsReady;
+                      const isVerifiedVisual = verificationStatus === 'verified';
                       const iconCls = isVerifiedVisual ? 'text-green-500' : verificationStatus === 'failed' ? 'text-red-500' : 'text-amber-500';
                       const text = verificationStatus === 'failed'
                         ? 'Verification failed'
                         : isVerifiedVisual
-                        ? 'Verified on Algorand Testnet'
+                        ? 'Verification completed'
                         : 'Verification in progress';
                       return (
                         <>
@@ -996,11 +1305,11 @@ const CompanyPortal = () => {
                 <div className="p-3 rounded-md border text-xs space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="font-medium">Verification Summary</span>
-                    <span className="opacity-70">{String(summary?.overall_status || '—')}</span>
+                    <span className="opacity-70">{verificationStatus === 'verified' ? 'completed' : (verificationStatus === 'failed' ? 'failed' : String(summary?.overall_status || '—'))}</span>
                   </div>
                   {Array.isArray(summary?.steps) && summary.steps.length > 0 && (
                     <div className="grid grid-cols-2 gap-1">
-                      {summary.steps.map((st: any, i: number) => (
+                      {summary.steps.filter((st: any) => { const nm = String(st?.name || '').toLowerCase(); return nm !== 'registry_update' && nm !== 'oracle_submit'; }).map((st: any, i: number) => (
                         <div key={i} className="flex items-center justify-between gap-2">
                           <span className="truncate">• {String(st?.name || 'step')}</span>
                           <span className="opacity-70">{String(st?.status || '—')}</span>
@@ -1008,11 +1317,7 @@ const CompanyPortal = () => {
                       ))}
                     </div>
                   )}
-                  {(summary?.oscal?.bundle_url || summary?.oscal?.verified_url || summary?.oscal?.initial_url) && (
-                    <div className="pt-1">
-                      <a className="underline" href={(summary?.oscal?.bundle_url || summary?.oscal?.verified_url || summary?.oscal?.initial_url)} target="_blank" rel="noreferrer">Open Bundle</a>
-                    </div>
-                  )}
+                  {/* Removed: Open Bundle inside inline summary section */}
                 </div>
               )}
 
@@ -1041,16 +1346,15 @@ const CompanyPortal = () => {
                 <div className="space-y-4">
                   {/* Primary actions with clear labels (no hashes required) */}
                   <div className="grid grid-cols-2 gap-2">
-                    <Button onClick={downloadOSCALReports} className="w-full" variant="outline" disabled={!artifactHash || !reportsReady}>
-                      <Download className="h-4 w-4 mr-2" />
-                      Download OSCAL Reports
+                    <Button onClick={viewPdf} className="w-full" variant="outline" disabled={!oscalLinks && (!findings || findings.length === 0) && complianceScore === null}>
+                      View Report
                     </Button>
                     <Button onClick={exportPdf} className="w-full" variant="secondary" disabled={!oscalLinks && (!findings || findings.length === 0) && complianceScore === null}>
-                      Export to PDF
+                      Download the Report
                     </Button>
                   </div>
                   <div>
-                    <Button onClick={downloadAllVerificationFiles} className="w-full" disabled={!requestId}>
+                    <Button onClick={downloadAllVerificationFiles} className="w-full" disabled={!oscalLinks?.directory_url}>
                       <Download className="h-4 w-4 mr-2" />
                       Download All Verification Files
                     </Button>
@@ -1090,7 +1394,7 @@ const CompanyPortal = () => {
                           }
                           target="_blank" rel="noreferrer"
                         >
-                          Open OSCAL Report <ExternalLink className="h-3 w-3 ml-2" />
+                          Open OSCAL Bundle <ExternalLink className="h-3 w-3 ml-2" />
                         </a>
                       </Button>
                     )}

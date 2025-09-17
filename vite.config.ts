@@ -8,6 +8,14 @@ export default defineConfig(({ mode }) => ({
   server: {
     host: "::",
     port: 8080,
+    proxy: {
+      "/dev-proxy": {
+        target: process.env.VITE_API_BASE_URL || "https://poc-production-4050.up.railway.app",
+        changeOrigin: true,
+        secure: false,
+        rewrite: (p) => p.replace(/^\/dev-proxy/, ""),
+      },
+    },
   },
   plugins: [
     react(),

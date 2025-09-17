@@ -8,6 +8,48 @@ export const BASE_URL =
 // --------------------
 export interface ApiError { detail: string | { msg: string; type: string; loc?: (string|number)[] }[] }
 
+// Direct request without prefixing BASE_URL. Useful for hitting the Vite dev proxy on same-origin.
+async function reqDirect<T>(url: string, init?: (RequestInit & { suppressErrorLog?: boolean; timeoutMs?: number })): Promise<T> {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), init?.timeoutMs ?? 20000);
+  try {
+    const method = (init?.method || 'GET').toUpperCase();
+    try {
+      const bodyPreview = init?.body ? (typeof init.body === 'string' ? `${init.body.length}b` : 'body') : '—';
+      // eslint-disable-next-line no-console
+      console.debug('[api] request', { method, path: url, url, body: bodyPreview });
+    } catch {}
+
+    const hdrs: Record<string, string> = { ...(init?.headers as Record<string, string> | undefined) };
+    if (method !== 'GET' || init?.body) {
+      hdrs['Content-Type'] = hdrs['Content-Type'] || 'application/json';
+    }
+
+    const res = await fetch(url, {
+      headers: hdrs,
+      signal: controller.signal,
+      ...init,
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      // eslint-disable-next-line no-console
+      if (!init?.suppressErrorLog) {
+        console.error('[api] response error', { method, path: url, status: res.status, statusText: res.statusText, body: text.slice(0, 500) });
+      }
+      throw new Error(`${res.status} ${res.statusText}${text ? `: ${text}` : ''}`);
+    }
+    const ct = res.headers.get('content-type') || '';
+    const out = (ct.includes('application/json') ? (await res.json()) : (await res.text())) as T;
+    try {
+      // eslint-disable-next-line no-console
+      console.debug('[api] response ok', { method, path: url, status: res.status, ct });
+    } catch {}
+    return out;
+  } finally {
+    clearTimeout(id);
+  }
+}
+
 // Artifacts
 export interface UploadArtifactResponse {
   artifact_id: string;
@@ -38,7 +80,6 @@ export interface VerificationStatusResponse {
   registry_app_id?: number | string | null;
   status_code?: 0 | 1 | 2;
 }
-export interface DownloadLinksResponse { download_links: { all?: string; component_definition?: string; assessment_plan?: string; assessment_results?: string; poam?: string } }
 export interface ReportsResponse {
   artifact_hash: string;
   verified?: { directory_cid: string; directory_url: string; component_definition?: string; assessment_plan?: string; assessment_results?: string; poam?: string };
@@ -160,8 +201,13 @@ async function req<T>(path: string, init?: (RequestInit & { suppressErrorLog?: b
       console.debug('[api] request', { method, path, url, body: bodyPreview });
     } catch {}
 
+    const hdrs: Record<string, string> = { ...(init?.headers as Record<string, string> | undefined) };
+    if (method !== 'GET' || init?.body) {
+      hdrs['Content-Type'] = hdrs['Content-Type'] || 'application/json';
+    }
+
     const res = await fetch(url, {
-      headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+      headers: hdrs,
       signal: controller.signal,
       ...init,
     });
@@ -283,9 +329,7 @@ export const verificationApi = {
     reqUrlEncoded<SubmitVerificationResponse>(`/api/verify`, { artifact_id, profile_id, wallet_address }),
 
   // Versioned endpoints
-  statusByRequest: (request_id: string) => req<VerificationStatusResponse>(`/api/v1/verification/${request_id}/status`),
-  downloadByRequest: (request_id: string) => req<DownloadLinksResponse>(`/api/v1/verification/${request_id}/download`),
-  resultsByRequest: (request_id: string) => req<any>(`/api/v1/verification/${request_id}/results`),
+  // removed: request-scoped status/results endpoints per product decision
 
   // On-chain status and reports by artifact hash
   status: (artifact_hash: string) => req<AuditorStatusResponse>(`/api/v1/verification/status/${artifact_hash}`),
@@ -305,8 +349,13 @@ export const verificationApi = {
     // Primary contract in your environment: raw JSON string body (e.g., "default")
     const base = `/api/v1/verification/blockchain-integration/by-artifact/${artifact_id}`;
     try {
+      // Primary contract in your environment: raw JSON string body (e.g., "default").
+      // If skipOracle is requested, pass as a query param for v=1 where body must stay a raw string.
+      const qs = new URLSearchParams();
+      qs.set('v', '1');
+      if (skipOracle) qs.set('skip_oracle', 'true');
       return await req<BlockchainIntegrationResponse>(
-        `${base}?v=1`,
+        `${base}?${qs.toString()}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
