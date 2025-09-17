@@ -389,6 +389,7 @@ const CompanyPortal = () => {
         toast({ title: 'No files available', description: 'Report file links not present in backend response', variant: 'destructive' });
         return;
       }
+      const pending = toast({ title: 'Downloading files…', description: `Fetching ${toDownload.length} file(s). This may take a moment.` });
       const successes: string[] = [];
       const failures: string[] = [];
       for (const file of toDownload) {
@@ -400,7 +401,7 @@ const CompanyPortal = () => {
         }
       }
       if (successes.length) {
-        toast({ title: 'Download complete', description: `${successes.length} file(s) downloaded${failures.length ? `, ${failures.length} failed` : ''}` });
+        pending.update({ title: 'Download complete', description: `${successes.length} file(s) downloaded${failures.length ? `, ${failures.length} failed` : ''}` } as any);
       } else {
         toast({ title: 'Download failed', description: `All downloads failed (${failures.join(', ')})`, variant: 'destructive' });
       }
@@ -947,6 +948,7 @@ const CompanyPortal = () => {
       return;
     }
     try {
+      const pending = toast({ title: 'Downloading files…', description: `Fetching ${toDownload.length} OSCAL file(s). This may take a moment.` });
       const successes: string[] = [];
       const failures: string[] = [];
       for (const file of toDownload) {
@@ -961,7 +963,7 @@ const CompanyPortal = () => {
         const desc = failures.length
           ? `${successes.length} downloaded, ${failures.length} failed (${failures.join(', ')})`
           : `${successes.length} OSCAL file(s) downloaded`;
-        toast({ title: 'Download complete', description: desc });
+        pending.update({ title: 'Download complete', description: desc } as any);
       } else {
         toast({ title: 'Download failed', description: `All downloads failed (${failures.join(', ')})`, variant: 'destructive' });
       }
@@ -973,6 +975,10 @@ const CompanyPortal = () => {
   const generatePdf = async (mode: 'download' | 'open') => {
     // Shared generator used by exportPdf and viewPdf
     try {
+      const pendingToast = toast({
+        title: mode === 'open' ? 'Opening report…' : 'Preparing download…',
+        description: 'Generating PDF. This may take a few seconds.',
+      });
       // Lazy-load pdfmake only when generating
       const pdfMakeMod = await import('pdfmake/build/pdfmake.js');
       const pm: any = (pdfMakeMod as any)?.default || (pdfMakeMod as any);
@@ -1070,12 +1076,79 @@ const CompanyPortal = () => {
         ]);
       });
 
-      const headerBox: any = { table: { widths: ['*'], body: [[{ text: 'CompliLedger Verification Report', style: 'h1' }]] }, layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 12, paddingRight: () => 12, paddingTop: () => 10, paddingBottom: () => 10 }, fillColor: '#111827', margin: [0, 0, 0, 8] };
+      // Load logo from public and convert to data URL (cache in window to avoid refetch)
+      let logoDataUrl: string | null = null;
+      try {
+        const cacheKey = '__cl_logo_dataurl';
+        const w: any = (typeof window !== 'undefined' ? window : {}) as any;
+        if (w[cacheKey]) {
+          logoDataUrl = String(w[cacheKey]);
+        } else {
+          const r = await fetch('/Logo.png', { mode: 'cors' as RequestMode });
+          if (r.ok) {
+            const b = await r.blob();
+            logoDataUrl = await new Promise<string>((resolve) => {
+              try {
+                const fr = new FileReader();
+                fr.onload = () => resolve(String(fr.result || ''));
+                fr.onerror = () => resolve('');
+                fr.readAsDataURL(b);
+              } catch {
+                resolve('');
+              }
+            });
+            if (logoDataUrl) w[cacheKey] = logoDataUrl;
+          }
+        }
+      } catch {}
+
+      const headerCell: any = logoDataUrl
+        ? { columns: [ { image: 'brand', width: 24, margin: [0, 0, 8, 0] }, { text: 'CompliLedger Verification Report', style: 'h1' } ], columnGap: 8 }
+        : { text: 'CompliLedger Verification Report', style: 'h1' };
+
+      const headerBox: any = { table: { widths: ['*'], body: [[ headerCell ]] }, layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 12, paddingRight: () => 12, paddingTop: () => 10, paddingBottom: () => 10 }, fillColor: '#111827', margin: [0, 0, 0, 8] };
       const metaGrid: any = { table: { widths: ['auto', '*'], body: [ [{ text: 'Generated:', style: 'kvKey' }, { text: new Date().toLocaleString(), style: 'kvVal' }], ...(artifactHash ? [[{ text: 'Artifact:', style: 'kvKey' }, { text: artifactHash, style: 'kvVal' }]] : []), ...(baseChoice ? [[{ text: 'OSCAL Directory:', style: 'kvKey' }, { text: baseChoice, style: 'kvVal' }]] : []) ] }, layout: 'lightHorizontalLines', margin: [0, 0, 0, 8] };
       const panel: any = { table: { widths: ['*', '*', '*'], body: [ [{ text: 'Score', style: 'panelKey' }, { text: 'Passed', style: 'panelKey' }, { text: 'Failed', style: 'panelKey' }], [{ text: `${scoreVal}%`, style: 'panelBig', color: '#10B981' }, { text: String(passedVal), style: 'panelBig', color: '#10B981' }, { text: String(failedVal), style: 'panelBig', color: '#EF4444' }] ] }, layout: 'lightHorizontalLines', margin: [0, 0, 0, 12] };
       const findingsPanel: any = findingsTableBody.length > 1 ? { table: { headerRows: 1, widths: ['*', 70, '*', '*'], body: findingsTableBody }, layout: 'lightHorizontalLines', margin: [0, 6, 0, 0] } : { text: 'No findings available', margin: [0, 6, 0, 0] };
 
-      const docDefinition: any = { pageSize: 'A4', pageMargins: [36, 36, 36, 36], content: [ headerBox, metaGrid, panel, { text: `Findings (${findingsArr.length})`, style: 'h2', margin: [0, 12, 0, 4] }, findingsPanel ], styles: { h1: { fontSize: 18, bold: true, color: '#F9FAFB' }, h2: { fontSize: 14, bold: true, color: '#111827' }, kvKey: { fontSize: 10, bold: true, color: '#374151', margin: [0, 2, 8, 2] }, kvVal: { fontSize: 10, color: '#111827', margin: [0, 2, 0, 2] }, panelKey: { fontSize: 10, bold: true, color: '#374151', margin: [0, 4, 0, 2] }, panelBig: { fontSize: 20, bold: true, alignment: 'left', margin: [0, 2, 0, 4] }, tableHeader: { bold: true, fillColor: '#F3F4F6', color: '#111827' } }, defaultStyle: { font: 'Roboto' } };
+      const docDefinition: any = {
+        pageSize: 'A4',
+        pageMargins: [36, 36, 36, 36],
+        footer: (currentPage: number, pageCount: number) => ({
+          columns: [
+            {
+              columns: [
+                logoDataUrl ? { image: 'brand', width: 16 } : { text: '•', margin: [0, 0, 0, 0] },
+                { text: 'CompliLedger', style: 'footerBrand' },
+              ],
+              columnGap: 6,
+              margin: [36, 0, 8, 0],
+            },
+            { text: `Page ${currentPage} of ${pageCount}`, alignment: 'right', style: 'footerText', margin: [0, 0, 36, 0] },
+          ],
+          margin: [0, 8, 0, 0],
+        }),
+        content: [
+          headerBox,
+          metaGrid,
+          panel,
+          { text: `Findings (${findingsArr.length})`, style: 'h2', margin: [0, 12, 0, 4] },
+          findingsPanel,
+        ],
+        styles: {
+          h1: { fontSize: 18, bold: true, color: '#F9FAFB' },
+          h2: { fontSize: 14, bold: true, color: '#111827' },
+          kvKey: { fontSize: 10, bold: true, color: '#374151', margin: [0, 2, 8, 2] },
+          kvVal: { fontSize: 10, color: '#111827', margin: [0, 2, 0, 2] },
+          panelKey: { fontSize: 10, bold: true, color: '#374151', margin: [0, 4, 0, 2] },
+          panelBig: { fontSize: 20, bold: true, alignment: 'left', margin: [0, 2, 0, 4] },
+          tableHeader: { bold: true, fillColor: '#F3F4F6', color: '#111827' },
+          footerBrand: { fontSize: 9, color: '#6B7280' },
+          footerText: { fontSize: 9, color: '#6B7280' },
+        },
+        defaultStyle: { font: 'Roboto' },
+      };
+      if (logoDataUrl) { (docDefinition as any).images = { brand: logoDataUrl }; }
 
       const filename = `CompliLedger_Verification_${artifactHash ? artifactHash.slice(0, 8) : 'report'}.pdf`;
       const maker: any = (typeof window !== 'undefined' && (window as any).pdfMake) ? (window as any).pdfMake : pm;
@@ -1089,7 +1162,7 @@ const CompanyPortal = () => {
             if (!win) {
               toast({ title: 'Popup blocked', description: 'Allow popups or use Download the Report.', variant: 'destructive' });
             } else {
-              toast({ title: 'Report opened', description: 'PDF opened in a new tab' });
+              pendingToast.update({ title: 'Report opened', description: 'PDF opened in a new tab' } as any);
             }
             setTimeout(() => URL.revokeObjectURL(url), 60000);
           });
@@ -1101,7 +1174,7 @@ const CompanyPortal = () => {
           instance.getBlob((blob: Blob) => {
             if (!blob) { toast({ title: 'Export failed', description: 'No PDF blob generated', variant: 'destructive' }); return; }
             saveBlob(blob, filename);
-            toast({ title: 'PDF exported', description: filename });
+            pendingToast.update({ title: 'PDF exported', description: filename } as any);
           });
         } catch (e) {
           toast({ title: 'Export failed', description: String(e), variant: 'destructive' });
@@ -1175,7 +1248,7 @@ const CompanyPortal = () => {
                 <TabsContent value="paste" className="mt-4">
                   <div className="space-y-3">
                     <Textarea
-                      placeholder="Paste SBOM JSON here"
+                      placeholder="Paste SBOM JSON or Solidity (.sol) source here"
                       value={pasteJson}
                       onChange={(e) => setPasteJson(e.target.value)}
                       className="min-h-[200px] font-mono text-sm"
