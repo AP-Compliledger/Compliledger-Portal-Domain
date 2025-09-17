@@ -1,0 +1,1658 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Upload, Shield, FileCheck, Download, ExternalLink, Copy } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Textarea } from '@/components/ui/textarea';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Progress } from '@/components/ui/progress';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useToast } from '@/hooks/use-toast';
+import { artifactsApi, verificationApi, BASE_URL } from '@/lib/api';
+
+const CompanyPortal = () => {
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const [artifactId, setArtifactId] = useState<string | null>(null);
+  const [artifactHash, setArtifactHash] = useState<string | null>(null);
+  const [artifactDetails, setArtifactDetails] = useState<any | null>(null);
+  const [profiles, setProfiles] = useState<{ id: string; name: string }[]>([
+    { id: 'default', name: 'NIST 800-53 Low (default)' },
+  ]);
+  const [complianceStandard, setComplianceStandard] = useState('default');
+  // Provide a safe fallback so the UI remains usable if the backend list is empty
+  const FALLBACK_PROFILES: { id: string; name: string }[] = [
+    { id: 'default', name: 'NIST 800-53 Low (default)' },
+  ];
+  const [usedFallback, setUsedFallback] = useState(true);
+  const [analysisProgress, setAnalysisProgress] = useState(0);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [complianceScore, setComplianceScore] = useState<number | null>(null);
+  const [verificationStatus, setVerificationStatus] = useState<'pending' | 'verified' | 'failed' | null>(null);
+  const [statusData, setStatusData] = useState<any | null>(null);
+  const pollingRef = useRef<number | null>(null);
+  const [shouldPoll, setShouldPoll] = useState(false);
+  const { toast } = useToast();
+  const [pasteJson, setPasteJson] = useState<string>('');
+  const [activeTab, setActiveTab] = useState<'file' | 'paste'>('file');
+  // Findings state
+  const [findings, setFindings] = useState<any[]>([]);
+  const [controlsPassed, setControlsPassed] = useState<number | null>(null);
+  const [controlsFailed, setControlsFailed] = useState<number | null>(null);
+  // Debug option: allow skipping oracle submission
+  const [skipOracle, setSkipOracle] = useState(false);
+  // OSCAL links (fields may be absent; mark optional to avoid type errors)
+  const [oscalLinks, setOscalLinks] = useState<null | {
+    directory_cid?: string;
+    directory_url?: string;
+    component_definition?: string;
+    assessment_plan?: string;
+    assessment_results?: string;
+    poam?: string;
+  }>(null);
+  // Removed unused: reportsReady/retry, advanced toggle, network constants, and request-scoped ids
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  // Explorer base URL (used for external links)
+  const NETWORK_BASE = 'https://testnet.explorer.perawallet.app';
+  // Summary polling ref
+  const summaryRef = useRef<number | null>(null);
+  // Slow mode for summary polling after we already have score + directory
+  const summarySlowModeRef = useRef<boolean>(false);
+  const summarySlowTickRef = useRef<number>(0);
+  // Guard to ignore stale updates from previous runs
+  const activeArtifactRef = useRef<string | null>(null);
+  // Guard findings loader
+  const findingsLoadedForRef = useRef<string | null>(null);
+  const findingsLoadingRef = useRef<boolean>(false);
+  // Avoid refetching download links repeatedly per request
+  // const downloadedForRequestRef = useRef<string | null>(null); // removed: using reports endpoint directly
+  // Removed results/status by request fallbacks; rely on summary and reports only
+  const reportsAttemptedForArtifactRef = useRef<string | null>(null);
+  // Count how many times we've retried /reports for the current artifact
+  const reportsAttemptCountRef = useRef<number>(0);
+  // Live summary payload to render steps and status
+  const [summary, setSummary] = useState<any | null>(null);
+  // When summary says completed but no OSCAL URLs/CIDs, stop polling and show message
+  const [reportsUnavailable, setReportsUnavailable] = useState<string | null>(null);
+  const noUrlCompletedRef = useRef(0);
+  // Smooth progress animation while waiting for first summary
+  const progressTickerRef = useRef<number | null>(null);
+  // Smooth progress target and timing config
+  const progressTargetRef = useRef<number>(0);
+  const progressConfigRef = useRef<{ p1Ceil: number; p1Ms: number; p2Ceil: number; p2Ms: number; startTs: number }>({ p1Ceil: 60, p1Ms: 43000, p2Ceil: 85, p2Ms: 30000, startTs: 0 });
+  // Estimated read time (minutes) for assessment results
+  const [readMinutes, setReadMinutes] = useState<number | null>(null);
+
+  // Shared util: copy text and notify
+  const copyToClipboard = async (label: string, value?: string | null) => {
+    try {
+      if (!value) return;
+      await navigator.clipboard.writeText(value);
+      toast({ title: 'Copied', description: `${label} copied to clipboard` });
+    } catch (e) {
+      toast({ title: 'Copy failed', description: String(e), variant: 'destructive' });
+    }
+  };
+
+  // Removed deprecated seedResultsFromRequest; server-side /results is unavailable
+
+  // Smooth progress ticker utilities
+  const stopProgressTicker = () => {
+    if (progressTickerRef.current) {
+      window.clearInterval(progressTickerRef.current);
+      progressTickerRef.current = null;
+    }
+  };
+  const startProgressTicker = (p1Ceil: number = 60, p1Ms: number = 43000, p2Ceil: number = 85, p2Ms: number = 30000) => {
+    stopProgressTicker();
+    // initialize config and reset start timestamp
+    progressConfigRef.current = { p1Ceil: p1Ceil ?? 60, p1Ms: p1Ms ?? 43000, p2Ceil: p2Ceil ?? 85, p2Ms: p2Ms ?? 30000, startTs: Date.now() };
+    progressTargetRef.current = 0;
+    // Single ticker that eases toward the max of phase target and summary target
+    progressTickerRef.current = window.setInterval(() => {
+      const now = Date.now();
+      const { p1Ceil: C1, p1Ms: T1, p2Ceil: C2, p2Ms: T2, startTs } = progressConfigRef.current;
+      const elapsed = Math.max(0, now - (startTs || now));
+      // Quadratic ease-out helper
+      const easeOut = (t: number) => 1 - Math.pow(1 - t, 2);
+      let phaseTarget = 0;
+      if (elapsed <= T1) {
+        const t = easeOut(Math.min(1, elapsed / T1));
+        phaseTarget = C1 * t;
+      } else {
+        const t2 = easeOut(Math.min(1, (elapsed - T1) / Math.max(1, T2)));
+        phaseTarget = C1 + (C2 - C1) * t2;
+      }
+      const combinedTarget = Math.max(phaseTarget, progressTargetRef.current || 0);
+      setAnalysisProgress((prev) => {
+        if (combinedTarget <= prev) return prev;
+        // Move smoothly toward target; smaller when close, larger when far
+        const gap = combinedTarget - prev;
+        // Slightly larger easing and floor on very small gaps
+        const step = Math.max(0.25, Math.min(1.5, gap * 0.12));
+        let next = Math.min(combinedTarget, prev + step);
+        let rounded = Math.round(next);
+        // Ensure we don't stall due to rounding (e.g., 96.2 rounding to 96 repeatedly)
+        if (rounded === prev && combinedTarget > prev) {
+          // Nudge at least +1 when we still have headroom
+          rounded = Math.min(100, prev + 1);
+        }
+        return rounded;
+      });
+    }, 300) as any;
+  };
+
+  // Cleanup ticker on unmount
+  useEffect(() => {
+    return () => {
+      stopProgressTicker();
+      if (summaryRef.current) { window.clearTimeout(summaryRef.current); summaryRef.current = null; }
+    };
+  }, []);
+
+  // Removed unused helpers: seedLinksFromReports, deriveDirFromFileUrl
+
+  // Attempt a single immediate /reports fetch after kickoff to render per-file links fast
+  const attemptReportsOnce = async (hash: string | null) => {
+    if (!hash) return;
+    // Ignore if a newer run has started
+    if (activeArtifactRef.current && activeArtifactRef.current !== hash) return;
+    if (reportsAttemptedForArtifactRef.current === hash) return;
+    reportsAttemptedForArtifactRef.current = hash;
+    reportsAttemptCountRef.current += 1;
+    try {
+      const rep = await verificationApi.reports(hash);
+      const prefer: any = (rep as any)?.bundle || (rep as any)?.verified || (rep as any)?.initial;
+      const dir = prefer?.directory_url || (prefer?.directory_cid ? `https://gateway.pinata.cloud/ipfs/${prefer.directory_cid}` : null);
+      if (dir) {
+        const baseDir = dir.endsWith('/') ? dir : `${dir}/`;
+        // Only show the standard bundle file links derived from the selected directory
+        setOscalLinks({
+          directory_url: dir,
+          component_definition: resolveUrl('component-definition.json', baseDir),
+          assessment_plan: resolveUrl('assessment-plan.json', baseDir),
+          assessment_results: resolveUrl('assessment-results.json', baseDir),
+          poam: resolveUrl('poam.json', baseDir),
+        });
+        setReportsUnavailable(null);
+        if (findingsLoadedForRef.current !== hash && !findingsLoadingRef.current) {
+          await loadFindings(hash);
+        }
+      }
+    } catch {
+      // 404 or transient errors are treated as "not ready yet"; keep showing bundle link
+    }
+  };
+
+  // Poll verification summary to pick up directory_url quickly and update tx info
+  const startSummaryPolling = (hash: string | null) => {
+    if (!hash) return;
+    // Clear any prior
+    if (summaryRef.current) { window.clearTimeout(summaryRef.current); summaryRef.current = null; }
+    noUrlCompletedRef.current = 0;
+    summarySlowModeRef.current = false;
+    summarySlowTickRef.current = 0;
+    const loop = async () => {
+      try {
+        // If this poller is stale for a previous run, stop immediately
+        if (activeArtifactRef.current && activeArtifactRef.current !== hash) {
+          return;
+        }
+        const s = await verificationApi.summary(hash);
+        // Ignore if a newer run started since this request was sent
+        if (activeArtifactRef.current && activeArtifactRef.current !== hash) {
+          return;
+        }
+        // If the summary belongs to a different request than this run, do not hard-stop.
+        // We still allow OSCAL links and scores to surface for this artifact hash.
+        // Update tx/link state opportunistically
+        setStatusData((prev: any) => ({
+          ...(prev || {}),
+          registry_app_id: s?.chain?.registry_app_id ?? prev?.registry_app_id,
+          registry_tx_id: s?.chain?.registry_tx_id ?? prev?.registry_tx_id,
+          registry_tx_url: s?.chain?.registry_tx_url ?? prev?.registry_tx_url,
+          oracle_tx_id: s?.chain?.oracle_tx_id ?? prev?.oracle_tx_id,
+          oracle_tx_url: s?.chain?.oracle_tx_url ?? prev?.oracle_tx_url,
+        }));
+        // removed request-scoped id handling
+        setSummary(s as any);
+        // Update smooth progress target from summary; do not stop ticker here
+        // Reflect overall status directly in the banner for accurate state, independent of directory_url
+        try {
+          const ov = String((s as any)?.overall_status || '').toLowerCase();
+          if (ov === 'completed') setVerificationStatus('verified');
+          else if (ov === 'failed') setVerificationStatus('failed');
+          else setVerificationStatus('pending');
+        } catch {}
+        // If Summary includes score and control counts, surface them early (accept number or string)
+        try {
+          const ai: any = (s as any)?.ai || {};
+          const toNum = (v: any) => (typeof v === 'number' ? v : (typeof v === 'string' ? parseFloat(String(v).replace('%', '')) : null));
+          const toInt = (v: any) => (typeof v === 'number' ? v : (typeof v === 'string' ? parseInt(v, 10) : null));
+          const stepsArrRaw: any[] = Array.isArray((s as any)?.steps) ? (s as any)?.steps : [];
+          // Exclude registry_update and oracle_submit from visual progress calculation per UX request
+          const stepsArr: any[] = stepsArrRaw.filter((st: any) => {
+            const nm = String(st?.name || '').toLowerCase();
+            return nm !== 'registry_update' && nm !== 'oracle_submit';
+          });
+          const aiStep = stepsArr.find((st: any) => String(st?.name || '').toLowerCase().includes('ai') && String(st?.name || '').toLowerCase().includes('analysis')) || null;
+          const earlyScore = (
+            toNum(ai.score) ??
+            toNum((s as any)?.score) ??
+            toNum((s as any)?.results?.score) ??
+            toNum((s as any)?.overall?.score) ??
+            toNum(aiStep?.score)
+          );
+          if (earlyScore !== null && !Number.isNaN(earlyScore)) setComplianceScore(earlyScore);
+          const p = toInt(
+            ai.controls_passed ??
+            (s as any)?.results?.controls_passed ??
+            (s as any)?.overall?.passed ??
+            aiStep?.controls_passed
+          );
+          const f = toInt(
+            ai.controls_failed ??
+            (s as any)?.results?.controls_failed ??
+            (s as any)?.overall?.failed ??
+            aiStep?.controls_failed
+          );
+          if (p !== null && !Number.isNaN(p)) setControlsPassed(p);
+          if (f !== null && !Number.isNaN(f)) setControlsFailed(f);
+
+          // Compute dynamic progress from steps and keep the progress bar visible while running
+          try {
+            let progressPct = 0;
+            if (Array.isArray(stepsArr) && stepsArr.length > 0) {
+              const total = stepsArr.length;
+              const norm = (v: any) => String(v || '').toLowerCase();
+              const doneCount = stepsArr.filter((st: any) => ['done', 'completed', 'success'].includes(norm(st?.status))).length;
+              const runningCount = stepsArr.filter((st: any) => /running|in[-_ ]?progress/.test(norm(st?.status))).length;
+              progressPct = Math.round(((doneCount + 0.5 * runningCount) / total) * 100);
+            } else {
+              // Fallback heuristic if steps not provided
+              progressPct = (earlyScore !== null ? 70 : 30);
+              if (oscalLinks?.directory_url) progressPct = Math.max(progressPct, 85);
+            }
+            const overall = String((s as any)?.overall_status || '').toLowerCase();
+            if (overall === 'completed' || overall === 'failed') progressPct = 100;
+            // Feed target for the smooth ticker; avoid regressions
+            progressTargetRef.current = Math.max(progressTargetRef.current || 0, Math.min(progressPct, 100));
+          } catch {}
+        } catch {}
+        // Prefer bundle -> verified -> initial URLs; handle multiple shapes and CID-only cases
+        let dirUrl: string | null = null;
+        const os = (s as any)?.oscal || {};
+        const pick = (...vals: Array<any>) => vals.find((v) => typeof v === 'string' && v);
+        // Prefer bundle over verified, then initial
+        dirUrl = os?.bundle_url || os?.verified_url || os?.initial_url || null;
+        if (!dirUrl) {
+          const cid = pick(
+            os.bundle_cid,
+            os.verified_cid,
+            os.initial_cid,
+            os.bundle?.cid,
+            os.verified?.cid,
+            os.initial?.cid,
+          );
+          if (cid) dirUrl = `https://gateway.pinata.cloud/ipfs/${cid}`;
+        }
+        if (dirUrl) {
+          const baseDir = dirUrl.endsWith('/') ? dirUrl : `${dirUrl}/`;
+          setOscalLinks({
+            directory_url: dirUrl,
+            component_definition: resolveUrl('component-definition.json', baseDir),
+            assessment_plan: resolveUrl('assessment-plan.json', baseDir),
+            assessment_results: resolveUrl('assessment-results.json', baseDir),
+            poam: resolveUrl('poam.json', baseDir),
+          });
+          setReportsUnavailable(null);
+          // If summary is completed and we have a directory URL, reflect Verified state visually
+          try {
+            if ((s as any)?.overall_status === 'completed') setVerificationStatus('verified');
+          } catch {}
+          // Findings loading removed in simplified flow
+        }
+        // Decide whether to stop polling
+        // Stop when completed/failed and we have a directory URL, OR when links and score are present with high progress
+        const overallNow = String((s as any)?.overall_status || '').toLowerCase();
+        const completeOrFailed = overallNow === 'completed' || overallNow === 'failed';
+        const hasScoreNow = (complianceScore !== null) || (typeof (s as any)?.ai?.score !== 'undefined');
+        const hasDirNow = !!dirUrl || !!oscalLinks?.directory_url;
+        // If we have both links and score, show Verified independent of on-chain pending steps
+        if (!completeOrFailed && hasScoreNow && hasDirNow) {
+          setVerificationStatus('verified');
+        }
+        // Shift to slow polling if we have both score and directory but overall is not yet completed/failed
+        if (!completeOrFailed && hasScoreNow && hasDirNow) {
+          summarySlowModeRef.current = true;
+        }
+        // Estimate progress once more for early stop check (safe if steps missing)
+        let progressForStop = analysisProgress;
+        try {
+          const stepsArr2Raw: any[] = Array.isArray((s as any)?.steps) ? (s as any)?.steps : [];
+          const stepsArr2: any[] = stepsArr2Raw.filter((st: any) => {
+            const nm = String(st?.name || '').toLowerCase();
+            return nm !== 'registry_update' && nm !== 'oracle_submit';
+          });
+          if (stepsArr2.length > 0) {
+            const norm = (v: any) => String(v || '').toLowerCase();
+            const doneCount2 = stepsArr2.filter((st: any) => ['done', 'completed', 'success'].includes(norm(st?.status))).length;
+            const runningCount2 = stepsArr2.filter((st: any) => /running|in[-_ ]?progress/.test(norm(st?.status))).length;
+            progressForStop = Math.round(((doneCount2 + 0.5 * runningCount2) / stepsArr2.length) * 100);
+          }
+        } catch {}
+        // Stop immediately when verification has completed/failed and we have links
+        if (completeOrFailed && hasDirNow) {
+          try { setIsAnalyzing(false); } catch {}
+          stopProgressTicker();
+          summaryRef.current = null;
+          return;
+        }
+        // Otherwise, if we are in slow mode and have ticked several times, auto-stop to avoid spam
+        if (summarySlowModeRef.current && summarySlowTickRef.current >= 5) {
+          try { setIsAnalyzing(false); } catch {}
+          stopProgressTicker();
+          summaryRef.current = null;
+          return;
+        }
+      } catch {}
+      // If a newer run started, don't reschedule this loop
+      if (activeArtifactRef.current && activeArtifactRef.current !== hash) {
+        return;
+      }
+      // Choose delay based on mode and increment slow ticks when applicable
+      const delay = summarySlowModeRef.current ? 12000 : 2500;
+      if (summarySlowModeRef.current) {
+        summarySlowTickRef.current += 1;
+      }
+      summaryRef.current = window.setTimeout(loop, delay) as any;
+    };
+    summaryRef.current = window.setTimeout(loop, 0) as any;
+  };
+
+  // Download all verification files using request_id download links
+  const downloadAllVerificationFiles = async () => {
+    try {
+      // Use existing links in state only. Do not call /reports here to avoid repeated requests.
+      const links = oscalLinks;
+      if (!links) {
+        toast({ title: 'No files available', description: 'Report links not available yet. Please wait for reports to publish.', variant: 'destructive' });
+        return;
+      }
+      const items: Array<{ url?: string; name: string }> = [
+        { url: links.component_definition, name: 'component-definition.json' },
+        { url: links.assessment_plan, name: 'assessment-plan.json' },
+        { url: links.assessment_results, name: 'assessment-results.json' },
+        { url: links.poam, name: 'poam.json' },
+      ];
+      const toDownload = items.filter((i) => !!i.url) as Array<{ url: string; name: string }>;
+      if (toDownload.length === 0) {
+        toast({ title: 'No files available', description: 'Report file links not present in backend response', variant: 'destructive' });
+        return;
+      }
+      const pending = toast({ title: 'Downloading files…', description: `Fetching ${toDownload.length} file(s). This may take a moment.` });
+      const successes: string[] = [];
+      const failures: string[] = [];
+      for (const file of toDownload) {
+        try {
+          await downloadUrlAs(file.url, file.name);
+          successes.push(file.name);
+        } catch {
+          failures.push(file.name);
+        }
+      }
+      if (successes.length) {
+        pending.update({ title: 'Download complete', description: `${successes.length} file(s) downloaded${failures.length ? `, ${failures.length} failed` : ''}` } as any);
+      } else {
+        toast({ title: 'Download failed', description: `All downloads failed (${failures.join(', ')})`, variant: 'destructive' });
+      }
+    } catch (e) {
+      toast({ title: 'Download failed', description: String(e), variant: 'destructive' });
+    }
+  };
+
+  // Try to discover JSON files by fetching the directory index page and scraping anchor hrefs
+  const discoverJsonFromIndex = async (dirUrl: string): Promise<string[]> => {
+    const list: string[] = [];
+    try {
+      const gateways = alternateGateways(normalizeToHttpGateway(dirUrl));
+      for (const gw of [dirUrl, ...gateways]) {
+        try {
+          const u = gw.endsWith('/') ? gw : gw + '/';
+          // Fetch via backend proxy to avoid CORS blocks on HTML index
+          const res = await fetch(toProxy(u));
+          if (!res.ok) continue;
+          const html = await res.text();
+          // crude anchor href extraction
+          const hrefs = Array.from(html.matchAll(/href\s*=\s*"([^"]+)"/gi)).map((m) => m[1]);
+          for (const h of hrefs) {
+            // Only consider .json files
+            if (!/\.json(\?|#|$)/i.test(h)) continue;
+            // Build absolute URL
+            const abs = resolveUrl(h, u);
+            list.push(abs);
+          }
+          if (list.length) break;
+        } catch {}
+      }
+    } catch {}
+    // Prioritize likely results filenames first
+    const scored = list
+      .map((url) => {
+        const name = url.toLowerCase();
+        let score = 0;
+        if (name.includes('assessment') && name.includes('result')) score += 5;
+        if (name.includes('oscal')) score += 2;
+        if (name.endsWith('.json')) score += 1;
+        return { url, score };
+      })
+      .sort((a, b) => b.score - a.score)
+      .map((x) => x.url);
+    try { console.debug('[ui] discovered json from index', { dirUrl, found: scored }); } catch {}
+    return scored;
+  };
+
+  // Download helpers
+  const saveBlob = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+  const downloadUrlAs = async (url: string, filename: string) => {
+    url = normalizeToHttpGateway(url);
+    // Try proxy first
+    const tryFetch = async (u: string) => fetch(u, { mode: 'cors' as RequestMode });
+    const tryAndSave = async (u: string) => {
+      const res = await tryFetch(u);
+      if (!res.ok) return false;
+      const b = await res.blob();
+      saveBlob(b, filename);
+      return true;
+    };
+
+    const proxy = toProxy(url);
+    if (!proxy.endsWith('/')) {
+      try {
+        const ok = await tryAndSave(proxy);
+        if (ok) return;
+      } catch {}
+    }
+
+    // Fall back to direct original URL
+    try {
+      const ok = await tryAndSave(url);
+      if (ok) return;
+    } catch {}
+
+    // Try alternate gateways derived from the original
+    try {
+      const alts = alternateGateways(url);
+      for (const a of alts) {
+        try {
+          const ok = await tryAndSave(a);
+          if (ok) return;
+        } catch {}
+      }
+    } catch {}
+
+    throw new Error(`Failed to fetch ${filename}`);
+  };
+
+  // Convert a public IPFS gateway URL into our backend proxy URL
+  const toProxy = (url: string) => {
+    try {
+      const m = url.match(/https?:\/\/[^/]+\/ipfs\/([^/]+)(?:\/(.*))?/);
+      if (m) {
+        const cid = m[1];
+        const rest = m[2] || '';
+        // When no path is provided, keep trailing slash so FastAPI matches empty path
+        return rest
+          ? `${BASE_URL}/api/v1/ipfs/fetch/${cid}/${rest}`
+          : `${BASE_URL}/api/v1/ipfs/fetch/${cid}/`;
+      }
+    } catch {}
+    return url;
+  };
+
+  // Normalize ipfs:// or bare CID to an HTTP gateway URL
+  const normalizeToHttpGateway = (u: string) => {
+    try {
+      if (!u) return u as any;
+      const isHttp = /^https?:\/\//i.test(u);
+      const isIpfs = /^ipfs:\/\//i.test(u);
+      if (isIpfs) {
+        const rest = u.replace(/^ipfs:\/\//i, '');
+        return `https://ipfs.io/ipfs/${rest}`;
+      }
+      if (!isHttp) {
+        // Treat as CID if alphanumeric and long enough
+        if (/^[a-zA-Z0-9]+$/.test(u) && u.length > 40) {
+          return `https://ipfs.io/ipfs/${u}/`;
+        }
+      }
+      // Already http(s)
+      return u;
+    } catch {
+      return u as any;
+    }
+  };
+
+  // Resolve possibly relative URL against a base directory URL
+  const resolveUrl = (maybeUrl: string, base?: string) => {
+    try {
+      // Absolute
+      if (/^https?:\/\//i.test(maybeUrl)) return maybeUrl;
+      if (/^ipfs:\/\//i.test(maybeUrl)) return normalizeToHttpGateway(maybeUrl);
+      if (base) {
+        const u = new URL(maybeUrl, base);
+        return u.toString();
+      }
+    } catch {}
+    return maybeUrl;
+  };
+
+  // Given an IPFS HTTP URL, produce equivalents on other common gateways
+  const alternateGateways = (u: string) => {
+    try {
+      const url = new URL(u);
+      const path = url.pathname.startsWith('/ipfs/') ? url.pathname : `/ipfs${url.pathname}`;
+      const cidAndRest = path.replace(/^\/ipfs\//, '');
+      const parts = cidAndRest.split('/');
+      const cid = parts.shift();
+      const rest = parts.join('/');
+      if (!cid) return [u];
+      const withRest = rest ? `/${rest}` : '';
+      return [
+        `https://cloudflare-ipfs.com/ipfs/${cid}${withRest}`,
+        `https://ipfs.io/ipfs/${cid}${withRest}`,
+        `https://gateway.pinata.cloud/ipfs/${cid}${withRest}`,
+      ];
+    } catch {
+      return [u];
+    }
+  };
+
+  // Using local default profile list; backend profile/baseline endpoints are disabled in this environment.
+  useEffect(() => {
+    setProfiles(FALLBACK_PROFILES);
+    setComplianceStandard('default');
+    setUsedFallback(true);
+    try { console.debug('[ui] profiles: using local default only'); } catch {}
+  }, []);
+
+  // Removed reportsReady effect
+
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      setUploadedFile(file);
+      setArtifactDetails(null);
+      try {
+        try { console.debug('[ui] file selected', { name: file.name, size: file.size, type: file.type }); } catch {}
+        const res = await artifactsApi.upload(file);
+        setArtifactId(res.artifact_id);
+        setArtifactHash(res.artifact_hash);
+        // Fetch parsed artifact details for richer UI context
+        try {
+          const det = await artifactsApi.details(res.artifact_id);
+          setArtifactDetails(det);
+          // Refresh artifact hash from details to avoid stale hashes
+          if (det?.hash && typeof det.hash === 'string') {
+            setArtifactHash(det.hash);
+            activeArtifactRef.current = det.hash;
+          }
+        } catch (e) {
+          try { console.warn('[ui] artifact details fetch failed', e); } catch {}
+        }
+        try { console.debug('[ui] upload success', { artifact_id: res.artifact_id, artifact_hash: res.artifact_hash, filename: res.filename, type: res.type }); } catch {}
+        toast({ title: 'Artifact parsed', description: `${res.filename} • ${res.type}` });
+      } catch (e: any) {
+        try { console.error('[ui] upload failed', e); } catch {}
+        toast({ title: 'Upload failed', description: String(e), variant: 'destructive' });
+      }
+    }
+  };
+
+  const handlePasteUpload = async () => {
+    try {
+      if (!pasteJson.trim()) {
+        toast({ title: 'Empty input', description: 'Paste a valid SBOM JSON first', variant: 'destructive' });
+        return;
+      }
+      // Validate JSON
+      const obj = JSON.parse(pasteJson);
+      try { console.debug('[ui] paste validated', { size: pasteJson.length, keys: Object.keys(obj).slice(0, 10) }); } catch {}
+      const jsonStr = JSON.stringify(obj);
+      const file = new File([jsonStr], 'pasted-sbom.json', { type: 'application/json' });
+      setUploadedFile(file);
+      setArtifactDetails(null);
+      const res = await artifactsApi.upload(file);
+      setArtifactId(res.artifact_id);
+      setArtifactHash(res.artifact_hash);
+      // Fetch parsed artifact details for richer UI context
+      try {
+        const det = await artifactsApi.details(res.artifact_id);
+        setArtifactDetails(det);
+        if (det?.hash && typeof det.hash === 'string') {
+          setArtifactHash(det.hash);
+          activeArtifactRef.current = det.hash;
+        }
+      } catch (e) {
+        try { console.warn('[ui] artifact details fetch failed (paste)', e); } catch {}
+      }
+      try { console.debug('[ui] paste upload success', { artifact_id: res.artifact_id, artifact_hash: res.artifact_hash }); } catch {}
+      toast({ title: 'Artifact parsed (pasted JSON)', description: `${res.filename} • ${res.type}` });
+    } catch (e: any) {
+      try { console.error('[ui] paste upload failed', e); } catch {}
+      toast({ title: 'Invalid JSON or upload failed', description: String(e), variant: 'destructive' });
+    }
+  };
+
+  const startAnalysis = async () => {
+    if (!artifactId || !complianceStandard) {
+      toast({
+        title: "Missing requirements",
+        description: "Please upload and parse an artifact, and select a profile",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsAnalyzing(true);
+    setAnalysisProgress(0);
+    // Begin a smooth progress ticker immediately at kickoff: 0→60 in ~43s, then toward 85%
+    startProgressTicker();
+    // Reset report/link and computed state for this run
+    setOscalLinks(null);
+    setSummary(null);
+    setReportsUnavailable(null);
+    noUrlCompletedRef.current = 0;
+    setComplianceScore(null);
+    setControlsPassed(null);
+    setControlsFailed(null);
+    setFindings([]);
+    findingsLoadedForRef.current = null;
+    findingsLoadingRef.current = false;
+    // removed: no longer using request-based download endpoint
+    // removed results/status request-scoped refs
+    reportsAttemptedForArtifactRef.current = null;
+    reportsAttemptCountRef.current = 0;
+
+    try {
+      // Kick off full blockchain integration and capture authoritative ids
+      try { console.debug('[ui] startAnalysis', { artifactId, profile: complianceStandard, skipOracle }); } catch {}
+      const res = await verificationApi.submitByArtifact(artifactId, complianceStandard, skipOracle);
+      try { console.debug('[ui] verification started', { response: res }); } catch {}
+      if (res?.artifact_hash) {
+        setArtifactHash(res.artifact_hash);
+        activeArtifactRef.current = res.artifact_hash;
+      }
+      // removed request-scoped id handling
+      // If backend already returns OSCAL URLs on submit, seed directory immediately (and derive file links)
+      const dirFromSubmit = (res as any)?.oscal_bundle_url || (res as any)?.oscal_url || (res as any)?.oscal?.bundle_url || (res as any)?.oscal?.verified_url || (res as any)?.oscal?.initial_url;
+      if (typeof dirFromSubmit === 'string' && dirFromSubmit) {
+        const baseDir = dirFromSubmit.endsWith('/') ? dirFromSubmit : `${dirFromSubmit}/`;
+        setOscalLinks({
+          directory_url: dirFromSubmit,
+          component_definition: resolveUrl('component-definition.json', baseDir),
+          assessment_plan: resolveUrl('assessment-plan.json', baseDir),
+          assessment_results: resolveUrl('assessment-results.json', baseDir),
+          poam: resolveUrl('poam.json', baseDir),
+        });
+        try { if (!findingsLoadingRef.current) await loadFindings(res?.artifact_hash || artifactHash || null); } catch {}
+      } else if ((res as any)?.oscal_bundle_cid || (res as any)?.oscal_cid || (res as any)?.oscal?.bundle_cid || (res as any)?.oscal?.verified_cid || (res as any)?.oscal?.initial_cid) {
+        const cid = (res as any)?.oscal_bundle_cid || (res as any)?.oscal_cid || (res as any)?.oscal?.bundle_cid || (res as any)?.oscal?.verified_cid || (res as any)?.oscal?.initial_cid;
+        const dirUrl = `https://gateway.pinata.cloud/ipfs/${cid}`;
+        const baseDir = dirUrl.endsWith('/') ? dirUrl : `${dirUrl}/`;
+        setOscalLinks({
+          directory_url: dirUrl,
+          component_definition: resolveUrl('component-definition.json', baseDir),
+          assessment_plan: resolveUrl('assessment-plan.json', baseDir),
+          assessment_results: resolveUrl('assessment-results.json', baseDir),
+          poam: resolveUrl('poam.json', baseDir),
+        });
+        try { if (!findingsLoadingRef.current) await loadFindings(res?.artifact_hash || artifactHash || null); } catch {}
+      }
+      // If the backend returns an early compliance score, show it immediately
+      try {
+        const cs = (res as any)?.compliance_score;
+        if (typeof cs === 'number' && Number.isFinite(cs)) setComplianceScore(cs);
+      } catch {}
+      // Seed status data so UI can link out immediately
+      setStatusData((prev: any) => ({
+        ...(prev || {}),
+        registry_app_id: res?.registry_app_id ?? prev?.registry_app_id,
+        registry_tx_id: res?.registry_tx_id ?? prev?.registry_tx_id,
+        registry_tx_url: (res as any)?.registry_tx_url ?? (prev as any)?.registry_tx_url,
+        oracle_tx_id: res?.oracle_tx_id ?? prev?.oracle_tx_id,
+        oracle_tx_url: (res as any)?.oracle_tx_url ?? (prev as any)?.oracle_tx_url,
+      }));
+
+      // Determine the artifact hash to poll: prefer kickoff → details(current artifact) → fallback previous
+      let pollHash = res?.artifact_hash || null;
+      if (!pollHash) {
+        try {
+          const det2 = await artifactsApi.details(artifactId);
+          if (det2?.hash) {
+            pollHash = det2.hash;
+            setArtifactHash(det2.hash);
+            activeArtifactRef.current = det2.hash;
+          }
+        } catch {}
+      }
+      if (!pollHash) pollHash = artifactHash; // last resort
+      // Try a single /reports fetch shortly after kickoff to populate per-file links
+      try {
+        const h = pollHash || null;
+        if (h) {
+          window.setTimeout(() => { void attemptReportsOnce(h); }, 1200);
+        }
+      } catch {}
+      // Begin summary polling; progress and completion will be driven by summary updates
+      setVerificationStatus('pending');
+      // Start summary polling; findings will be fetched once directory_url appears in summary
+      try { startSummaryPolling(pollHash || null); } catch {}
+      toast({ title: 'Verification started', description: 'Processing: AI → IPFS → Algorand. Reports will appear automatically.' });
+    } catch (e: any) {
+      setIsAnalyzing(false);
+      setVerificationStatus('failed');
+      try { console.error('[ui] startAnalysis failed (unexpected)', e); } catch {}
+      toast({ title: 'Verification failed', description: String(e), variant: 'destructive' });
+    }
+  };
+
+  const loadFindings = async (hash?: string | null) => {
+    const h = hash || artifactHash;
+    if (!h) return;
+    // Ignore if a newer run is active
+    if (activeArtifactRef.current && activeArtifactRef.current !== h) return;
+    if (findingsLoadingRef.current) return;
+    try {
+      try { console.debug('[ui] loadFindings begin', { artifactHash: h }); } catch {}
+      findingsLoadingRef.current = true;
+      // If we already have directory_url from summary, use it directly and avoid reports 404 loops
+      let effectiveLinks = oscalLinks && oscalLinks.directory_url ? oscalLinks : null;
+      if (!effectiveLinks) {
+        // No directory yet — let summary polling supply it; avoid spamming /reports 404s
+        return;
+      }
+      // Build robust candidate list for findings JSON
+      const baseDir = effectiveLinks.directory_url?.endsWith('/') ? effectiveLinks.directory_url : `${effectiveLinks.directory_url || ''}/`;
+      const baseCandidates = [
+        effectiveLinks.assessment_results ? resolveUrl(effectiveLinks.assessment_results, baseDir) : null,
+        resolveUrl('assessment-results.json', baseDir),
+        resolveUrl('assessment_results.json', baseDir),
+        resolveUrl('results.json', baseDir),
+        // Common OSCAL naming variants
+        resolveUrl('oscal-assessment-results.json', baseDir),
+        resolveUrl('oscal_assessment-results.json', baseDir),
+        resolveUrl('oscal_assessment_results.json', baseDir),
+        // Common subfolder patterns
+        resolveUrl('json/assessment-results.json', baseDir),
+        resolveUrl('json/assessment_results.json', baseDir),
+        resolveUrl('json/results.json', baseDir),
+        resolveUrl('results/assessment-results.json', baseDir),
+        resolveUrl('results/assessment_results.json', baseDir),
+        resolveUrl('oscal/assessment-results.json', baseDir),
+        resolveUrl('oscal/assessment_results.json', baseDir),
+        resolveUrl('oscal/oscal-assessment-results.json', baseDir),
+      ].filter(Boolean) as string[];
+      // Expand across multiple gateways for each base candidate
+      const candidates: string[] = [];
+      for (const c of baseCandidates) {
+        const alts = alternateGateways(c);
+        // Keep original first, then alternates without duplicates
+        const set = new Set([c, ...alts]);
+        candidates.push(...Array.from(set));
+      }
+      try { console.debug('[ui] findings candidate urls', { candidates }); } catch {}
+
+      let data: any = null;
+      let lastError: any = null;
+      for (const cand of candidates) {
+        // Skip bare directory URLs (end with '/'), they won't be JSON files
+        if (cand.endsWith('/')) {
+          try { console.debug('[ui] skip directory url for findings', { url: cand }); } catch {}
+          continue;
+        }
+        try { console.debug('[ui] findings json url', { jsonUrl: cand }); } catch {}
+        try {
+          // First try via proxy (to avoid CORS/429)
+          const proxyUrl = toProxy(cand);
+          if (proxyUrl.endsWith('/')) {
+            try { console.debug('[ui] skip proxy directory url for findings', { url: proxyUrl }); } catch {}
+          } else {
+            const r = await fetch(proxyUrl, { headers: { Accept: 'application/json,text/plain;q=0.9,*/*;q=0.8' } });
+            if (r.ok) {
+              const ct = r.headers.get('content-type') || '';
+              if (ct.includes('application/json')) {
+                data = await r.json();
+              } else {
+                // Not JSON, try next candidate
+                try { console.debug('[ui] non-json content for findings (proxy)', { ct, url: proxyUrl }); } catch {}
+                data = null;
+              }
+              break;
+            } else {
+              // If proxy returns a non-OK status (e.g., 404), immediately try direct gateway fetch
+              try {
+                const r2 = await fetch(cand, { mode: 'cors' as RequestMode, headers: { Accept: 'application/json,text/plain;q=0.9,*/*;q=0.8' } });
+                if (r2.ok) {
+                  const ct2 = r2.headers.get('content-type') || '';
+                  if (ct2.includes('application/json')) {
+                    data = await r2.json();
+                  } else {
+                    try { console.debug('[ui] non-json content for findings (direct after proxy non-ok)', { ct: ct2, url: cand }); } catch {}
+                    data = null;
+                  }
+                  break;
+                } else {
+                  lastError = new Error(`HTTP ${r.status} proxy, then HTTP ${r2.status} direct`);
+                }
+              } catch (e3) {
+                // direct fetch threw; record and move on to next candidate
+                lastError = e3;
+              }
+            }
+          }
+        } catch (e) {
+          // Proxy blocked (e.g., CORS). Try direct gateway fetch as a fallback.
+          try {
+            const r2 = await fetch(cand, { mode: 'cors' as RequestMode, headers: { Accept: 'application/json,text/plain;q=0.9,*/*;q=0.8' } });
+            if (r2.ok) {
+              const ct2 = r2.headers.get('content-type') || '';
+              if (ct2.includes('application/json')) {
+                data = await r2.json();
+              } else {
+                try { console.debug('[ui] non-json content for findings (direct)', { ct: ct2, url: cand }); } catch {}
+                data = null;
+              }
+              break;
+            } else {
+              lastError = new Error(`HTTP ${r2.status}`);
+            }
+          } catch (e2) {
+            lastError = e2;
+          }
+        }
+      }
+      if (!data) {
+        // Nothing found yet; retry briefly while backend/gateway propagates
+        window.setTimeout(() => { void loadFindings(h); }, 2500);
+        return;
+      }
+      // Extract results flexibly
+      const results = data.results || data;
+      const f: any[] = Array.isArray(results.findings) ? results.findings : [];
+      setFindings(f);
+      const toNum = (v: any) => (typeof v === 'number' ? v : (typeof v === 'string' ? parseFloat(String(v).replace('%', '')) : null));
+      const toInt = (v: any) => (typeof v === 'number' ? v : (typeof v === 'string' ? parseInt(v, 10) : null));
+      const score = toNum(results.score ?? results?.overall?.score);
+      const passed = toInt(results.controls_passed ?? results?.overall?.passed);
+      const failed = toInt(results.controls_failed ?? results?.overall?.failed);
+      if (score !== null && !Number.isNaN(score)) setComplianceScore(score);
+      if (passed !== null && !Number.isNaN(passed)) setControlsPassed(passed);
+      if (failed !== null && !Number.isNaN(failed)) setControlsFailed(failed);
+      // Estimate read time from findings content (200 words/min)
+      try {
+        const texts: string[] = [];
+        if (Array.isArray(f)) {
+          for (const it of f) {
+            if (it?.description) texts.push(String(it.description));
+            if (it?.title) texts.push(String(it.title));
+          }
+        }
+        const all = texts.join(' ');
+        const words = all.trim().split(/\s+/).filter(Boolean).length;
+        const mins = Math.max(1, Math.ceil(words / 200));
+        setReadMinutes(mins || 1);
+      } catch {}
+      try { console.debug('[ui] loadFindings ok', { findings: f.length, score: results.score, passed: results.controls_passed, failed: results.controls_failed }); } catch {}
+      // Only mark ready if still the active run
+      if (!activeArtifactRef.current || activeArtifactRef.current === h) {
+        findingsLoadedForRef.current = h;
+      }
+    } catch (err) {
+      // Silent failure; user can still download via links
+      try { console.error('[ui] loadFindings error', err); } catch {}
+    } finally {
+      findingsLoadingRef.current = false;
+    }
+  };
+
+  const downloadOSCALReports = async () => {
+    if (!oscalLinks) {
+      toast({ title: 'No reports yet', description: 'Reports will be available once verification completes', variant: 'destructive' });
+      return;
+    }
+    const baseDir = (oscalLinks?.directory_url || '').endsWith('/') ? (oscalLinks?.directory_url || '') : `${oscalLinks?.directory_url || ''}/`;
+    const derived = {
+      component_definition: oscalLinks.component_definition || (baseDir ? resolveUrl('component-definition.json', baseDir) : undefined),
+      assessment_plan: oscalLinks.assessment_plan || (baseDir ? resolveUrl('assessment-plan.json', baseDir) : undefined),
+      assessment_results: oscalLinks.assessment_results || (baseDir ? resolveUrl('assessment-results.json', baseDir) : undefined),
+      poam: oscalLinks.poam || (baseDir ? resolveUrl('poam.json', baseDir) : undefined),
+    } as const;
+    const items: Array<{ url?: string; name: string }> = [
+      { url: derived.component_definition, name: 'component-definition.json' },
+      { url: derived.assessment_plan, name: 'assessment-plan.json' },
+      { url: derived.assessment_results, name: 'assessment-results.json' },
+      { url: derived.poam, name: 'poam.json' },
+    ];
+    const toDownload = items.filter((i) => !!i.url) as Array<{ url: string; name: string }>;
+    if (toDownload.length === 0) {
+      toast({ title: 'Links unavailable', description: 'OSCAL links not returned by backend yet', variant: 'destructive' });
+      return;
+    }
+    try {
+      const pending = toast({ title: 'Downloading files…', description: `Fetching ${toDownload.length} OSCAL file(s). This may take a moment.` });
+      const successes: string[] = [];
+      const failures: string[] = [];
+      for (const file of toDownload) {
+        try {
+          await downloadUrlAs(file.url, file.name);
+          successes.push(file.name);
+        } catch (e) {
+          failures.push(file.name);
+        }
+      }
+      if (successes.length > 0) {
+        const desc = failures.length
+          ? `${successes.length} downloaded, ${failures.length} failed (${failures.join(', ')})`
+          : `${successes.length} OSCAL file(s) downloaded`;
+        pending.update({ title: 'Download complete', description: desc } as any);
+      } else {
+        toast({ title: 'Download failed', description: `All downloads failed (${failures.join(', ')})`, variant: 'destructive' });
+      }
+    } catch (e) {
+      toast({ title: 'Download failed', description: String(e), variant: 'destructive' });
+    }
+  };
+
+  const generatePdf = async (mode: 'download' | 'open') => {
+    // Shared generator used by exportPdf and viewPdf
+    try {
+      const pendingToast = toast({
+        title: mode === 'open' ? 'Opening report…' : 'Preparing download…',
+        description: 'Generating PDF. This may take a few seconds.',
+      });
+      // Lazy-load pdfmake only when generating
+      const pdfMakeMod = await import('pdfmake/build/pdfmake.js');
+      const pm: any = (pdfMakeMod as any)?.default || (pdfMakeMod as any);
+      // Attach pm to window so the side-effect vfs module writes into the same instance
+      if (typeof window !== 'undefined') {
+        (window as any).pdfMake = pm;
+      }
+      const pdfFontsMod = await import('pdfmake/build/vfs_fonts.js');
+      // Ensure fonts VFS only (let pdfmake use its built-in Roboto mapping)
+      try {
+        const pf: any = (pdfFontsMod as any)?.default || (pdfFontsMod as any);
+        const wpm: any = (typeof window !== 'undefined' ? (window as any).pdfMake : undefined);
+        const fontsVfs = (wpm && wpm.vfs) || pf?.pdfMake?.vfs || pf?.vfs || pm?.vfs;
+        if (fontsVfs) {
+          pm.vfs = fontsVfs;
+          if (wpm) wpm.vfs = fontsVfs;
+        }
+      } catch {}
+
+      // Removed VFS readiness toast
+
+      // Require verified directory
+      let verifiedDir: string | null = null;
+      try {
+        if (artifactHash) {
+          const rep = await verificationApi.reports(artifactHash);
+          verifiedDir = (rep as any)?.verified?.directory_url
+            || ((rep as any)?.verified?.directory_cid ? `https://gateway.pinata.cloud/ipfs/${(rep as any)?.verified?.directory_cid}` : null);
+        }
+      } catch {}
+      if (!verifiedDir) {
+        toast({ title: 'Verified report unavailable', description: 'Verified directory not available yet. Please retry in a few seconds.', variant: 'destructive' });
+        return;
+      }
+      const baseChoice = verifiedDir;
+      const baseDir = baseChoice.endsWith('/') ? baseChoice : '';
+
+      const fetchJson = async (url?: string) => {
+        if (!url) return null;
+        const tryUrls = [toProxy(url), url, ...alternateGateways(url)];
+        for (const u of tryUrls) {
+          try {
+            if (u.endsWith('/')) continue;
+            const r = await fetch(u, { headers: { Accept: 'application/json,text/plain;q=0.9,*/*;q=0.8' } });
+            if (!r.ok) continue;
+            try { return await r.json(); } catch {
+              try { const t = await r.text(); return JSON.parse(t); } catch {}
+            }
+          } catch {}
+        }
+        return null;
+      };
+
+      const fetchSingleFromVerified = async () => {
+        const j1 = await fetchJson(baseChoice);
+        if (j1) return { data: j1, url: baseChoice };
+        if (baseDir) {
+          const noSlash = baseChoice.slice(0, -1);
+          const j2 = await fetchJson(noSlash);
+          if (j2) return { data: j2, url: noSlash };
+        }
+        return null;
+      };
+
+      const single = await fetchSingleFromVerified();
+      if (!single) {
+        toast({ title: 'Verified report unavailable', description: 'Results JSON not found in the verified directory yet. Please retry shortly.', variant: 'destructive' });
+        return;
+      }
+
+      const root = single.data || {};
+      const resultsObj = root.results || root;
+      const normNum = (v: any) => (typeof v === 'number' ? v : (typeof v === 'string' ? parseFloat(String(v).replace('%','')) : undefined));
+      const scoreVal = normNum(resultsObj?.score) ?? (complianceScore ?? 0);
+      const passedVal = normNum(resultsObj?.controls_passed) ?? 0;
+      const failedVal = normNum(resultsObj?.controls_failed) ?? 0;
+      const findingsArr: any[] = Array.isArray(resultsObj?.findings) ? resultsObj.findings : [];
+
+      const sevColor = (sev: string) => { const s = String(sev || '').toLowerCase(); if (s === 'critical') return '#FEE2E2'; if (s === 'high') return '#FFEDD5'; if (s === 'medium') return '#FEF3C7'; if (s === 'low') return '#DCFCE7'; return '#F3F4F6'; };
+
+      const findingsTableBody: any[] = [[
+        { text: 'Controls', style: 'tableHeader' },
+        { text: 'Severity', style: 'tableHeader' },
+        { text: 'Description', style: 'tableHeader' },
+        { text: 'Recommendation', style: 'tableHeader' },
+      ]];
+      findingsArr.slice(0, 200).forEach((f: any) => {
+        const controlsRaw: string = String((f?.control_id || f?.control || f?.id || '—'));
+        const controlsList = controlsRaw.split(',').map((s) => s.trim()).filter(Boolean);
+        findingsTableBody.push([
+          { text: controlsList.length ? controlsList.join(', ') : '—', margin: [0, 3, 0, 2] },
+          { text: String(f?.severity || '—'), margin: [0, 3, 0, 2], fillColor: sevColor(String(f?.severity)) },
+          { text: String(f?.description || '—'), margin: [0, 3, 0, 2] },
+          { text: String(f?.recommendation || '—'), margin: [0, 3, 0, 2] },
+        ]);
+      });
+
+      // Load logo from public and convert to data URL (cache in window to avoid refetch)
+      let logoDataUrl: string | null = null;
+      try {
+        const cacheKey = '__cl_logo_dataurl';
+        const w: any = (typeof window !== 'undefined' ? window : {}) as any;
+        if (w[cacheKey]) {
+          logoDataUrl = String(w[cacheKey]);
+        } else {
+          const r = await fetch('/Logo.png', { mode: 'cors' as RequestMode });
+          if (r.ok) {
+            const b = await r.blob();
+            logoDataUrl = await new Promise<string>((resolve) => {
+              try {
+                const fr = new FileReader();
+                fr.onload = () => resolve(String(fr.result || ''));
+                fr.onerror = () => resolve('');
+                fr.readAsDataURL(b);
+              } catch {
+                resolve('');
+              }
+            });
+            if (logoDataUrl) w[cacheKey] = logoDataUrl;
+          }
+        }
+      } catch {}
+
+      const headerCell: any = logoDataUrl
+        ? { columns: [ { image: 'brand', width: 24, margin: [0, 0, 8, 0] }, { text: 'CompliLedger Verification Report', style: 'h1' } ], columnGap: 8 }
+        : { text: 'CompliLedger Verification Report', style: 'h1' };
+
+      const headerBox: any = { table: { widths: ['*'], body: [[ headerCell ]] }, layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 12, paddingRight: () => 12, paddingTop: () => 10, paddingBottom: () => 10 }, fillColor: '#111827', margin: [0, 0, 0, 8] };
+      const metaGrid: any = { table: { widths: ['auto', '*'], body: [ [{ text: 'Generated:', style: 'kvKey' }, { text: new Date().toLocaleString(), style: 'kvVal' }], ...(artifactHash ? [[{ text: 'Artifact:', style: 'kvKey' }, { text: artifactHash, style: 'kvVal' }]] : []), ...(baseChoice ? [[{ text: 'OSCAL Directory:', style: 'kvKey' }, { text: baseChoice, style: 'kvVal' }]] : []) ] }, layout: 'lightHorizontalLines', margin: [0, 0, 0, 8] };
+      const panel: any = { table: { widths: ['*', '*', '*'], body: [ [{ text: 'Score', style: 'panelKey' }, { text: 'Passed', style: 'panelKey' }, { text: 'Failed', style: 'panelKey' }], [{ text: `${scoreVal}%`, style: 'panelBig', color: '#10B981' }, { text: String(passedVal), style: 'panelBig', color: '#10B981' }, { text: String(failedVal), style: 'panelBig', color: '#EF4444' }] ] }, layout: 'lightHorizontalLines', margin: [0, 0, 0, 12] };
+      const findingsPanel: any = findingsTableBody.length > 1 ? { table: { headerRows: 1, widths: ['*', 70, '*', '*'], body: findingsTableBody }, layout: 'lightHorizontalLines', margin: [0, 6, 0, 0] } : { text: 'No findings available', margin: [0, 6, 0, 0] };
+
+      const docDefinition: any = {
+        pageSize: 'A4',
+        pageMargins: [36, 36, 36, 36],
+        footer: (currentPage: number, pageCount: number) => ({
+          columns: [
+            {
+              columns: [
+                logoDataUrl ? { image: 'brand', width: 16 } : { text: '•', margin: [0, 0, 0, 0] },
+                { text: 'CompliLedger', style: 'footerBrand' },
+              ],
+              columnGap: 6,
+              margin: [36, 0, 8, 0],
+            },
+            { text: `Page ${currentPage} of ${pageCount}`, alignment: 'right', style: 'footerText', margin: [0, 0, 36, 0] },
+          ],
+          margin: [0, 8, 0, 0],
+        }),
+        content: [
+          headerBox,
+          metaGrid,
+          panel,
+          { text: `Findings (${findingsArr.length})`, style: 'h2', margin: [0, 12, 0, 4] },
+          findingsPanel,
+        ],
+        styles: {
+          h1: { fontSize: 18, bold: true, color: '#F9FAFB' },
+          h2: { fontSize: 14, bold: true, color: '#111827' },
+          kvKey: { fontSize: 10, bold: true, color: '#374151', margin: [0, 2, 8, 2] },
+          kvVal: { fontSize: 10, color: '#111827', margin: [0, 2, 0, 2] },
+          panelKey: { fontSize: 10, bold: true, color: '#374151', margin: [0, 4, 0, 2] },
+          panelBig: { fontSize: 20, bold: true, alignment: 'left', margin: [0, 2, 0, 4] },
+          tableHeader: { bold: true, fillColor: '#F3F4F6', color: '#111827' },
+          footerBrand: { fontSize: 9, color: '#6B7280' },
+          footerText: { fontSize: 9, color: '#6B7280' },
+        },
+        defaultStyle: { font: 'Roboto' },
+      };
+      if (logoDataUrl) { (docDefinition as any).images = { brand: logoDataUrl }; }
+
+      const filename = `CompliLedger_Verification_${artifactHash ? artifactHash.slice(0, 8) : 'report'}.pdf`;
+      const maker: any = (typeof window !== 'undefined' && (window as any).pdfMake) ? (window as any).pdfMake : pm;
+      const instance = maker.createPdf(docDefinition);
+      if (mode === 'open') {
+        try {
+          instance.getBlob((blob: Blob) => {
+            if (!blob) { toast({ title: 'Export failed', description: 'No PDF blob generated', variant: 'destructive' }); return; }
+            const url = URL.createObjectURL(blob);
+            const win = window.open(url, '_blank');
+            if (!win) {
+              toast({ title: 'Popup blocked', description: 'Allow popups or use Download the Report.', variant: 'destructive' });
+            } else {
+              pendingToast.update({ title: 'Report opened', description: 'PDF opened in a new tab' } as any);
+            }
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+          });
+        } catch (e) {
+          toast({ title: 'Export failed', description: String(e), variant: 'destructive' });
+        }
+      } else {
+        try {
+          instance.getBlob((blob: Blob) => {
+            if (!blob) { toast({ title: 'Export failed', description: 'No PDF blob generated', variant: 'destructive' }); return; }
+            saveBlob(blob, filename);
+            pendingToast.update({ title: 'PDF exported', description: filename } as any);
+          });
+        } catch (e) {
+          toast({ title: 'Export failed', description: String(e), variant: 'destructive' });
+        }
+      }
+    } catch (e) {
+      toast({ title: 'Export failed', description: String(e), variant: 'destructive' });
+    }
+  };
+
+  const exportPdf = async () => { await generatePdf('download'); };
+  const viewPdf = async () => { await generatePdf('open'); };
+
+  return (
+    <div className="min-h-screen bg-background p-6 cosmic-grid">
+      <div className="max-w-6xl mx-auto space-y-8">
+        {/* Header */}
+        <div className="text-center space-y-4">
+          <h1 className="text-4xl font-bold tracking-tighter text-foreground">
+            CompliLedger Company Portal
+          </h1>
+          <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
+            AI-powered compliance verification with blockchain anchoring and OSCAL-standardized reporting
+          </p>
+          <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            <span>Network:</span>
+            <Badge variant="outline">Algorand TestNet</Badge>
+          </div>
+        </div>
+
+        <div className="grid lg:grid-cols-2 gap-8">
+          {/* Upload Section */}
+          <Card className="cosmic-glass">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Upload className="h-5 w-5" />
+                Upload Artifact
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'file' | 'paste')}>
+                <TabsList className="grid grid-cols-2 w-full">
+                  <TabsTrigger value="file">Upload File</TabsTrigger>
+                  <TabsTrigger value="paste">Paste SBOM (JSON)</TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="file" className="mt-4">
+                  <div className="border-2 border-dashed border-border rounded-lg p-8 text-center">
+                    <input
+                      type="file"
+                      id="file-upload"
+                      className="hidden"
+                      onChange={handleFileUpload}
+                      accept=".json,.sol,.js,.ts,.py"
+                    />
+                    <label
+                      htmlFor="file-upload"
+                      className="cursor-pointer flex flex-col items-center space-y-2"
+                    >
+                      <Upload className="h-12 w-12 text-muted-foreground" />
+                      <span className="text-sm text-muted-foreground">
+                        Drop your SBOM or Smart Contract here, or click to browse
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        Supports: JSON, Solidity, JavaScript, TypeScript, Python
+                      </span>
+                    </label>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="paste" className="mt-4">
+                  <div className="space-y-3">
+                    <Textarea
+                      placeholder="Paste SBOM JSON or Solidity (.sol) source here"
+                      value={pasteJson}
+                      onChange={(e) => setPasteJson(e.target.value)}
+                      className="min-h-[200px] font-mono text-sm"
+                    />
+                    <div className="flex justify-end">
+                      <Button onClick={handlePasteUpload} variant="secondary">Validate & Upload</Button>
+                    </div>
+                  </div>
+                </TabsContent>
+              </Tabs>
+
+              {uploadedFile && (
+                <div className="flex items-center gap-2 p-3 bg-muted rounded-lg">
+                  <FileCheck className="h-4 w-4 text-green-500" />
+                  <span className="text-sm">{uploadedFile.name}</span>
+                  <Badge variant="secondary">{Math.round(uploadedFile.size / 1024)} KB</Badge>
+                </div>
+              )}
+
+              {artifactDetails && (
+                <div className="p-3 border border-border rounded-lg text-xs space-y-1">
+                  <div className="font-medium text-sm">Parsed Artifact</div>
+                  <div className="grid grid-cols-2 gap-1">
+                    <div className="opacity-70">Type</div>
+                    <div>{String(artifactDetails.type || '—')}</div>
+                    <div className="opacity-70">Format</div>
+                    <div>{String(artifactDetails.format || '—')}</div>
+                    <div className="opacity-70">Name</div>
+                    <div>{String(artifactDetails.name || artifactDetails.metadata?.name || uploadedFile?.name || '—')}</div>
+                    {artifactDetails.version && (
+                      <>
+                        <div className="opacity-70">Version</div>
+                        <div>{String(artifactDetails.version)}</div>
+                      </>
+                    )}
+                    <div className="opacity-70">Components</div>
+                    <div>{Array.isArray(artifactDetails.components) ? artifactDetails.components.length : (Array.isArray(artifactDetails.dependencies) ? artifactDetails.dependencies.length : 0)}</div>
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Compliance Standard</label>
+                <Select value={complianceStandard} onValueChange={(v) => { try { console.debug('[ui] select profile', { value: v }); } catch {}; setComplianceStandard(v); }}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select compliance framework" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {profiles.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {usedFallback && (
+                  <div className="text-xs text-muted-foreground">Using default profiles while the server list is unavailable.</div>
+                )}
+                {/* Optional debug control to bypass oracle while diagnosing */}
+                <div className="flex items-center gap-2 pt-2">
+                  <input id="skip-oracle" type="checkbox" checked={skipOracle} onChange={(e) => setSkipOracle(e.target.checked)} />
+                  <label htmlFor="skip-oracle" className="text-xs text-muted-foreground">
+                    Skip Oracle submission (debug). On-chain registry will still be updated.
+                  </label>
+                </div>
+              </div>
+
+              <Button
+                onClick={startAnalysis}
+                disabled={!artifactId || !complianceStandard || isAnalyzing}
+                className="w-full"
+              >
+                {isAnalyzing ? 'Processing...' : 'Start Verification'}
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Results Section */}
+          <Card className="cosmic-glass">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Shield className="h-5 w-5" />
+                Verification Results
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {isAnalyzing && (
+                <div className="space-y-3">
+                  <div className="flex justify-between text-sm">
+                    <span>Analysis Progress</span>
+                    <span>{analysisProgress}%</span>
+                  </div>
+                  <Progress value={analysisProgress} className="h-2" />
+                  <p className="text-xs text-muted-foreground">
+                    AI is analyzing your artifact against {complianceStandard} controls...
+                  </p>
+                </div>
+              )}
+
+              {(verificationStatus || shouldPoll) && (
+                <div className={`flex items-center justify-between gap-3 p-3 rounded-lg border ${(() => { const isVerifiedVisual = verificationStatus === 'verified'; return isVerifiedVisual ? 'bg-green-500/10 border-green-500/20' : verificationStatus === 'failed' ? 'bg-red-500/10 border-red-500/20' : 'bg-amber-500/10 border-amber-500/20'; })()}`}>
+                  <div className="flex items-center gap-2">
+                    {(() => {
+                      const isVerifiedVisual = verificationStatus === 'verified';
+                      const iconCls = isVerifiedVisual ? 'text-green-500' : verificationStatus === 'failed' ? 'text-red-500' : 'text-amber-500';
+                      const text = verificationStatus === 'failed'
+                        ? 'Verification failed'
+                        : isVerifiedVisual
+                        ? 'Verification completed'
+                        : 'Verification in progress';
+                      return (
+                        <>
+                          <Shield className={`h-4 w-4 ${iconCls}`} />
+                          <span className={`text-sm ${iconCls}`}>{text}</span>
+                        </>
+                      );
+                    })()}
+                  </div>
+                  {statusData?.registry_app_id && (
+                    <Button variant="ghost" size="sm" className="p-0 h-auto" asChild>
+                      <a href={`https://testnet.explorer.perawallet.app/application/${statusData.registry_app_id}`} target="_blank" rel="noreferrer"><ExternalLink className="h-3 w-3" /></a>
+                    </Button>
+                  )}
+                </div>
+              )}
+
+              {/* Live Summary (steps & links) */}
+              {summary && (
+                <div className="p-3 rounded-md border text-xs space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium">Verification Summary</span>
+                    <span className="opacity-70">{verificationStatus === 'verified' ? 'completed' : (verificationStatus === 'failed' ? 'failed' : String(summary?.overall_status || '—'))}</span>
+                  </div>
+                  {Array.isArray(summary?.steps) && summary.steps.length > 0 && (
+                    <div className="grid grid-cols-2 gap-1">
+                      {summary.steps.filter((st: any) => { const nm = String(st?.name || '').toLowerCase(); return nm !== 'registry_update' && nm !== 'oracle_submit'; }).map((st: any, i: number) => (
+                        <div key={i} className="flex items-center justify-between gap-2">
+                          <span className="truncate">• {String(st?.name || 'step')}</span>
+                          <span className="opacity-70">{String(st?.status || '—')}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {/* Removed: Open Bundle inside inline summary section */}
+                </div>
+              )}
+
+              {complianceScore !== null && (
+                <div className="space-y-4">
+                  <div className="text-center space-y-2">
+                    <div className="text-3xl font-bold text-green-500">{complianceScore}%</div>
+                    <p className="text-sm text-muted-foreground">Compliance Score</p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4 text-center">
+                    <div className="space-y-1">
+                      <div className="text-2xl font-semibold text-green-500">{controlsPassed ?? '—'}</div>
+                      <p className="text-xs text-muted-foreground">Controls Passed</p>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="text-2xl font-semibold text-red-500">{controlsFailed ?? '—'}</div>
+                      <p className="text-xs text-muted-foreground">Controls Failed</p>
+                    </div>
+                  </div>
+                  {/* Status banner moved above to show even when score is not available */}
+                </div>
+              )}
+
+              {(complianceScore !== null || verificationStatus) && (
+                <div className="space-y-4">
+                  {/* Primary actions with clear labels (no hashes required) */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button onClick={viewPdf} className="w-full" variant="outline" disabled={!oscalLinks && (!findings || findings.length === 0) && complianceScore === null}>
+                      View Report
+                    </Button>
+                    <Button onClick={exportPdf} className="w-full" variant="secondary" disabled={!oscalLinks && (!findings || findings.length === 0) && complianceScore === null}>
+                      Download the Report
+                    </Button>
+                  </div>
+                  <div>
+                    <Button onClick={downloadAllVerificationFiles} className="w-full" disabled={!oscalLinks?.directory_url}>
+                      <Download className="h-4 w-4 mr-2" />
+                      Download All Verification Files
+                    </Button>
+                  </div>
+
+                  {/* Direct verification links */}
+                  <div className="grid sm:grid-cols-2 gap-2">
+                    {statusData?.registry_app_id && (
+                      <Button asChild variant="outline" className="w-full">
+                        <a href={`${NETWORK_BASE}/application/${statusData.registry_app_id}`} target="_blank" rel="noreferrer">
+                          View Registry App <ExternalLink className="h-3 w-3 ml-2" />
+                        </a>
+                      </Button>
+                    )}
+                    {(statusData?.registry_tx_url || statusData?.registry_tx_id) && (
+                      <Button asChild variant="outline" className="w-full">
+                        <a href={statusData?.registry_tx_url || `${NETWORK_BASE}/tx/${statusData.registry_tx_id}`} target="_blank" rel="noreferrer">
+                          View Registry Transaction <ExternalLink className="h-3 w-3 ml-2" />
+                        </a>
+                      </Button>
+                    )}
+                    {(statusData?.oracle_tx_url || statusData?.oracle_tx_id) && (
+                      <Button asChild variant="outline" className="w-full">
+                        <a href={statusData?.oracle_tx_url || `${NETWORK_BASE}/tx/${statusData.oracle_tx_id}`} target="_blank" rel="noreferrer">
+                          View Oracle Transaction <ExternalLink className="h-3 w-3 ml-2" />
+                        </a>
+                      </Button>
+                    )}
+                    {(oscalLinks?.directory_url || oscalLinks?.directory_cid) && (
+                      <Button asChild variant="outline" className="w-full">
+                        <a
+                          href={
+                            // Use a public gateway for opening directory in a new tab so relative links work
+                            oscalLinks?.directory_url
+                              ? oscalLinks.directory_url
+                              : (oscalLinks?.directory_cid ? `https://ipfs.io/ipfs/${oscalLinks.directory_cid}/` : '#')
+                          }
+                          target="_blank" rel="noreferrer"
+                        >
+                          Open OSCAL Bundle <ExternalLink className="h-3 w-3 ml-2" />
+                        </a>
+                      </Button>
+                    )}
+                  </div>
+
+                  {/* Advanced section: reveal raw IDs with copy buttons */}
+                  {(artifactHash || statusData?.registry_tx_id || statusData?.oracle_tx_id || oscalLinks?.directory_cid) && (
+                    <div className="pt-2">
+                      <button
+                        className="text-xs underline text-muted-foreground"
+                        onClick={() => setShowAdvanced((v) => !v)}
+                      >
+                        {showAdvanced ? 'Hide advanced details' : 'Show advanced details'}
+                      </button>
+                      {showAdvanced && (
+                        <div className="mt-3 space-y-2 text-xs">
+                          {artifactHash && (
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-muted-foreground">Artifact Hash</span>
+                              <div className="flex items-center gap-2">
+                                <code className="truncate max-w-[300px]">{artifactHash}</code>
+                                <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => copyToClipboard('Artifact hash', artifactHash)}>
+                                  <Copy className="h-3 w-3" />
+                                </Button>
+                              </div>
+                            </div>
+                          )}
+                          {statusData?.registry_tx_id && (
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-muted-foreground">Registry Tx</span>
+                              <div className="flex items-center gap-2">
+                                <code className="truncate max-w-[300px]">{statusData.registry_tx_id}</code>
+                                <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => copyToClipboard('Registry transaction', statusData.registry_tx_id)}>
+                                  <Copy className="h-3 w-3" />
+                                </Button>
+                              </div>
+                            </div>
+                          )}
+                          {statusData?.oracle_tx_id && (
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-muted-foreground">Oracle Tx</span>
+                              <div className="flex items-center gap-2">
+                                <code className="truncate max-w-[300px]">{statusData.oracle_tx_id}</code>
+                                <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => copyToClipboard('Oracle transaction', statusData.oracle_tx_id)}>
+                                  <Copy className="h-3 w-3" />
+                                </Button>
+                              </div>
+                            </div>
+                          )}
+                          {oscalLinks?.directory_cid && (
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-muted-foreground">OSCAL CID</span>
+                              <div className="flex items-center gap-2">
+                                <code className="truncate max-w-[300px]">{oscalLinks.directory_cid}</code>
+                                <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => copyToClipboard('OSCAL CID', oscalLinks?.directory_cid)}>
+                                  <Copy className="h-3 w-3" />
+                                </Button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Reveal individual file links if present */}
+                  {oscalLinks ? (
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      {oscalLinks.component_definition && (<a className="underline" href={oscalLinks.component_definition} target="_blank" rel="noreferrer">• Component Definition</a>)}
+                      {oscalLinks.assessment_plan && (<a className="underline" href={oscalLinks.assessment_plan} target="_blank" rel="noreferrer">• Assessment Plan</a>)}
+                      {oscalLinks.assessment_results && (<a className="underline" href={oscalLinks.assessment_results} target="_blank" rel="noreferrer">• Assessment Results</a>)}
+                      {oscalLinks.poam && (<a className="underline" href={oscalLinks.poam} target="_blank" rel="noreferrer">• POA&M</a>)}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+                      <span>• Component Definition</span>
+                      <span>• Assessment Plan</span>
+                      <span>• Assessment Results</span>
+                      <span>• POA&M</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Fallback helper text when there is a status but no score yet */}
+              {(verificationStatus && complianceScore === null && (!findings || findings.length === 0)) && (
+                <p className="text-xs text-muted-foreground">
+                  Waiting for OSCAL reports. This can take a few seconds after the on-chain update completes.
+                </p>
+              )}
+              {reportsUnavailable && (
+                <div className="text-xs text-muted-foreground">
+                  {reportsUnavailable}
+                  <button
+                    className="underline ml-1"
+                    onClick={() => { setReportsUnavailable(null); noUrlCompletedRef.current = 0; try { startSummaryPolling(artifactHash); } catch {} }}
+                  >
+                    Check again
+                  </button>
+                </div>
+              )}
+
+              {/* Findings Panel */}
+              {findings && findings.length > 0 && (
+                <div className="space-y-3">
+                  <div className="text-sm font-semibold">Findings</div>
+                  <div className="space-y-2 max-h-64 overflow-auto pr-1">
+                    {findings.map((f, idx) => (
+                      <div key={idx} className="p-3 border border-border rounded-md">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="text-sm font-medium truncate">{f.title || f.id || 'Finding'}</div>
+                          {f.severity && (
+                            <Badge variant={String(f.severity).toLowerCase() === 'high' ? 'destructive' : 'secondary'}>
+                              {String(f.severity)}
+                            </Badge>
+                          )}
+                        </div>
+                        {f.description && (
+                          <div className="mt-1 text-xs text-muted-foreground line-clamp-3">{f.description}</div>
+                        )}
+                        {Array.isArray(f.control_tags) && f.control_tags.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1">
+                            {f.control_tags.slice(0, 4).map((t: string, i: number) => (
+                              <Badge key={i} variant="outline" className="text-[10px]">{t}</Badge>
+                            ))}
+                            {f.control_tags.length > 4 && (
+                              <span className="text-[10px] text-muted-foreground">+{f.control_tags.length - 4} more</span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  {oscalLinks && (
+                    <div className="text-xs text-muted-foreground">
+                      Source: <a href={oscalLinks.assessment_results || oscalLinks.directory_url} target="_blank" rel="noreferrer" className="underline">assessment-results</a>
+                    </div>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Features Overview (now actionable) */}
+        <div className="grid md:grid-cols-3 gap-6 mt-12">
+          <Button asChild variant="outline" className="cosmic-glass text-center h-auto py-6">
+            <a href={(oscalLinks?.assessment_results || oscalLinks?.directory_url) || '#'} target={oscalLinks ? '_blank' : undefined} rel="noreferrer">
+              <CardContent className="pt-0">
+                <Shield className="h-8 w-8 mx-auto mb-3 text-primary" />
+                <h3 className="font-semibold mb-2">AI-Powered Analysis</h3>
+                <p className="text-sm text-muted-foreground">
+                  Advanced analysis{readMinutes ? ` • ~${readMinutes} min read` : ''}
+                </p>
+              </CardContent>
+            </a>
+          </Button>
+
+          <Button asChild variant="outline" className="cosmic-glass text-center h-auto py-6">
+            <a href={(oscalLinks?.directory_url || (oscalLinks?.directory_cid ? `https://ipfs.io/ipfs/${oscalLinks.directory_cid}/` : '#'))} target={oscalLinks ? '_blank' : undefined} rel="noreferrer">
+              <CardContent className="pt-0">
+                <FileCheck className="h-8 w-8 mx-auto mb-3 text-primary" />
+                <h3 className="font-semibold mb-2">OSCAL Compliance</h3>
+                <p className="text-sm text-muted-foreground">
+                  Open verified OSCAL directory
+                </p>
+              </CardContent>
+            </a>
+          </Button>
+
+          <Button asChild variant="outline" className="cosmic-glass text-center h-auto py-6">
+            <a href={(statusData?.registry_tx_url || (statusData?.registry_tx_id ? `${NETWORK_BASE}/tx/${statusData.registry_tx_id}` : '#'))} target={(statusData?.registry_tx_url || statusData?.registry_tx_id) ? '_blank' : undefined} rel="noreferrer">
+              <CardContent className="pt-0">
+                <ExternalLink className="h-8 w-8 mx-auto mb-3 text-primary" />
+                <h3 className="font-semibold mb-2">Blockchain Verified</h3>
+                <p className="text-sm text-muted-foreground">
+                  View registry transaction on TestNet explorer
+                </p>
+              </CardContent>
+            </a>
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default CompanyPortal;
