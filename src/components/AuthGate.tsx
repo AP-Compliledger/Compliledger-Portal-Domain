@@ -12,6 +12,8 @@ import { toast } from 'sonner';
 
 // Lightweight "auth" persistence
 const STORAGE_KEY = 'auth_user_v1';
+// Temporary feature flag to disable the auth modal entirely
+const DISABLE_AUTH = true;
 
 type AuthUser = {
   wallet_address: string;
@@ -67,6 +69,7 @@ const AuthGate: React.FC = () => {
 
   // Fetch client IP (best-effort)
   useEffect(() => {
+    if (DISABLE_AUTH) return;
     let mounted = true;
     (async () => {
       try {
@@ -87,6 +90,7 @@ const AuthGate: React.FC = () => {
 
   // Respond to auth changes and keep modal open until authed
   useEffect(() => {
+    if (DISABLE_AUTH) return;
     const handler = () => setIsAuthed(!!loadAuth());
     window.addEventListener('auth:change', handler);
     handler();
@@ -94,11 +98,13 @@ const AuthGate: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    if (DISABLE_AUTH) return;
     setOpen(!isAuthed);
   }, [isAuthed]);
 
   // Dev shortcut to force-open modal: Cmd/Ctrl + Shift + L
   useEffect(() => {
+    if (DISABLE_AUTH) return;
     const onKey = (e: KeyboardEvent) => {
       const isCmdCtrl = e.metaKey || e.ctrlKey;
       if (isCmdCtrl && e.shiftKey && (e.key.toLowerCase() === 'l')) {
@@ -112,6 +118,7 @@ const AuthGate: React.FC = () => {
 
   // When wallet connects, prefill and check if returning user
   useEffect(() => {
+    if (DISABLE_AUTH) return;
     if (isConnected && account) {
       setForm((f) => ({ ...f, wallet_address: account }));
       const existing = loadAuth();
@@ -298,6 +305,9 @@ const AuthGate: React.FC = () => {
       setContinuing(false);
     }
   };
+  // When disabled, render nothing
+  if (DISABLE_AUTH) return null;
+
   return (
     <Dialog open={open} onOpenChange={(v) => {
       if (v) setOpen(true);
