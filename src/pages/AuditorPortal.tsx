@@ -17,8 +17,13 @@ const AuditorPortal: React.FC = () => {
   const [softTimeout, setSoftTimeout] = useState(false);
   const [inputError, setInputError] = useState<string | null>(null);
   const { toast } = useToast();
+  const [derivedOverall, setDerivedOverall] = useState<{ score?: number; passed?: number; failed?: number; total?: number } | null>(null);
 
   const preferGateway = 'https://gateway.pinata.cloud';
+  const DEBUG = (() => {
+    try { return !!(import.meta as any).env?.DEV; } catch { return true; }
+  })();
+  const dbg = (...args: any[]) => { try { if (DEBUG) console.log('[auditor]', ...args); } catch {} };
 
   const formatTimestamp = (iso?: string) => {
     if (!iso) return '—';
@@ -40,7 +45,9 @@ const AuditorPortal: React.FC = () => {
 
   const openUrl = (url?: string) => {
     if (!url) return;
-    window.open(url, '_blank', 'noopener');
+    const u = normalizeToHttpGateway(url);
+    dbg('openUrl', { input: url, normalized: u });
+    window.open(u, '_blank', 'noopener');
   };
 
   const openJsonInNewTab = (obj: any, filename = 'report.json') => {
@@ -107,6 +114,101 @@ const AuditorPortal: React.FC = () => {
         `https://gateway.pinata.cloud/ipfs/${cid}${withRest}`,
       ];
     } catch { return [u]; }
+  };
+
+  // Fetch JSON with proxy and gateway fallbacks
+  const fetchJsonFromUrl = async (url?: string) => {
+    if (!url) return null;
+    const tryUrls = [toProxy(url), url, ...alternateGateways(url)];
+    for (const u of tryUrls) {
+      try {
+        if (u.endsWith('/')) continue;
+        const r = await fetch(u, { headers: { Accept: 'application/json,text/plain;q=0.9,*/*;q=0.8' } });
+        dbg('fetchJsonFromUrl', { u, status: r.status, ok: r.ok, ct: r.headers.get('content-type') });
+        if (!r.ok) continue;
+        try { return await r.json(); } catch {
+          try { const t = await r.text(); return JSON.parse(t); } catch {}
+        }
+      } catch {}
+    }
+    return null;
+  };
+
+  const getVerifiedUrlFrom = (sum: any, dash: any): string | undefined => {
+    const verifiedCid: string | undefined = dash?.oscal_cids?.verified || sum?.oscal?.verified_cid;
+    return verifiedCid ? `https://gateway.pinata.cloud/ipfs/${verifiedCid}` : (sum?.oscal?.verified_url || undefined);
+  };
+
+  // Derive missing metrics and links if the dashboard is sparse
+  const ensureDerivedData = async (hash: string, sum: any, dash: any) => {
+    try {
+      // Derive overall from verified results JSON if the dashboard lacks usable numbers
+      const ov = (dash?.framework_summary?.overall || dash?.totals || null);
+      const hasValidOverall = !!(ov && (typeof ov.score === 'number' || (typeof ov.passed === 'number' && typeof ov.failed === 'number')));
+      const vUrl = getVerifiedUrlFrom(sum, dash);
+      // Always try to backfill links from the reports endpoint (and also use them as candidates)
+      let reportsObj: any = null;
+      try {
+        const r = await fetch(`${BASE_URL}/api/v1/verification/reports/${hash}`, { headers: { accept: 'application/json' } });
+        dbg('reports fetch', { url: `${BASE_URL}/api/v1/verification/reports/${hash}`, status: r.status, ok: r.ok });
+        if (r.ok) reportsObj = await r.json();
+      } catch (e) { dbg('reports fetch error', e); }
+
+      const repVerified = (reportsObj && (reportsObj.verified || reportsObj)) || {};
+      const mergedLinksRaw = {
+        directory_url: dash?.links?.directory_url || repVerified.directory_url || (repVerified.directory_cid ? `https://ipfs.io/ipfs/${repVerified.directory_cid}/` : undefined),
+        component_definition: dash?.links?.component_definition || repVerified.component_definition,
+        assessment_plan: dash?.links?.assessment_plan || repVerified.assessment_plan,
+        assessment_results: dash?.links?.assessment_results || repVerified.assessment_results,
+        poam: dash?.links?.poam || repVerified.poam,
+      } as any;
+      const mergedLinks = Object.fromEntries(Object.entries(mergedLinksRaw).map(([k, v]) => [k, v ? normalizeToHttpGateway(String(v)) : v])) as any;
+      // Update dashboard links if we found any new ones
+      if (!dash?.links || Object.values(mergedLinks).some(Boolean)) {
+        setDashboard((prev: any) => ({ ...(prev || {}), links: { ...(prev?.links || {}), ...mergedLinks } }));
+      }
+
+      // Build candidate list for results JSON
+      if (!hasValidOverall && !derivedOverall) {
+        const candidates: string[] = [];
+        const fromLinks = mergedLinks.assessment_results ? [mergedLinks.assessment_results] : [];
+        candidates.push(...fromLinks);
+        const base = (vUrl || mergedLinks.directory_url || '').replace(/\/$/, '');
+        if (base) {
+          const baseDir = `${base}/`;
+          const names = [
+            'assessment-results.json',
+            'assessment_results.json',
+            'results.json',
+            'oscal-assessment-results.json',
+            'oscal/assessment-results.json',
+            'oscal/assessment_results.json',
+            'json/assessment-results.json',
+            'json/assessment_results.json',
+          ];
+          for (const n of names) candidates.push(baseDir + n);
+        }
+        const uniq = Array.from(new Set(candidates.filter(Boolean)));
+        dbg('results candidates', uniq);
+        let root: any = null;
+        for (const c of uniq) { root = await fetchJsonFromUrl(c); if (root) { dbg('results loaded', c); break; } }
+        if (!root && vUrl) { root = await fetchJsonFromUrl(vUrl); }
+        if (root) {
+          const results = (root as any).results || root;
+          const toNum = (v: any) => (typeof v === 'number' ? v : (typeof v === 'string' ? parseFloat(String(v).replace('%','')) : undefined));
+          const score = toNum(results?.score ?? results?.overall?.score);
+          const passed = toNum(results?.controls_passed ?? results?.overall?.passed);
+          const failed = toNum(results?.controls_failed ?? results?.overall?.failed);
+          const total = toNum(results?.overall?.total) ?? (typeof passed === 'number' && typeof failed === 'number' ? (passed + failed) : undefined);
+          dbg('derived overall from results', { score, passed, failed, total });
+          if (score != null || passed != null || failed != null) {
+            setDerivedOverall({ score: score ?? undefined, passed: passed ?? undefined, failed: failed ?? undefined, total: total ?? undefined });
+          }
+        } else {
+          dbg('no results json found yet');
+        }
+      }
+    } catch {}
   };
 
   // --- PDF generation using verified CID from dashboard ---
@@ -262,12 +364,14 @@ const AuditorPortal: React.FC = () => {
     setLoading({ audit: true });
     if (pollRef.current) { window.clearTimeout(pollRef.current); pollRef.current = null; }
     setDashboard(null); setSummary(null);
+    setDerivedOverall(null);
     setSoftTimeout(false);
     try {
       const prefer = encodeURIComponent(preferGateway);
+      dbg('handleAudit begin', { hash, summaryUrl: `${BASE_URL}/api/v1/verification/summary/${hash}`, dashboardUrl: `${BASE_URL}/api/v1/verification/auditor/dashboard/${hash}?prefer_gateway=${prefer}` });
       const [sum, dash] = await Promise.all([
-        fetch(`${BASE_URL}/api/v1/verification/summary/${hash}`, { headers: { accept: 'application/json' } }).then(r => r.ok ? r.json() : null).catch(() => null),
-        fetch(`${BASE_URL}/api/v1/verification/auditor/dashboard/${hash}?prefer_gateway=${prefer}`, { headers: { accept: 'application/json' } }).then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch(`${BASE_URL}/api/v1/verification/summary/${hash}`, { headers: { accept: 'application/json' } }).then(async r => { dbg('summary status', r.status); return r.ok ? r.json() : null; }).catch((e) => { dbg('summary error', e); return null; }),
+        fetch(`${BASE_URL}/api/v1/verification/auditor/dashboard/${hash}?prefer_gateway=${prefer}`, { headers: { accept: 'application/json' } }).then(async r => { dbg('dashboard status', r.status); return r.ok ? r.json() : null; }).catch((e) => { dbg('dashboard error', e); return null; }),
       ]);
       if (!sum && !dash) {
         // fallback to realistic mock if both endpoints errored this cycle
@@ -317,6 +421,8 @@ const AuditorPortal: React.FC = () => {
         setSummary(sum);
         setDashboard(dash);
       }
+      // Try to derive missing data (metrics, links)
+      void ensureDerivedData(hash, sum, dash);
       const ready = !!(dash?.framework_summary || dash?.links?.assessment_results);
       if (!ready) startPolling(hash);
     } catch (e) {
@@ -334,8 +440,8 @@ const AuditorPortal: React.FC = () => {
         // stop if user changed the hash mid-flight
         if (artifactHash.trim() !== hash) return;
         const [sum, dash] = await Promise.all([
-          fetch(`${BASE_URL}/api/v1/verification/summary/${hash}`, { headers: { accept: 'application/json' } }).then(r => r.ok ? r.json() : null).catch(() => null),
-          fetch(`${BASE_URL}/api/v1/verification/auditor/dashboard/${hash}?prefer_gateway=${prefer}`, { headers: { accept: 'application/json' } }).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch(`${BASE_URL}/api/v1/verification/summary/${hash}`, { headers: { accept: 'application/json' } }).then(async r => { dbg('poll summary status', r.status); return r.ok ? r.json() : null; }).catch((e) => { dbg('poll summary error', e); return null; }),
+          fetch(`${BASE_URL}/api/v1/verification/auditor/dashboard/${hash}?prefer_gateway=${prefer}`, { headers: { accept: 'application/json' } }).then(async r => { dbg('poll dashboard status', r.status); return r.ok ? r.json() : null; }).catch((e) => { dbg('poll dashboard error', e); return null; }),
         ]);
         if (artifactHash.trim() !== hash) return;
         if (!sum && !dash) {
@@ -359,6 +465,8 @@ const AuditorPortal: React.FC = () => {
           if (sum) setSummary(sum);
           if (dash) setDashboard(dash);
         }
+        // Derive missing parts whenever we poll
+        void ensureDerivedData(hash, sum, dash);
         const ready = !!(dash?.framework_summary || dash?.links?.assessment_results);
         if (!ready && Date.now() - start < 15000) {
           pollRef.current = window.setTimeout(loop, 2000) as any;
@@ -405,7 +513,7 @@ const AuditorPortal: React.FC = () => {
     });
   }, [dashboard, summary]);
 
-  const overall = useMemo(() => (dashboard?.framework_summary?.overall || dashboard?.totals || null), [dashboard]);
+  const overall = useMemo(() => (derivedOverall || dashboard?.framework_summary?.overall || dashboard?.totals || null), [dashboard, derivedOverall]);
   const score: number | undefined = overall?.score;
   const scoreTheme = useMemo(() => {
     if (typeof score !== 'number') return { border: 'border-zinc-300', bg: 'bg-zinc-200', text: 'text-zinc-700' };
@@ -714,7 +822,7 @@ const AuditorPortal: React.FC = () => {
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3">
-                  {[ 
+                  {[
                     {label: 'Request ID', value: summary?.request_id || '—'},
                     {label: 'Source CID', value: dashboard?.provenance?.source_cid || '—'},
                     {label: 'Registry App ID', value: summary?.chain?.registry_app_id ?? '—'},

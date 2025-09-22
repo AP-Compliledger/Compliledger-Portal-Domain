@@ -619,15 +619,39 @@ const CompanyPortal = () => {
 
   const handlePasteUpload = async () => {
     try {
-      if (!pasteJson.trim()) {
-        toast({ title: 'Empty input', description: 'Paste a valid SBOM JSON first', variant: 'destructive' });
+      const raw = pasteJson.trim();
+      if (!raw) {
+        toast({ title: 'Empty input', description: 'Paste a valid SBOM JSON or Solidity (.sol) source', variant: 'destructive' });
         return;
       }
-      // Validate JSON
-      const obj = JSON.parse(pasteJson);
-      try { console.debug('[ui] paste validated', { size: pasteJson.length, keys: Object.keys(obj).slice(0, 10) }); } catch {}
-      const jsonStr = JSON.stringify(obj);
-      const file = new File([jsonStr], 'pasted-sbom.json', { type: 'application/json' });
+
+      let file: File | null = null;
+      let parsedAsJson = false;
+
+      // First try to parse as JSON (SBOM)
+      try {
+        const obj = JSON.parse(raw);
+        parsedAsJson = true;
+        try { console.debug('[ui] paste validated as JSON', { size: raw.length, keys: Object.keys(obj).slice(0, 10) }); } catch {}
+        const jsonStr = JSON.stringify(obj);
+        file = new File([jsonStr], 'pasted-sbom.json', { type: 'application/json' });
+      } catch {
+        // If not JSON, try to detect Solidity source
+        const looksLikeSolidity = /pragma\s+solidity\b/i.test(raw) || /\bcontract\s+[A-Za-z_][A-Za-z0-9_]*/.test(raw);
+        if (looksLikeSolidity) {
+          try { console.debug('[ui] paste detected as Solidity source'); } catch {}
+          file = new File([raw], 'pasted-contract.sol', { type: 'text/plain' });
+        } else {
+          toast({ title: 'Unsupported input', description: 'Paste valid SBOM JSON or Solidity (.sol) contract source', variant: 'destructive' });
+          return;
+        }
+      }
+
+      if (!file) {
+        toast({ title: 'Paste failed', description: 'Could not prepare file from pasted content', variant: 'destructive' });
+        return;
+      }
+
       setUploadedFile(file);
       setArtifactDetails(null);
       const res = await artifactsApi.upload(file);
@@ -645,10 +669,10 @@ const CompanyPortal = () => {
         try { console.warn('[ui] artifact details fetch failed (paste)', e); } catch {}
       }
       try { console.debug('[ui] paste upload success', { artifact_id: res.artifact_id, artifact_hash: res.artifact_hash }); } catch {}
-      toast({ title: 'Artifact parsed (pasted JSON)', description: `${res.filename} • ${res.type}` });
+      toast({ title: `Artifact parsed (pasted ${parsedAsJson ? 'JSON' : 'Solidity'})`, description: `${res.filename} • ${res.type}` });
     } catch (e: any) {
       try { console.error('[ui] paste upload failed', e); } catch {}
-      toast({ title: 'Invalid JSON or upload failed', description: String(e), variant: 'destructive' });
+      toast({ title: 'Paste upload failed', description: String(e), variant: 'destructive' });
     }
   };
 
@@ -1218,7 +1242,7 @@ const CompanyPortal = () => {
               <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'file' | 'paste')}>
                 <TabsList className="grid grid-cols-2 w-full">
                   <TabsTrigger value="file">Upload File</TabsTrigger>
-                  <TabsTrigger value="paste">Paste SBOM (JSON)</TabsTrigger>
+                  <TabsTrigger value="paste">Paste SBOM (JSON) or .sol</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="file" className="mt-4">
