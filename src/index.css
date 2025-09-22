@@ -324,4 +324,3 @@ body.pera-open [class*="pera-wallet-connect-modal"] * {
 .safe-pb {
   padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
-

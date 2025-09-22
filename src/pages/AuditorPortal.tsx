@@ -18,6 +18,7 @@ const AuditorPortal: React.FC = () => {
   const [inputError, setInputError] = useState<string | null>(null);
   const { toast } = useToast();
   const [derivedOverall, setDerivedOverall] = useState<{ score?: number; passed?: number; failed?: number; total?: number } | null>(null);
+  const [derivedFramework, setDerivedFramework] = useState<Record<string, { total: number; passed: number; failed: number; score?: number }>>({});
 
   const preferGateway = 'https://gateway.pinata.cloud';
   const DEBUG = (() => {
@@ -194,16 +195,83 @@ const AuditorPortal: React.FC = () => {
         for (const c of uniq) { root = await fetchJsonFromUrl(c); if (root) { dbg('results loaded', c); break; } }
         if (!root && vUrl) { root = await fetchJsonFromUrl(vUrl); }
         if (root) {
-          const results = (root as any).results || root;
+          const pickResults = (data: any) => {
+            try {
+              if (data?.results && !Array.isArray(data.results)) return data.results;
+              if (Array.isArray(data?.results) && data.results.length) return data.results[0];
+              const ar = (data && (data['assessment-results'] || data['assessment_results'])) || null;
+              if (ar?.results) {
+                if (Array.isArray(ar.results) && ar.results.length) return ar.results[0];
+                return ar.results;
+              }
+            } catch {}
+            return data;
+          };
+          const results = pickResults(root);
+          const findingsArr: any[] = Array.isArray(results?.findings) ? results.findings : [];
           const toNum = (v: any) => (typeof v === 'number' ? v : (typeof v === 'string' ? parseFloat(String(v).replace('%','')) : undefined));
-          const score = toNum(results?.score ?? results?.overall?.score);
-          const passed = toNum(results?.controls_passed ?? results?.overall?.passed);
-          const failed = toNum(results?.controls_failed ?? results?.overall?.failed);
-          const total = toNum(results?.overall?.total) ?? (typeof passed === 'number' && typeof failed === 'number' ? (passed + failed) : undefined);
-          dbg('derived overall from results', { score, passed, failed, total });
+          let score = toNum(results?.score ?? results?.overall?.score);
+          let passed = toNum(results?.controls_passed ?? results?.overall?.passed);
+          let failed = toNum(results?.controls_failed ?? results?.overall?.failed);
+          let total = toNum(results?.overall?.total);
+          // If numbers are missing, derive from OSCAL findings status counts
+          if ((score == null || passed == null || failed == null)) {
+            const norm = (s: any) => String(s || '').toLowerCase().trim();
+            const stats = Array.isArray(findingsArr) ? findingsArr.reduce((acc: any, f: any) => {
+              const st = norm(f?.status);
+              if (st === 'satisfied' || st === 'pass' || st === 'passed' || st === 'meets' || st === 'met') acc.passed++;
+              else if (st === 'not-satisfied' || st === 'fail' || st === 'failed' || st === 'does-not-meet') acc.failed++;
+              else acc.unknown++;
+              return acc;
+            }, { passed: 0, failed: 0, unknown: 0 }) : { passed: 0, failed: 0, unknown: 0 };
+            passed = (typeof passed === 'number' && Number.isFinite(passed)) ? passed : stats.passed;
+            failed = (typeof failed === 'number' && Number.isFinite(failed)) ? failed : stats.failed;
+            total = (typeof total === 'number' && Number.isFinite(total)) ? total : (stats.passed + stats.failed + stats.unknown);
+            if (score == null) {
+              const denom = (stats.passed + stats.failed) || total || 0;
+              score = denom > 0 ? Math.round((stats.passed / denom) * 100) : undefined;
+            }
+          }
+          dbg('derived overall from results', { score, passed, failed, total, findings: findingsArr?.length });
           if (score != null || passed != null || failed != null) {
             setDerivedOverall({ score: score ?? undefined, passed: passed ?? undefined, failed: failed ?? undefined, total: total ?? undefined });
           }
+
+          // Derive framework breakdown from finding control IDs/titles
+          try {
+            const SSDF_RE = /\b(?:PO|PW|PS|RV)\.\d+(?:\.\d+)?/i; // SSDF uses dot notation (e.g., PW.1.1)
+            const NIST53_RE = /\b(?:AC|AT|AU|CA|CM|CP|IA|IR|MA|MP|PE|PL|PM|PS|RA|SA|SC|SI|SR)-\d+(?:\.\d+)?(?:\(\d+\))?/i; // 800-53 uses hyphen (e.g., AC-1, AC-2.1)
+            const NIST53_RE_LOWER = /\b(?:ac|at|au|ca|cm|cp|ia|ir|ma|mp|pe|pl|pm|ps|ra|sa|sc|si|sr)-\d+(?:\.\d+)?(?:\(\d+\))?/; // lowercase variants
+            const classify = (f: any) => {
+              const src = String(f?.control_id || f?.control || f?.id || f?.title || '')
+                .replace(/Finding for control\s*/i, '')
+                .trim();
+              if (SSDF_RE.test(src)) return 'NIST 800-218 SSDF';
+              if (NIST53_RE.test(src) || NIST53_RE_LOWER.test(src)) return 'NIST 800-53';
+              return undefined;
+            };
+            const norm = (s: any) => String(s || '').toLowerCase().trim();
+            const agg: Record<string, { total: number; passed: number; failed: number }> = {};
+            findingsArr.forEach((f: any) => {
+              const fw = classify(f);
+              if (!fw) return;
+              if (!agg[fw]) agg[fw] = { total: 0, passed: 0, failed: 0 };
+              const st = norm(f?.status);
+              agg[fw].total += 1;
+              if (st === 'satisfied' || st === 'pass' || st === 'passed' || st === 'meets' || st === 'met') agg[fw].passed += 1;
+              else if (st === 'not-satisfied' || st === 'fail' || st === 'failed' || st === 'does-not-meet') agg[fw].failed += 1;
+            });
+            const byFramework: Record<string, { total: number; passed: number; failed: number; score?: number }> = {};
+            Object.entries(agg).forEach(([k, v]) => {
+              const denom = (v.passed + v.failed);
+              const score = denom > 0 ? Math.round((v.passed / denom) * 100) : 0;
+              byFramework[k] = { ...v, score };
+            });
+            if (Object.keys(byFramework).length) {
+              setDerivedFramework(byFramework);
+              dbg('derived framework breakdown', byFramework);
+            }
+          } catch (e) { dbg('derive framework failed', e); }
         } else {
           dbg('no results json found yet');
         }
@@ -365,6 +433,7 @@ const AuditorPortal: React.FC = () => {
     if (pollRef.current) { window.clearTimeout(pollRef.current); pollRef.current = null; }
     setDashboard(null); setSummary(null);
     setDerivedOverall(null);
+    setDerivedFramework({});
     setSoftTimeout(false);
     try {
       const prefer = encodeURIComponent(preferGateway);
@@ -513,7 +582,17 @@ const AuditorPortal: React.FC = () => {
     });
   }, [dashboard, summary]);
 
-  const overall = useMemo(() => (derivedOverall || dashboard?.framework_summary?.overall || dashboard?.totals || null), [dashboard, derivedOverall]);
+  const overall = useMemo(() => {
+    if (derivedOverall) return derivedOverall;
+    if (dashboard?.framework_summary?.overall) return dashboard.framework_summary.overall;
+    if (dashboard?.totals) return dashboard.totals;
+    if (summary?.ai) {
+      const ai = summary.ai;
+      const total = (typeof ai.controls_passed === 'number' && typeof ai.controls_failed === 'number') ? (ai.controls_passed + ai.controls_failed) : undefined;
+      return { score: ai.score, passed: ai.controls_passed, failed: ai.controls_failed, total } as any;
+    }
+    return null;
+  }, [dashboard, derivedOverall, summary]);
   const score: number | undefined = overall?.score;
   const scoreTheme = useMemo(() => {
     if (typeof score !== 'number') return { border: 'border-zinc-300', bg: 'bg-zinc-200', text: 'text-zinc-700' };
@@ -523,9 +602,11 @@ const AuditorPortal: React.FC = () => {
   }, [score]);
 
   const frameworkRows = useMemo(() => {
-    const by = dashboard?.framework_summary?.by_framework || {};
-    return Object.entries(by).map(([name, v]: any) => ({ name, ...(v as any) }));
-  }, [dashboard]);
+    const by = (dashboard?.framework_summary?.by_framework && Object.keys(dashboard.framework_summary.by_framework).length > 0)
+      ? dashboard.framework_summary.by_framework
+      : derivedFramework;
+    return Object.entries(by || {}).map(([name, v]: any) => ({ name, ...(v as any) }));
+  }, [dashboard, derivedFramework]);
 
   const links = dashboard?.links || {};
   const hasAnyReportLink = !!(links?.component_definition || links?.assessment_plan || links?.assessment_results || links?.poam || links?.directory_url);
@@ -537,7 +618,7 @@ const AuditorPortal: React.FC = () => {
   const verifiedCid: string | undefined = dashboard?.oscal_cids?.verified || summary?.oscal?.verified_cid;
   const verifiedUrl: string | undefined = verifiedCid ? `https://gateway.pinata.cloud/ipfs/${verifiedCid}` : (summary?.oscal?.verified_url || undefined);
   const hasVerified = !!verifiedUrl;
-  const allReady = hasVerified; // consider full audit ready when the verified PDF is available
+  const allReady = !!(hasVerified && hasReports && hasOverall && hasFramework && hasMetadata);
 
   return (
     <div className="relative min-h-screen w-full overflow-hidden">
@@ -604,8 +685,8 @@ const AuditorPortal: React.FC = () => {
               </CardContent>
             </Card>
 
-            {/* Main Grid */}
-            {started && (
+            {/* Main Grid - render when fully ready */}
+            {started && allReady && (
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <Card className="bg-card/80 backdrop-blur border lg:col-span-2">
                   <CardHeader className="pb-0">
@@ -702,7 +783,7 @@ const AuditorPortal: React.FC = () => {
               )}
 
           {/* Framework Breakdown */}
-          {started && !hasFramework && (
+          {started && !allReady && (
             <Card>
               <CardHeader className="pb-0"><Skeleton className="h-6 w-48" /></CardHeader>
               <CardContent>
@@ -713,7 +794,7 @@ const AuditorPortal: React.FC = () => {
               </CardContent>
             </Card>
           )}
-          {started && hasFramework && (
+          {started && allReady && hasFramework && (
             <Card className="bg-card/80 backdrop-blur border">
               <CardHeader className="pb-0">
                 <CardTitle className="text-xl">Framework Breakdown</CardTitle>
@@ -754,7 +835,7 @@ const AuditorPortal: React.FC = () => {
             )}
 
             {/* Assessment Reports */}
-            {started && !hasReports && (
+            {started && !allReady && (
             <Card>
               <CardHeader className="pb-0"><Skeleton className="h-6 w-56" /></CardHeader>
               <CardContent>
@@ -770,7 +851,7 @@ const AuditorPortal: React.FC = () => {
               </CardContent>
             </Card>
           )}
-          {started && hasReports && (
+          {started && allReady && hasReports && (
             <Card className="bg-card/80 backdrop-blur border">
               <CardHeader className="pb-0">
                 <CardTitle className="text-xl">Assessment Reports</CardTitle>
@@ -803,7 +884,7 @@ const AuditorPortal: React.FC = () => {
             )}
 
             {/* Verification Metadata */}
-            {started && !hasMetadata && (
+            {started && !allReady && (
             <Card>
               <CardHeader className="pb-0"><Skeleton className="h-6 w-56" /></CardHeader>
               <CardContent>
@@ -815,7 +896,7 @@ const AuditorPortal: React.FC = () => {
               </CardContent>
             </Card>
           )}
-          {started && hasMetadata && (
+          {started && allReady && hasMetadata && (
             <Card className="bg-card/80 backdrop-blur border">
               <CardHeader className="pb-0">
                 <CardTitle className="text-xl">Verification Metadata</CardTitle>
