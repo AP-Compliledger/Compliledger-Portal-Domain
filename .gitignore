@@ -18,6 +18,7 @@ node_modules/
 # TypeScript
 *.tsbuildinfo
 
+
 # Testing / Coverage
 /coverage/
 /.nyc_output/
