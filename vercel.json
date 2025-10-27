@@ -1,4 +1,6 @@
 {
+  "installCommand": "npm ci --include=dev",
+  "buildCommand": "npm run build",
   "routes": [
     { "handle": "filesystem" },
     { "src": "/.*", "dest": "/index.html" }
