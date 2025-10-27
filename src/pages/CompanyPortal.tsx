@@ -16,12 +16,12 @@ const CompanyPortal = () => {
   const [artifactHash, setArtifactHash] = useState<string | null>(null);
   const [artifactDetails, setArtifactDetails] = useState<any | null>(null);
   const [profiles, setProfiles] = useState<{ id: string; name: string }[]>([
-    { id: 'default', name: 'NIST 800-53 Low (default)' },
+    { id: 'default', name: 'FedRAMP High' },
   ]);
   const [complianceStandard, setComplianceStandard] = useState('default');
   // Provide a safe fallback so the UI remains usable if the backend list is empty
   const FALLBACK_PROFILES: { id: string; name: string }[] = [
-    { id: 'default', name: 'NIST 800-53 Low (default)' },
+    { id: 'default', name: 'FedRAMP High' },
   ];
   const [usedFallback, setUsedFallback] = useState(true);
   const [analysisProgress, setAnalysisProgress] = useState(0);
@@ -1003,23 +1003,23 @@ const CompanyPortal = () => {
         title: mode === 'open' ? 'Opening report…' : 'Preparing download…',
         description: 'Generating PDF. This may take a few seconds.',
       });
-      // Lazy-load pdfmake only when generating
-      const pdfMakeMod = await import('pdfmake/build/pdfmake.js');
-      const pm: any = (pdfMakeMod as any)?.default || (pdfMakeMod as any);
-      // Attach pm to window so the side-effect vfs module writes into the same instance
-      if (typeof window !== 'undefined') {
-        (window as any).pdfMake = pm;
-      }
-      const pdfFontsMod = await import('pdfmake/build/vfs_fonts.js');
-      // Ensure fonts VFS only (let pdfmake use its built-in Roboto mapping)
+      let pm: any | null = null;
       try {
-        const pf: any = (pdfFontsMod as any)?.default || (pdfFontsMod as any);
-        const wpm: any = (typeof window !== 'undefined' ? (window as any).pdfMake : undefined);
-        const fontsVfs = (wpm && wpm.vfs) || pf?.pdfMake?.vfs || pf?.vfs || pm?.vfs;
-        if (fontsVfs) {
-          pm.vfs = fontsVfs;
-          if (wpm) wpm.vfs = fontsVfs;
+        const pdfMakeMod = await import('pdfmake/build/pdfmake.js');
+        pm = (pdfMakeMod as any)?.default || (pdfMakeMod as any);
+        if (typeof window !== 'undefined') {
+          (window as any).pdfMake = pm;
         }
+        try {
+          const pdfFontsMod = await import('pdfmake/build/vfs_fonts.js');
+          const pf: any = (pdfFontsMod as any)?.default || (pdfFontsMod as any);
+          const wpm: any = (typeof window !== 'undefined' ? (window as any).pdfMake : undefined);
+          const fontsVfs = (wpm && wpm.vfs) || pf?.pdfMake?.vfs || pf?.vfs || pm?.vfs;
+          if (fontsVfs) {
+            pm.vfs = fontsVfs;
+            if (wpm) wpm.vfs = fontsVfs;
+          }
+        } catch {}
       } catch {}
 
       // Removed VFS readiness toast
@@ -1175,12 +1175,55 @@ const CompanyPortal = () => {
       if (logoDataUrl) { (docDefinition as any).images = { brand: logoDataUrl }; }
 
       const filename = `CompliLedger_Verification_${artifactHash ? artifactHash.slice(0, 8) : 'report'}.pdf`;
-      const maker: any = (typeof window !== 'undefined' && (window as any).pdfMake) ? (window as any).pdfMake : pm;
-      const instance = maker.createPdf(docDefinition);
-      if (mode === 'open') {
+      if (pm) {
+        const maker: any = (typeof window !== 'undefined' && (window as any).pdfMake) ? (window as any).pdfMake : pm;
+        const instance = maker.createPdf(docDefinition);
+        if (mode === 'open') {
+          try {
+            instance.getBlob((blob: Blob) => {
+              if (!blob) { toast({ title: 'Export failed', description: 'No PDF blob generated', variant: 'destructive' }); return; }
+              const url = URL.createObjectURL(blob);
+              const win = window.open(url, '_blank');
+              if (!win) {
+                toast({ title: 'Popup blocked', description: 'Allow popups or use Download the Report.', variant: 'destructive' });
+              } else {
+                pendingToast.update({ title: 'Report opened', description: 'PDF opened in a new tab' } as any);
+              }
+              setTimeout(() => URL.revokeObjectURL(url), 60000);
+            });
+          } catch (e) {
+            toast({ title: 'Export failed', description: String(e), variant: 'destructive' });
+          }
+        } else {
+          try {
+            instance.getBlob((blob: Blob) => {
+              if (!blob) { toast({ title: 'Export failed', description: 'No PDF blob generated', variant: 'destructive' }); return; }
+              saveBlob(blob, filename);
+              pendingToast.update({ title: 'PDF exported', description: filename } as any);
+            });
+          } catch (e) {
+            toast({ title: 'Export failed', description: String(e), variant: 'destructive' });
+          }
+        }
+      } else {
         try {
-          instance.getBlob((blob: Blob) => {
-            if (!blob) { toast({ title: 'Export failed', description: 'No PDF blob generated', variant: 'destructive' }); return; }
+          const jsMod: any = await import('jspdf');
+          const J = jsMod?.jsPDF || jsMod?.default || jsMod;
+          const doc = new J();
+          doc.setFontSize(16);
+          doc.text('CompliLedger Verification Report', 14, 18);
+          doc.setFontSize(11);
+          let y = 26;
+          const lines: string[] = [];
+          lines.push(`Generated: ${new Date().toLocaleString()}`);
+          if (artifactHash) lines.push(`Artifact: ${artifactHash}`);
+          if (baseChoice) lines.push(`OSCAL Directory: ${baseChoice}`);
+          lines.push(`Score: ${scoreVal}%`);
+          lines.push(`Passed: ${passedVal}`);
+          lines.push(`Failed: ${failedVal}`);
+          for (const t of lines) { doc.text(String(t), 14, y); y += 6; }
+          const blob: Blob = doc.output('blob');
+          if (mode === 'open') {
             const url = URL.createObjectURL(blob);
             const win = window.open(url, '_blank');
             if (!win) {
@@ -1189,17 +1232,10 @@ const CompanyPortal = () => {
               pendingToast.update({ title: 'Report opened', description: 'PDF opened in a new tab' } as any);
             }
             setTimeout(() => URL.revokeObjectURL(url), 60000);
-          });
-        } catch (e) {
-          toast({ title: 'Export failed', description: String(e), variant: 'destructive' });
-        }
-      } else {
-        try {
-          instance.getBlob((blob: Blob) => {
-            if (!blob) { toast({ title: 'Export failed', description: 'No PDF blob generated', variant: 'destructive' }); return; }
+          } else {
             saveBlob(blob, filename);
             pendingToast.update({ title: 'PDF exported', description: filename } as any);
-          });
+          }
         } catch (e) {
           toast({ title: 'Export failed', description: String(e), variant: 'destructive' });
         }
@@ -1218,10 +1254,10 @@ const CompanyPortal = () => {
         {/* Header */}
         <div className="text-center space-y-4">
           <h1 className="text-4xl font-bold tracking-tighter text-foreground">
-            CompliLedger Company Portal
+            CompliPortal
           </h1>
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-            AI-powered compliance verification with blockchain anchoring and OSCAL-standardized reporting
+            Verify Your SBOM or Smart Contract for FedRAMP Compliance in 5 Minutes for $1.
           </p>
           <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
             <span>Network:</span>
@@ -1263,7 +1299,7 @@ const CompanyPortal = () => {
                         Drop your SBOM or Smart Contract here, or click to browse
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        Supports: JSON, Solidity, JavaScript, TypeScript, Python
+                        Supports: SBOM (JSON/CycloneDX), Smart Contract (Solidity/bytecode)
                       </span>
                     </label>
                   </div>
@@ -1298,24 +1334,75 @@ const CompanyPortal = () => {
                   <div className="grid grid-cols-2 gap-1">
                     <div className="opacity-70">Type</div>
                     <div>{String(artifactDetails.type || '—')}</div>
+
+                    <div className="opacity-70">Language</div>
+                    <div>{String(artifactDetails.language || '—')}</div>
+
                     <div className="opacity-70">Format</div>
                     <div>{String(artifactDetails.format || '—')}</div>
+
                     <div className="opacity-70">Name</div>
                     <div>{String(artifactDetails.name || artifactDetails.metadata?.name || uploadedFile?.name || '—')}</div>
+
                     {artifactDetails.version && (
                       <>
                         <div className="opacity-70">Version</div>
                         <div>{String(artifactDetails.version)}</div>
                       </>
                     )}
+
+                    <div className="opacity-70">Filename</div>
+                    <div className="truncate">{String(artifactDetails.filename || uploadedFile?.name || '—')}</div>
+
+                    <div className="opacity-70">Code Size</div>
+                    <div>{typeof artifactDetails.code_size === 'number' ? `${artifactDetails.code_size} bytes` : '—'}</div>
+
+                    <div className="opacity-70">ID</div>
+                    <div className="truncate">{String(artifactDetails.id || '—')}</div>
+
+                    <div className="opacity-70">Hash</div>
+                    <div className="truncate">{String(artifactDetails.hash || '—')}</div>
+
                     <div className="opacity-70">Components</div>
                     <div>{Array.isArray(artifactDetails.components) ? artifactDetails.components.length : (Array.isArray(artifactDetails.dependencies) ? artifactDetails.dependencies.length : 0)}</div>
+
+                    <div className="opacity-70">Functions</div>
+                    <div>{Array.isArray(artifactDetails.functions) ? artifactDetails.functions.length : '—'}</div>
+
+                    <div className="opacity-70">Imports</div>
+                    <div className="truncate">
+                      {Array.isArray(artifactDetails.imports) && artifactDetails.imports.length > 0
+                        ? (() => {
+                            const imps = artifactDetails.imports as any[];
+                            const first = imps.slice(0, 2).join(', ');
+                            const more = imps.length - 2;
+                            return `${first}${more > 0 ? ` (+${more} more)` : ''}`;
+                          })()
+                        : '—'}
+                    </div>
+
+                    <div className="opacity-70">Dependencies</div>
+                    <div className="truncate">
+                      {Array.isArray(artifactDetails.dependencies) && artifactDetails.dependencies.length > 0
+                        ? (() => {
+                            const deps = artifactDetails.dependencies as any[];
+                            const first = String(deps[0]?.name || deps[0]?.id || '1');
+                            const more = deps.length - 1;
+                            return `${deps.length} • ${first}${more > 0 ? ` (+${more} more)` : ''}`;
+                          })()
+                        : (Array.isArray(artifactDetails.dependencies) ? '0' : '—')}
+                    </div>
                   </div>
+                  {artifactDetails.description && (
+                    <div className="mt-1 col-span-2 text-muted-foreground">
+                      {String(artifactDetails.description)}
+                    </div>
+                  )}
                 </div>
               )}
 
               <div className="space-y-2">
-                <label className="text-sm font-medium">Compliance Standard</label>
+                <label className="text-sm font-medium">Compliance Standard {profiles.find((p) => p.id === complianceStandard)?.name || complianceStandard}</label>
                 <Select value={complianceStandard} onValueChange={(v) => { try { console.debug('[ui] select profile', { value: v }); } catch {}; setComplianceStandard(v); }}>
                   <SelectTrigger>
                     <SelectValue placeholder="Select compliance framework" />
@@ -1365,7 +1452,7 @@ const CompanyPortal = () => {
                   </div>
                   <Progress value={analysisProgress} className="h-2" />
                   <p className="text-xs text-muted-foreground">
-                    AI is analyzing your artifact against {complianceStandard} controls...
+                    AI is analyzing your artifact against {profiles.find((p) => p.id === complianceStandard)?.name || complianceStandard} controls...
                   </p>
                 </div>
               )}

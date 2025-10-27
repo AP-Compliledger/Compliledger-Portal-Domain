@@ -13,7 +13,7 @@ import { toast } from 'sonner';
 // Lightweight "auth" persistence
 const STORAGE_KEY = 'auth_user_v1';
 // Temporary feature flag to disable the auth modal entirely
-const DISABLE_AUTH = true;
+const DISABLE_AUTH = false;
 
 type AuthUser = {
   wallet_address: string;
@@ -86,6 +86,35 @@ const AuthGate: React.FC = () => {
       }
     })();
     return () => { mounted = false };
+  }, []);
+
+  useEffect(() => {
+    if (DISABLE_AUTH) return;
+    try {
+      if (open) {
+        document.body.classList.add('app-locked');
+        try { const sel = (typeof window !== 'undefined' && window.getSelection) ? window.getSelection() : null; sel?.removeAllRanges?.(); } catch {}
+      } else {
+        document.body.classList.remove('app-locked');
+      }
+    } catch {}
+    return () => {
+      try { document.body.classList.remove('app-locked'); } catch {}
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (DISABLE_AUTH) return;
+    (async () => {
+      try {
+        const { error } = await supabase
+          .from('contact_submissions')
+          .select('wallet_address', { count: 'exact', head: true });
+        if (error) throw error;
+      } catch (e: any) {
+        try { toast.error('Supabase unavailable. Check VITE_SUPABASE_URL/ANON_KEY and table schema.'); } catch {}
+      }
+    })();
   }, []);
 
   // Respond to auth changes and keep modal open until authed

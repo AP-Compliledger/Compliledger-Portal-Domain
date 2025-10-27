@@ -19,7 +19,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "app-dialog-overlay fixed inset-0 z-50 bg-black/80  data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      "app-dialog-overlay fixed inset-0 z-[1000] bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
       className
     )}
     {...props}
@@ -40,7 +40,7 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "app-dialog-content fixed left-[50%] top-[50%] z-50 translate-x-[-50%] translate-y-[-50%]",
+        "app-dialog-content fixed left-[50%] top-[50%] z-[1001] translate-x-[-50%] translate-y-[-50%]",
         // Mobile-first sizing and layout
         "flex w-[92vw] max-w-sm sm:max-w-lg md:max-w-xl flex-col gap-4 border bg-background p-4 sm:p-6 shadow-lg overflow-hidden",
         // Cap height to viewport and allow inner scrolling regions

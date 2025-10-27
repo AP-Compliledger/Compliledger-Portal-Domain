@@ -280,13 +280,28 @@
   }
 }
 /* When Pera modal is open, let it be on top and clickable */
-body.pera-open .app-dialog-overlay,
+body.pera-open .app-dialog-overlay {
+  pointer-events: auto !important;
+  z-index: 2147483646 !important;
+}
 body.pera-open .app-dialog-content {
   pointer-events: none !important;
-  z-index: 1 !important; /* lower than Pera modal */
+  z-index: 2147483646 !important;
 }
 
-/* Optional: if you use other overlays with high z-index, keep them below Pera */
+body.app-locked #root > * {
+  pointer-events: none !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+body.app-locked {
+  overflow: hidden !important;
+}
+body.app-locked .app-dialog-overlay,
+body.app-locked .app-dialog-content {
+  pointer-events: auto !important;
+}
+
 body.pera-open .site-overlay,
 body.pera-open .site-modal {
   pointer-events: none !important;

@@ -1,8 +1,10 @@
 import React from 'react';
-import { Shield, Users, FileCheck, ExternalLink, ArrowRight } from 'lucide-react';
+import { Shield, Users, FileCheck, ExternalLink, ArrowRight, Upload, Sliders, Wand2, CircleDollarSign, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link } from 'react-router-dom';
+
+
 
 const CompliPortalHome = () => {
   return (
@@ -17,7 +19,7 @@ const CompliPortalHome = () => {
               CompliLedger
             </h1>
             <p className="text-xl text-muted-foreground max-w-3xl mx-auto">
-              CompliLedger is a compliance verification platform that anchors evidence on-chain and produces NIST‑standardized OSCAL reports. It ingests SBOMs, runs automated controls, and packages results for auditors — delivering trustworthy, independently verifiable compliance in minutes.
+              CompliLedger is a compliance verification platform that anchors evidence on-chain and produces NIST‑standardized OSCAL reports. It ingests SBOMs, runs automated controls, and packages results for auditors — delivering trustworthy, independently verifiable compliance in minutes. So, .
             </p>
           </div>
 
@@ -26,12 +28,6 @@ const CompliPortalHome = () => {
               <Link to="/company">
                 CompliPortal
                 <ArrowRight className="ml-2 h-5 w-5" />
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="lg" className="text-lg px-8">
-              <Link to="/auditor">
-                AuditSync
-                <Users className="ml-2 h-5 w-5" />
               </Link>
             </Button>
           </div>
@@ -48,15 +44,15 @@ const CompliPortalHome = () => {
             </p>
           </div>
 
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <Card className="cosmic-glass">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl mx-auto items-stretch">
+            <Card className="cosmic-glass w-full h-full flex flex-col min-h-[200px]">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <FileCheck className="h-5 w-5 text-blue-500" />
                   OSCAL Integration
                 </CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="flex-1">
                 <p className="text-muted-foreground">
                   Official NIST OSCAL compliance with automated Component Definition,
                   Assessment Plan, Results, and POA&M generation.
@@ -64,14 +60,14 @@ const CompliPortalHome = () => {
               </CardContent>
             </Card>
 
-            <Card className="cosmic-glass">
+            <Card className="cosmic-glass w-full h-full flex flex-col min-h-[200px]">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Shield className="h-5 w-5 text-green-500" />
                   Blockchain Anchored
                 </CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="flex-1">
                 <p className="text-muted-foreground">
                   Immutable verification evidence anchored on Algorand blockchain
                   with IPFS document storage for tamper-proof compliance records.
@@ -79,24 +75,22 @@ const CompliPortalHome = () => {
               </CardContent>
             </Card>
 
-            <Card className="cosmic-glass">
+            <Card className="cosmic-glass w-full h-full flex flex-col min-h-[200px]">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Users className="h-5 w-5 text-purple-500" />
-                  Dual Portal Architecture
+                  <ExternalLink className="h-5 w-5 text-amber-500" />
+                  Feedback & NFT
                 </CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="flex-1">
                 <p className="text-muted-foreground">
-                  Separate company and auditor interfaces enabling independent
-                  verification while protecting sensitive intellectual property.
+                  Share your product feedback and receive a commemorative NFT as a thank‑you.
                 </p>
               </CardContent>
             </Card>
           </div>
         </section>
 
-        {/* User Flows */}
         <section className="space-y-8">
           <div className="text-center space-y-4">
             <h2 className="text-3xl font-bold tracking-tight">
@@ -104,78 +98,76 @@ const CompliPortalHome = () => {
             </h2>
           </div>
 
-          <div className="grid lg:grid-cols-2 gap-8">
-            {/* Company Flow */}
-            <Card className="cosmic-glass">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 max-w-5xl mx-auto">
+            <Card className="cosmic-glass w-full h-full flex flex-col min-h-[160px] bg-gradient-to-br from-blue-500/10 to-transparent transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:ring-1 hover:ring-primary/30">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <FileCheck className="h-5 w-5" />
-                  Company Flow
+                  <Upload className="h-5 w-5 text-blue-500" />
+                  Upload Artifact
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">1</div>
-                    <span className="text-sm">Upload SBOM/Smart Contract</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">2</div>
-                    <span className="text-sm">Select Compliance Standard</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">3</div>
-                    <span className="text-sm">AI Analysis & Control Mapping</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">4</div>
-                    <span className="text-sm">Blockchain Verification</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">5</div>
-                    <span className="text-sm">Download OSCAL Reports</span>
-                  </div>
-                </div>
-                <Button asChild className="w-full">
-                  <Link to="/company">Start CompliPortal</Link>
-                </Button>
+              <CardContent className="flex-1">
+                <p className="text-sm text-muted-foreground">Upload an SBOM (JSON/CycloneDX) or a smart contract (Solidity/bytecode).</p>
               </CardContent>
             </Card>
 
-            {/* Auditor Flow */}
-            <Card className="cosmic-glass">
+            <Card className="cosmic-glass w-full h-full flex flex-col min-h-[160px] bg-gradient-to-br from-sky-500/10 to-transparent transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:ring-1 hover:ring-primary/30">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Users className="h-5 w-5" />
-                  Auditor Flow
+                  <Sliders className="h-5 w-5 text-sky-500" />
+                  Select Compliance Standard
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-6 h-6 rounded-full bg-secondary text-secondary-foreground text-xs flex items-center justify-center">1</div>
-                    <span className="text-sm">Search Controls/Artifacts</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-6 h-6 rounded-full bg-secondary text-secondary-foreground text-xs flex items-center justify-center">2</div>
-                    <span className="text-sm">View Compliance Claims</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-6 h-6 rounded-full bg-secondary text-secondary-foreground text-xs flex items-center justify-center">3</div>
-                    <span className="text-sm">Verify on Blockchain</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-6 h-6 rounded-full bg-secondary text-secondary-foreground text-xs flex items-center justify-center">4</div>
-                    <span className="text-sm">Download OSCAL Documents</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-6 h-6 rounded-full bg-secondary text-secondary-foreground text-xs flex items-center justify-center">5</div>
-                    <span className="text-sm">Export Audit Trail</span>
-                  </div>
-                </div>
-                <Button asChild variant="outline" className="w-full">
-                  <Link to="/auditor">Access AuditSync</Link>
-                </Button>
+              <CardContent className="flex-1">
+                <p className="text-sm text-muted-foreground">Choose FedRAMP High (mapped to NIST 800‑53 Rev. 5).</p>
+              </CardContent>
+            </Card>
+
+            <Card className="cosmic-glass w-full h-full flex flex-col min-h-[160px] bg-gradient-to-br from-amber-500/10 to-transparent transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:ring-1 hover:ring-primary/30">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <CircleDollarSign className="h-5 w-5 text-amber-500" />
+                  Pay $1 to Start Analysis
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex-1">
+                <p className="text-sm text-muted-foreground">Begin automated analysis and report generation.</p>
+              </CardContent>
+            </Card>
+
+            <Card className="cosmic-glass w-full h-full flex flex-col min-h-[160px] bg-gradient-to-br from-purple-500/10 to-transparent transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:ring-1 hover:ring-primary/30">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Wand2 className="h-5 w-5 text-purple-500" />
+                  AI Analysis & Mapping
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex-1">
+                <p className="text-sm text-muted-foreground">AI maps controls and assembles OSCAL artifacts.</p>
+              </CardContent>
+            </Card>
+
+            <Card className="cosmic-glass w-full h-full flex flex-col min-h-[160px] bg-gradient-to-br from-emerald-500/10 to-transparent transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:ring-1 hover:ring-primary/30">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Shield className="h-5 w-5 text-emerald-500" />
+                  Blockchain Verification
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex-1">
+                <p className="text-sm text-muted-foreground">Evidence anchored on Algorand; documents on IPFS.</p>
+              </CardContent>
+            </Card>
+
+            <Card className="cosmic-glass w-full h-full flex flex-col min-h-[160px] bg-gradient-to-br from-slate-500/10 to-transparent transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:ring-1 hover:ring-primary/30">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Download className="h-5 w-5 text-slate-500" />
+                  Download OSCAL Reports
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex-1">
+                <p className="text-sm text-muted-foreground">Component Definition, Plan, Results, and POA&M.</p>
               </CardContent>
             </Card>
           </div>

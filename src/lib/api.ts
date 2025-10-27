@@ -1,12 +1,53 @@
-const PROD_FALLBACK = 'https://poc-production-4050.up.railway.app';
+const PROD_FALLBACK = 'https://speedrun-lockin-production.up.railway.app';
 export const BASE_URL =
   (import.meta.env.VITE_API_BASE_URL && import.meta.env.VITE_API_BASE_URL.trim()) ||
   PROD_FALLBACK;
+
+export const FEEDBACK_BASE_URL =
+  (import.meta.env.VITE_FEEDBACK_BASE_URL && import.meta.env.VITE_FEEDBACK_BASE_URL.trim()) ||
+  'https://compli-feedback-production.up.railway.app';
 
 // --------------------
 // Types (from backend docs)
 // --------------------
 export interface ApiError { detail: string | { msg: string; type: string; loc?: (string|number)[] }[] }
+
+async function reqFeedback<T>(path: string, init?: (RequestInit & { suppressErrorLog?: boolean; timeoutMs?: number })): Promise<T> {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), init?.timeoutMs ?? 20000);
+  try {
+    const url = `${FEEDBACK_BASE_URL}${path}`;
+    const method = (init?.method || 'GET').toUpperCase();
+    try {
+      const bodyPreview = init?.body ? (typeof init.body === 'string' ? `${init.body.length}b` : 'body') : '—';
+      console.debug('[feedback-api] request', { method, path, url, body: bodyPreview });
+    } catch {}
+
+    const hdrs: Record<string, string> = { ...(init?.headers as Record<string, string> | undefined) };
+    if (method !== 'GET' || init?.body) {
+      hdrs['Content-Type'] = hdrs['Content-Type'] || 'application/json';
+    }
+
+    const res = await fetch(url, {
+      headers: hdrs,
+      signal: controller.signal,
+      ...init,
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      if (!init?.suppressErrorLog) {
+        console.error('[feedback-api] response error', { method, path, status: res.status, statusText: res.statusText, body: text.slice(0, 500) });
+      }
+      throw new Error(`${res.status} ${res.statusText}${text ? `: ${text}` : ''}`);
+    }
+    const ct = res.headers.get('content-type') || '';
+    const out = (ct.includes('application/json') ? (await res.json()) : (await res.text())) as T;
+    try { console.debug('[feedback-api] response ok', { method, path, status: res.status, ct }); } catch {}
+    return out;
+  } finally {
+    clearTimeout(id);
+  }
+}
 
 // Direct request without prefixing BASE_URL. Useful for hitting the Vite dev proxy on same-origin.
 async function reqDirect<T>(url: string, init?: (RequestInit & { suppressErrorLog?: boolean; timeoutMs?: number })): Promise<T> {
@@ -16,7 +57,6 @@ async function reqDirect<T>(url: string, init?: (RequestInit & { suppressErrorLo
     const method = (init?.method || 'GET').toUpperCase();
     try {
       const bodyPreview = init?.body ? (typeof init.body === 'string' ? `${init.body.length}b` : 'body') : '—';
-      // eslint-disable-next-line no-console
       console.debug('[api] request', { method, path: url, url, body: bodyPreview });
     } catch {}
 
@@ -32,7 +72,6 @@ async function reqDirect<T>(url: string, init?: (RequestInit & { suppressErrorLo
     });
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      // eslint-disable-next-line no-console
       if (!init?.suppressErrorLog) {
         console.error('[api] response error', { method, path: url, status: res.status, statusText: res.statusText, body: text.slice(0, 500) });
       }
@@ -41,7 +80,6 @@ async function reqDirect<T>(url: string, init?: (RequestInit & { suppressErrorLo
     const ct = res.headers.get('content-type') || '';
     const out = (ct.includes('application/json') ? (await res.json()) : (await res.text())) as T;
     try {
-      // eslint-disable-next-line no-console
       console.debug('[api] response ok', { method, path: url, status: res.status, ct });
     } catch {}
     return out;
@@ -49,6 +87,117 @@ async function reqDirect<T>(url: string, init?: (RequestInit & { suppressErrorLo
     clearTimeout(id);
   }
 }
+
+// --------------------
+// Feedback endpoints
+// --------------------
+export interface FeedbackCreateRequest {
+  report_id?: number | null;
+  rating: number;
+  nps_rating?: number | null;
+  comment?: string | null;
+  source?: string | null;
+}
+export interface FeedbackResponse {
+  id: number;
+  user_id?: string;
+  report_id?: number | null;
+  rating: number;
+  nps_rating?: number | null;
+  comment?: string | null;
+  source?: string | null;
+  consent?: boolean;
+  consented_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+export interface ConsentResponse { ok: boolean; consent: boolean }
+export interface MintNftResponse {
+  nft_proof_id: number;
+  status: string;
+  token_id: string | number | null;
+  tx_hash: string | null;
+  chain: string | null;
+  explorer_asset: string | null;
+  explorer_tx: string | null;
+  minted_at: string | null;
+  error_code: string | null;
+}
+export type NftStatusResponse = MintNftResponse;
+export interface AdminFeedbackItem {
+  id: number;
+  user_email: string;
+  display_name?: string | null;
+  report_id?: number | null;
+  upload_type?: string | null;
+  rating: number;
+  nps_rating?: number | null;
+  comment?: string | null;
+  consent?: boolean;
+  created_at?: string;
+}
+export interface AdminFeedbackListResponse {
+  items: AdminFeedbackItem[];
+  pagination?: { total: number; page: number; page_size: number };
+}
+export type TestimonialsResponse = AdminFeedbackItem[];
+
+export const feedbackApi = {
+  health: () => reqFeedback<{ status: string }>(`/health`),
+
+  create: (body: FeedbackCreateRequest, userEmail: string) =>
+    reqFeedback<FeedbackResponse>(`/v1/feedback`, {
+      method: 'POST',
+      headers: { 'X-User-Email': userEmail },
+      body: JSON.stringify(body),
+    }),
+
+  update: (id: number | string, body: Partial<FeedbackCreateRequest>, userEmail: string) =>
+    reqFeedback<FeedbackResponse>(`/v1/feedback/${id}`, {
+      method: 'PATCH',
+      headers: { 'X-User-Email': userEmail },
+      body: JSON.stringify(body),
+    }),
+
+  consent: (id: number | string, consent: boolean, userEmail: string) =>
+    reqFeedback<ConsentResponse>(`/v1/feedback/${id}/consent`, {
+      method: 'POST',
+      headers: { 'X-User-Email': userEmail },
+      body: JSON.stringify({ consent }),
+    }),
+
+  mintNft: (id: number | string, userEmail: string) =>
+    reqFeedback<MintNftResponse>(`/v1/feedback/${id}/mint-nft`, {
+      method: 'POST',
+      headers: { 'X-User-Email': userEmail },
+    }),
+
+  nftStatus: (id: number | string, userEmail: string) =>
+    reqFeedback<NftStatusResponse>(`/v1/feedback/${id}/nft`, {
+      method: 'GET',
+      headers: { 'X-User-Email': userEmail },
+    }),
+
+  admin: {
+    list: (
+      params: { min_rating?: number; upload_type?: string; consent_only?: boolean; page?: number; page_size?: number } = {},
+      adminApiKey: string,
+    ) => {
+      const q = new URLSearchParams();
+      if (params.min_rating != null) q.set('min_rating', String(params.min_rating));
+      if (params.upload_type) q.set('upload_type', params.upload_type);
+      if (params.consent_only != null) q.set('consent_only', String(params.consent_only));
+      if (params.page != null) q.set('page', String(params.page));
+      if (params.page_size != null) q.set('page_size', String(params.page_size));
+      const qs = q.toString();
+      return reqFeedback<AdminFeedbackListResponse>(`/v1/admin/feedback${qs ? `?${qs}` : ''}`, {
+        headers: { 'X-Admin-API-Key': adminApiKey },
+      });
+    },
+    testimonials: (adminApiKey: string) =>
+      reqFeedback<TestimonialsResponse>(`/v1/admin/testimonials`, { headers: { 'X-Admin-API-Key': adminApiKey } }),
+  },
+};
 
 // Artifacts
 export interface UploadArtifactResponse {
@@ -346,43 +495,17 @@ export const verificationApi = {
   }) => req<BlockchainIntegrationResponse>(`/api/v1/verification/blockchain-integration`, { method: 'POST', body: JSON.stringify(payload) }),
 
   submitByArtifact: async (artifact_id: string, profile_id: string, skipOracle = false) => {
-    // Primary contract in your environment: raw JSON string body (e.g., "default")
     const base = `/api/v1/verification/blockchain-integration/by-artifact/${artifact_id}`;
-    try {
-      // Primary contract in your environment: raw JSON string body (e.g., "default").
-      // If skipOracle is requested, pass as a query param for v=1 where body must stay a raw string.
-      const qs = new URLSearchParams();
-      qs.set('v', '1');
-      if (skipOracle) qs.set('skip_oracle', 'true');
-      return await req<BlockchainIntegrationResponse>(
-        `${base}?${qs.toString()}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(profile_id),
-          timeoutMs: 90000,
-        }
-      );
-    } catch (e: any) {
-      const msg = String(e?.message || e);
-      // If server expects object instead (profile_id + skip_oracle), try that format
-      if (/\b400\b|\b415\b|\b422\b/.test(msg)) {
-        try {
-          return await req<BlockchainIntegrationResponse>(
-            `${base}?v=2`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ profile_id, skip_oracle: skipOracle }),
-              timeoutMs: 90000,
-            }
-          );
-        } catch (e2) {
-          throw e2;
-        }
+    const payload: any = { profile_id, baseline: 'high', skip_chain: Boolean(skipOracle) };
+    return req<BlockchainIntegrationResponse>(
+      base,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        timeoutMs: 90000,
       }
-      throw e;
-    }
+    );
   },
 };
 

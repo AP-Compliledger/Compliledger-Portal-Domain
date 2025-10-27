@@ -7,7 +7,6 @@ import Header from "@/components/Header";
 import Index from "./pages/Index";
 import CompliPortalHome from "./pages/CompliPortalHome";
 import CompanyPortal from "./pages/CompanyPortal";
-import AuditorPortal from "./pages/AuditorPortal";
 import NotFound from "./pages/NotFound";
 // Users page removed from navigation and routing
 import AuthGate from "@/components/AuthGate";
@@ -27,7 +26,6 @@ const App = () => (
             <Route path="/" element={<CompliPortalHome />} />
             <Route path="/compli" element={<CompliPortalHome />} />
             <Route path="/company" element={<CompanyPortal />} />
-            <Route path="/auditor" element={<AuditorPortal />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
