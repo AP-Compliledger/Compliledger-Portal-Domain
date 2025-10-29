@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Upload, Shield, FileCheck, Download, ExternalLink, Copy } from 'lucide-react';
+import { Upload, Shield, FileCheck, Download, ExternalLink, Copy, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
@@ -8,7 +8,8 @@ import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { artifactsApi, verificationApi, BASE_URL } from '@/lib/api';
+import { artifactsApi, verificationApi, BASE_URL, feedbackApi } from '@/lib/api';
+import { supabase } from '@/lib/supabase';
 
 const CompanyPortal = () => {
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
@@ -63,6 +64,11 @@ const CompanyPortal = () => {
   // Guard findings loader
   const findingsLoadedForRef = useRef<string | null>(null);
   const findingsLoadingRef = useRef<boolean>(false);
+  // Track the current verification request id and avoid double-sync on completion per artifact hash
+  const verificationRequestIdRef = useRef<string | null>(null);
+  const runSyncDoneForHashRef = useRef<string | null>(null);
+  // Ensure we upsert early metrics only once per run before completion
+  const metricsSyncDoneForHashRef = useRef<string | null>(null);
   // Avoid refetching download links repeatedly per request
   // const downloadedForRequestRef = useRef<string | null>(null); // removed: using reports endpoint directly
   // Removed results/status by request fallbacks; rely on summary and reports only
@@ -81,6 +87,127 @@ const CompanyPortal = () => {
   const progressConfigRef = useRef<{ p1Ceil: number; p1Ms: number; p2Ceil: number; p2Ms: number; startTs: number }>({ p1Ceil: 60, p1Ms: 43000, p2Ceil: 85, p2Ms: 30000, startTs: 0 });
   // Estimated read time (minutes) for assessment results
   const [readMinutes, setReadMinutes] = useState<number | null>(null);
+
+  // Feedback: gated, step-by-step flow
+  const [feedbackStep, setFeedbackStep] = useState<'hidden'|'stars'|'details'|'consent'|'done'>('hidden');
+  const [feedbackId, setFeedbackId] = useState<number | null>(null);
+  const [feedbackRating, setFeedbackRating] = useState<number | null>(null);
+  const [feedbackNps, setFeedbackNps] = useState<number | null>(null);
+  const [feedbackComment, setFeedbackComment] = useState<string>('');
+  const [feedbackBusy, setFeedbackBusy] = useState<boolean>(false);
+
+  const getAuthedEmail = (): string | null => {
+    try {
+      const raw = localStorage.getItem('auth_user_v1');
+      if (!raw) return null;
+      const u = JSON.parse(raw);
+      const em = (u && typeof u.email === 'string') ? u.email : null;
+      return em || null;
+    } catch { return null; }
+  };
+
+  const getAuthedWallet = (): string | null => {
+    try {
+      const raw = localStorage.getItem('auth_user_v1');
+      if (!raw) return null;
+      const u = JSON.parse(raw);
+      const w = (u && typeof u.wallet_address === 'string') ? u.wallet_address : null;
+      return w || null;
+    } catch { return null; }
+  };
+
+  const syncFeedbackEdge = async (payload: Record<string, unknown>) => {
+    try {
+      await supabase.functions.invoke('sync-feedback', { body: payload });
+    } catch {}
+  };
+
+  const syncVerificationEdge = async (payload: Record<string, unknown>) => {
+    try {
+      await supabase.functions.invoke('sync-verification', { body: payload });
+    } catch {}
+  };
+
+  // Compute readiness and reveal feedback entry
+  const feedbackHasLinks = !!(oscalLinks?.directory_url || oscalLinks?.directory_cid || oscalLinks?.component_definition || oscalLinks?.assessment_plan || oscalLinks?.assessment_results || oscalLinks?.poam);
+  const feedbackIsCompleted = String((summary as any)?.overall_status || '').toLowerCase() === 'completed' || verificationStatus === 'verified';
+  const feedbackReady = feedbackIsCompleted && feedbackHasLinks;
+
+  useEffect(() => {
+    try {
+      if (feedbackReady && feedbackStep === 'hidden') {
+        setFeedbackStep('stars');
+      }
+    } catch {}
+  }, [feedbackReady]);
+
+  const handleStarClick = (r: number) => {
+    setFeedbackRating(r);
+  };
+
+  const handleSubmitDetails = async () => {
+    if (!feedbackRating) return;
+    const email = getAuthedEmail();
+    if (!email) { toast({ title: 'Sign in required', description: 'Please sign in to leave feedback.', variant: 'destructive' }); return; }
+    try {
+      setFeedbackBusy(true);
+      const capped = (feedbackComment || '').slice(0, 280);
+      const newFeedback = await feedbackApi.create({
+        report_id: null,
+        nps_rating: feedbackNps ?? null,
+        comment: capped ? `${capped}\n[ref:${artifactHash || ''}]` : `[ref:${artifactHash || ''}]`,
+        source: 'modal',
+        rating: feedbackRating,
+      }, email);
+      setFeedbackId(newFeedback.id);
+      // Mirror into Supabase (Edge Function)
+      await syncFeedbackEdge({
+        id: newFeedback.id,
+        feedback_user_id: (newFeedback as any)?.user_id ?? null,
+        rating: feedbackRating,
+        nps_rating: feedbackNps ?? null,
+        comment: capped,
+        source: 'modal',
+        artifact_hash: artifactHash || null,
+        user_email: email,
+        wallet_address: getAuthedWallet(),
+      });
+      if ((feedbackRating ?? 0) > 3) setFeedbackStep('consent');
+      else { setFeedbackStep('done'); toast({ title: 'Feedback submitted', description: 'Thank you!' }); }
+    } catch (e) {
+      toast({ title: 'Submit failed', description: String(e), variant: 'destructive' });
+    } finally {
+      setFeedbackBusy(false);
+    }
+  };
+
+  const handleConsent = async (consent: boolean) => {
+    if (!feedbackId) { setFeedbackStep('done'); return; }
+    const email = getAuthedEmail();
+    if (!email) { setFeedbackStep('done'); return; }
+    try {
+      setFeedbackBusy(true);
+      await feedbackApi.consent(feedbackId, Boolean(consent), email);
+      // Mirror consent into Supabase
+      await syncFeedbackEdge({
+        id: feedbackId,
+        consent: Boolean(consent),
+        rating: feedbackRating,
+        nps_rating: feedbackNps ?? null,
+        comment: (feedbackComment || '').slice(0, 280),
+        source: 'modal',
+        user_email: email,
+        wallet_address: getAuthedWallet(),
+        artifact_hash: artifactHash || null,
+      });
+      setFeedbackStep('done');
+      toast({ title: 'Saved', description: consent ? 'Thanks for consenting.' : 'Saved.' });
+    } catch (e) {
+      toast({ title: 'Consent failed', description: String(e), variant: 'destructive' });
+    } finally {
+      setFeedbackBusy(false);
+    }
+  };
 
   // Shared util: copy text and notify
   const copyToClipboard = async (label: string, value?: string | null) => {
@@ -273,6 +400,10 @@ const CompanyPortal = () => {
               if (oscalLinks?.directory_url) progressPct = Math.max(progressPct, 85);
             }
             const overall = String((s as any)?.overall_status || '').toLowerCase();
+            // As soon as we have a score, drive progress to 100
+            if (earlyScore !== null && !Number.isNaN(earlyScore)) {
+              progressPct = 100;
+            }
             if (overall === 'completed' || overall === 'failed') progressPct = 100;
             // Feed target for the smooth ticker; avoid regressions
             progressTargetRef.current = Math.max(progressTargetRef.current || 0, Math.min(progressPct, 100));
@@ -307,16 +438,94 @@ const CompanyPortal = () => {
           setReportsUnavailable(null);
           // If summary is completed and we have a directory URL, reflect Verified state visually
           try {
-            if ((s as any)?.overall_status === 'completed') setVerificationStatus('verified');
+            const ov = String((s as any)?.overall_status || '').toLowerCase();
+            if (['completed','success','verified','done'].includes(ov)) setVerificationStatus('verified');
           } catch {}
           // Findings loading removed in simplified flow
         }
         // Decide whether to stop polling
         // Stop when completed/failed and we have a directory URL, OR when links and score are present with high progress
-        const overallNow = String((s as any)?.overall_status || '').toLowerCase();
-        const completeOrFailed = overallNow === 'completed' || overallNow === 'failed';
+        const overallNowRaw = String((s as any)?.overall_status || '').toLowerCase();
+        const isCompleted = ['completed','success','verified','done'].includes(overallNowRaw);
+        const isFailed = overallNowRaw === 'failed';
+        const completeOrFailed = isCompleted || isFailed;
         const hasScoreNow = (complianceScore !== null) || (typeof (s as any)?.ai?.score !== 'undefined');
         const hasDirNow = !!dirUrl || !!oscalLinks?.directory_url;
+        // On terminal state, update the verification run once per artifact hash
+        try {
+          if (completeOrFailed) {
+            const reqId = (s as any)?.request_id || verificationRequestIdRef.current;
+            // Always allow a final 'failed' override even if we previously marked completed early
+            if (reqId && (runSyncDoneForHashRef.current !== (hash || null) || isFailed)) {
+              const selectedProfileName = (profiles.find((p) => p.id === complianceStandard)?.name) || complianceStandard;
+              await syncVerificationEdge({
+                user_email: getAuthedEmail(),
+                wallet_address: getAuthedWallet(),
+                artifact_id: artifactId,
+                artifact_hash: hash,
+                verification_request_id: reqId,
+                status: (isCompleted ? 'completed' : 'failed'),
+                compliance_profile: selectedProfileName,
+                score: (typeof (s as any)?.ai?.score === 'number' ? (s as any).ai.score : complianceScore ?? undefined),
+                controls_passed: (typeof (s as any)?.ai?.controls_passed === 'number' ? (s as any).ai.controls_passed : controlsPassed ?? undefined),
+                controls_failed: (typeof (s as any)?.ai?.controls_failed === 'number' ? (s as any).ai.controls_failed : controlsFailed ?? undefined),
+              });
+              runSyncDoneForHashRef.current = hash || null;
+            }
+          }
+        } catch {}
+        // Early finalize: as soon as we have score, mark completed once and write metrics (sets verified_at via Edge Fn)
+        try {
+          if (!completeOrFailed && hasScoreNow) {
+            const reqId2 = (s as any)?.request_id || verificationRequestIdRef.current;
+            if (reqId2 && metricsSyncDoneForHashRef.current !== (hash || null)) {
+              const selectedProfileName = (profiles.find((p) => p.id === complianceStandard)?.name) || complianceStandard;
+              await syncVerificationEdge({
+                user_email: getAuthedEmail(),
+                wallet_address: getAuthedWallet(),
+                artifact_id: artifactId,
+                artifact_hash: hash,
+                verification_request_id: reqId2,
+                status: 'completed',
+                compliance_profile: selectedProfileName,
+                score: (typeof (s as any)?.ai?.score === 'number' ? (s as any).ai.score : complianceScore ?? undefined),
+                controls_passed: (typeof (s as any)?.ai?.controls_passed === 'number' ? (s as any).ai.controls_passed : controlsPassed ?? undefined),
+                controls_failed: (typeof (s as any)?.ai?.controls_failed === 'number' ? (s as any).ai.controls_failed : controlsFailed ?? undefined),
+              });
+              // Visually complete immediately
+              try {
+                progressTargetRef.current = 100;
+                setAnalysisProgress(100);
+              } catch {}
+              try { setVerificationStatus('verified'); } catch {}
+              try { stopProgressTicker(); } catch {}
+              try { setIsAnalyzing(false); } catch {}
+              metricsSyncDoneForHashRef.current = hash || null;
+            }
+          }
+        } catch {}
+        // Fast-complete: if we have both score and directory links, finalize as completed immediately
+        try {
+          if (!completeOrFailed && hasScoreNow && hasDirNow) {
+            const reqId3 = (s as any)?.request_id || verificationRequestIdRef.current;
+            if (reqId3 && runSyncDoneForHashRef.current !== (hash || null)) {
+              const selectedProfileName = (profiles.find((p) => p.id === complianceStandard)?.name) || complianceStandard;
+              await syncVerificationEdge({
+                user_email: getAuthedEmail(),
+                wallet_address: getAuthedWallet(),
+                artifact_id: artifactId,
+                artifact_hash: hash,
+                verification_request_id: reqId3,
+                status: 'completed',
+                compliance_profile: selectedProfileName,
+                score: (typeof (s as any)?.ai?.score === 'number' ? (s as any).ai.score : complianceScore ?? undefined),
+                controls_passed: (typeof (s as any)?.ai?.controls_passed === 'number' ? (s as any).ai.controls_passed : controlsPassed ?? undefined),
+                controls_failed: (typeof (s as any)?.ai?.controls_failed === 'number' ? (s as any).ai.controls_failed : controlsFailed ?? undefined),
+              });
+              runSyncDoneForHashRef.current = hash || null;
+            }
+          }
+        } catch {}
         // If we have both links and score, show Verified independent of on-chain pending steps
         if (!completeOrFailed && hasScoreNow && hasDirNow) {
           setVerificationStatus('verified');
@@ -701,8 +910,10 @@ const CompanyPortal = () => {
     setFindings([]);
     findingsLoadedForRef.current = null;
     findingsLoadingRef.current = false;
-    // removed: no longer using request-based download endpoint
-    // removed results/status request-scoped refs
+    // Reset sync refs for a fresh run
+    verificationRequestIdRef.current = null;
+    runSyncDoneForHashRef.current = null;
+    metricsSyncDoneForHashRef.current = null;
     reportsAttemptedForArtifactRef.current = null;
     reportsAttemptCountRef.current = 0;
 
@@ -715,6 +926,20 @@ const CompanyPortal = () => {
         setArtifactHash(res.artifact_hash);
         activeArtifactRef.current = res.artifact_hash;
       }
+      // Persist a pending verification run in Supabase via Edge Function
+      try {
+        verificationRequestIdRef.current = (res as any)?.request_id || null;
+        const selectedProfileName = (profiles.find((p) => p.id === complianceStandard)?.name) || complianceStandard;
+        await syncVerificationEdge({
+          user_email: getAuthedEmail(),
+          wallet_address: getAuthedWallet(),
+          artifact_id: artifactId,
+          artifact_hash: (res as any)?.artifact_hash || artifactHash,
+          verification_request_id: verificationRequestIdRef.current,
+          status: 'pending',
+          compliance_profile: selectedProfileName,
+        });
+      } catch {}
       // removed request-scoped id handling
       // If backend already returns OSCAL URLs on submit, seed directory immediately (and derive file links)
       const dirFromSubmit = (res as any)?.oscal_bundle_url || (res as any)?.oscal_url || (res as any)?.oscal?.bundle_url || (res as any)?.oscal?.verified_url || (res as any)?.oscal?.initial_url;
@@ -1478,7 +1703,18 @@ const CompanyPortal = () => {
                   </div>
                   {statusData?.registry_app_id && (
                     <Button variant="ghost" size="sm" className="p-0 h-auto" asChild>
-                      <a href={`https://testnet.explorer.perawallet.app/application/${statusData.registry_app_id}`} target="_blank" rel="noreferrer"><ExternalLink className="h-3 w-3" /></a>
+                      <a
+                        href={
+                          statusData?.registry_tx_url
+                            || (statusData?.registry_tx_id
+                                  ? `${NETWORK_BASE}/tx/${statusData.registry_tx_id}`
+                                  : `${NETWORK_BASE}/application/${statusData.registry_app_id}`)
+                        }
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
                     </Button>
                   )}
                 </div>
@@ -1546,13 +1782,13 @@ const CompanyPortal = () => {
 
                   {/* Direct verification links */}
                   <div className="grid sm:grid-cols-2 gap-2">
-                    {statusData?.registry_app_id && (
+                    {/* {statusData?.registry_app_id && (
                       <Button asChild variant="outline" className="w-full">
                         <a href={`${NETWORK_BASE}/application/${statusData.registry_app_id}`} target="_blank" rel="noreferrer">
                           View Registry App <ExternalLink className="h-3 w-3 ml-2" />
                         </a>
                       </Button>
-                    )}
+                    )} */}
                     {(statusData?.registry_tx_url || statusData?.registry_tx_id) && (
                       <Button asChild variant="outline" className="w-full">
                         <a href={statusData?.registry_tx_url || `${NETWORK_BASE}/tx/${statusData.registry_tx_id}`} target="_blank" rel="noreferrer">
@@ -1585,72 +1821,55 @@ const CompanyPortal = () => {
                   </div>
 
                   {/* Advanced section: reveal raw IDs with copy buttons */}
-                  {(artifactHash || statusData?.registry_tx_id || statusData?.oracle_tx_id || oscalLinks?.directory_cid) && (
-                    <div className="pt-2">
-                      <button
-                        className="text-xs underline text-muted-foreground"
-                        onClick={() => setShowAdvanced((v) => !v)}
-                      >
-                        {showAdvanced ? 'Hide advanced details' : 'Show advanced details'}
-                      </button>
-                      {showAdvanced && (
-                        <div className="mt-3 space-y-2 text-xs">
-                          {artifactHash && (
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-muted-foreground">Artifact Hash</span>
-                              <div className="flex items-center gap-2">
-                                <code className="truncate max-w-[300px]">{artifactHash}</code>
-                                <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => copyToClipboard('Artifact hash', artifactHash)}>
-                                  <Copy className="h-3 w-3" />
-                                </Button>
-                              </div>
-                            </div>
-                          )}
-                          {statusData?.registry_tx_id && (
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-muted-foreground">Registry Tx</span>
-                              <div className="flex items-center gap-2">
-                                <code className="truncate max-w-[300px]">{statusData.registry_tx_id}</code>
-                                <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => copyToClipboard('Registry transaction', statusData.registry_tx_id)}>
-                                  <Copy className="h-3 w-3" />
-                                </Button>
-                              </div>
-                            </div>
-                          )}
-                          {statusData?.oracle_tx_id && (
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-muted-foreground">Oracle Tx</span>
-                              <div className="flex items-center gap-2">
-                                <code className="truncate max-w-[300px]">{statusData.oracle_tx_id}</code>
-                                <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => copyToClipboard('Oracle transaction', statusData.oracle_tx_id)}>
-                                  <Copy className="h-3 w-3" />
-                                </Button>
-                              </div>
-                            </div>
-                          )}
-                          {oscalLinks?.directory_cid && (
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-muted-foreground">OSCAL CID</span>
-                              <div className="flex items-center gap-2">
-                                <code className="truncate max-w-[300px]">{oscalLinks.directory_cid}</code>
-                                <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => copyToClipboard('OSCAL CID', oscalLinks?.directory_cid)}>
-                                  <Copy className="h-3 w-3" />
-                                </Button>
-                              </div>
-                            </div>
-                          )}
+                  {artifactHash && (
+                    <div className="pt-2 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground">Artifact Hash</span>
+                        <div className="flex items-center gap-2">
+                          <code className="truncate max-w-[300px]">{artifactHash}</code>
+                          <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => copyToClipboard('Artifact hash', artifactHash)}>
+                            <Copy className="h-3 w-3" />
+                          </Button>
                         </div>
-                      )}
+                      </div>
                     </div>
                   )}
 
                   {/* Reveal individual file links if present */}
                   {oscalLinks ? (
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      {oscalLinks.component_definition && (<a className="underline" href={oscalLinks.component_definition} target="_blank" rel="noreferrer">• Component Definition</a>)}
-                      {oscalLinks.assessment_plan && (<a className="underline" href={oscalLinks.assessment_plan} target="_blank" rel="noreferrer">• Assessment Plan</a>)}
-                      {oscalLinks.assessment_results && (<a className="underline" href={oscalLinks.assessment_results} target="_blank" rel="noreferrer">• Assessment Results</a>)}
-                      {oscalLinks.poam && (<a className="underline" href={oscalLinks.poam} target="_blank" rel="noreferrer">• POA&M</a>)}
+                    <div className="grid grid-cols-2 gap-2">
+                      {oscalLinks.component_definition && (
+                        <a className="block rounded-md border border-border p-3 hover:bg-muted/40" href={oscalLinks.component_definition} target="_blank" rel="noreferrer">
+                          <div className="flex items-center justify-between text-xs font-medium">
+                            <span>Component Definition</span>
+                            <ExternalLink className="h-3 w-3 opacity-70" />
+                          </div>
+                        </a>
+                      )}
+                      {oscalLinks.assessment_plan && (
+                        <a className="block rounded-md border border-border p-3 hover:bg-muted/40" href={oscalLinks.assessment_plan} target="_blank" rel="noreferrer">
+                          <div className="flex items-center justify-between text-xs font-medium">
+                            <span>Assessment Plan</span>
+                            <ExternalLink className="h-3 w-3 opacity-70" />
+                          </div>
+                        </a>
+                      )}
+                      {oscalLinks.assessment_results && (
+                        <a className="block rounded-md border border-border p-3 hover:bg-muted/40" href={oscalLinks.assessment_results} target="_blank" rel="noreferrer">
+                          <div className="flex items-center justify-between text-xs font-medium">
+                            <span>Assessment Results</span>
+                            <ExternalLink className="h-3 w-3 opacity-70" />
+                          </div>
+                        </a>
+                      )}
+                      {oscalLinks.poam && (
+                        <a className="block rounded-md border border-border p-3 hover:bg-muted/40" href={oscalLinks.poam} target="_blank" rel="noreferrer">
+                          <div className="flex items-center justify-between text-xs font-medium">
+                            <span>POA&M</span>
+                            <ExternalLink className="h-3 w-3 opacity-70" />
+                          </div>
+                        </a>
+                      )}
                     </div>
                   ) : (
                     <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
@@ -1658,6 +1877,81 @@ const CompanyPortal = () => {
                       <span>• Assessment Plan</span>
                       <span>• Assessment Results</span>
                       <span>• POA&M</span>
+                    </div>
+                  )}
+
+                  {(feedbackReady && feedbackStep !== 'hidden') && (
+                    <div className="mt-3 border border-border rounded-md p-3 space-y-3 bg-muted/30 shadow-sm">
+                      {feedbackStep === 'stars' && (
+                        <div className="space-y-2">
+                          <div className="text-sm font-medium">How was your verification experience?</div>
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-1" role="radiogroup" aria-label="Rate your experience from 1 to 5">
+                              {[1,2,3,4,5].map((n) => {
+                                const selected = (feedbackRating||0) >= n;
+                                return (
+                                  <Button
+                                    key={n}
+                                    role="radio"
+                                    aria-checked={selected}
+                                    title={`${n} star${n>1?'s':''}`}
+                                    aria-label={`${n} star${n>1?'s':''}`}
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-8 w-8 p-0"
+                                    disabled={feedbackBusy}
+                                    onClick={() => handleStarClick(n)}
+                                  >
+                                    <Star className={`h-5 w-5 ${selected ? 'text-yellow-500' : 'text-muted-foreground'}`} fill={selected ? 'currentColor' : 'none'} />
+                                  </Button>
+                                );
+                              })}
+                            </div>
+                            <div className="text-xs text-muted-foreground">{feedbackRating ? `${feedbackRating}/5` : '1=Poor · 5=Excellent'}</div>
+                          </div>
+                          <div className="flex justify-end">
+                            <Button size="sm" disabled={feedbackBusy || !feedbackRating} onClick={() => setFeedbackStep('details')}>Next</Button>
+                          </div>
+                        </div>
+                      )}
+
+                      {feedbackStep === 'details' && (
+                        <div className="space-y-3">
+                          <div className="text-sm font-medium flex items-center justify-between">
+                            <span>Tell us more</span>
+                            <span className="text-xs text-muted-foreground">Optional</span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <div className="text-sm">NPS (0–10)</div>
+                            <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Net Promoter Score from 0 to 10">
+                              {[0,1,2,3,4,5,6,7,8,9,10].map((n) => (
+                                <Button key={n} role="radio" aria-checked={feedbackNps===n} title={`NPS ${n}`} aria-label={`NPS ${n}`} variant={(feedbackNps===n)?'secondary':'outline'} size="sm" className="h-7 w-7 p-0 rounded-full" disabled={feedbackBusy} onClick={() => setFeedbackNps(n)}>{n}</Button>
+                              ))}
+                            </div>
+                          </div>
+                          <div>
+                            <Textarea value={feedbackComment} onChange={(e)=> setFeedbackComment(e.target.value)} placeholder="What worked well? What could be better?" className="min-h-[88px]" />
+                          </div>
+                          <div className="flex justify-end gap-2">
+                            <Button variant="outline" onClick={() => setFeedbackStep('stars')} disabled={feedbackBusy}>Back</Button>
+                            <Button onClick={handleSubmitDetails} disabled={feedbackBusy}>Submit</Button>
+                          </div>
+                        </div>
+                      )}
+
+                      {feedbackStep === 'consent' && (
+                        <div className="space-y-3">
+                          <div className="text-sm">May we use your feedback publicly?</div>
+                          <div className="flex gap-2 justify-end">
+                            <Button variant="outline" disabled={feedbackBusy} onClick={() => handleConsent(false)}>Not now</Button>
+                            <Button disabled={feedbackBusy} onClick={() => handleConsent(true)}>Save</Button>
+                          </div>
+                        </div>
+                      )}
+
+                      {feedbackStep === 'done' && (
+                        <div className="text-xs text-muted-foreground">Thanks for your feedback.</div>
+                      )}
                     </div>
                   )}
                 </div>

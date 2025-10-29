@@ -2,7 +2,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { useEffect } from "react";
 import Header from "@/components/Header";
 import Index from "./pages/Index";
 import CompliPortalHome from "./pages/CompliPortalHome";
@@ -13,6 +14,21 @@ import AuthGate from "@/components/AuthGate";
 
 const queryClient = new QueryClient();
 
+const GATrack = () => {
+  const location = useLocation();
+  useEffect(() => {
+    try {
+      const g: any = (window as any).gtag;
+      if (typeof g === 'function') {
+        g('event', 'page_view', {
+          page_path: location.pathname + location.search,
+        });
+      }
+    } catch {}
+  }, [location.pathname, location.search]);
+  return null;
+};
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
@@ -22,6 +38,7 @@ const App = () => (
         <BrowserRouter>
           <Header />
           <AuthGate />
+          <GATrack />
           <Routes>
             <Route path="/" element={<CompliPortalHome />} />
             <Route path="/compli" element={<CompliPortalHome />} />

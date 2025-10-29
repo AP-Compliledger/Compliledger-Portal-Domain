@@ -174,9 +174,6 @@ const AuthGate: React.FC = () => {
     if (!form.full_name) errs.full_name = 'Full name is required.';
     if (!form.email) errs.email = 'Email is required.';
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errs.email = 'Enter a valid email address.';
-    if (!form.company) errs.company = 'Company is required.';
-    if (!form.role) errs.role = 'Role is required.';
-    if (!form.message) errs.message = 'Message is required.';
     if (!form.consent) errs.consent = 'Consent is required.';
     setErrors(errs);
     return Object.keys(errs).length === 0;
@@ -192,9 +189,9 @@ const AuthGate: React.FC = () => {
         wallet_address: form.wallet_address,
         full_name: form.full_name,
         email: form.email,
-        company: form.company,
-        role: form.role,
-        message: form.message,
+        company: form.company || 'N/A',
+        role: form.role || 'N/A',
+        message: form.message || '',
         consent: form.consent,
         ip_address: clientIP,
       };
@@ -234,9 +231,9 @@ const AuthGate: React.FC = () => {
           wallet_address: inserted.wallet_address,
           full_name: inserted.full_name,
           email: inserted.email,
-          company: inserted.company,
-          role: inserted.role,
-          message: inserted.message,
+          company: inserted.company ?? 'N/A',
+          role: inserted.role ?? 'N/A',
+          message: inserted.message ?? '',
           consent: Boolean(inserted.consent),
         } as AuthUser);
       }
@@ -500,23 +497,6 @@ const AuthGate: React.FC = () => {
             {errors.email && <p className="text-sm text-red-500 mt-1">{errors.email}</p>}
           </div>
 
-          <div>
-            <Label htmlFor="company">Company</Label>
-            <Input id="company" name="company" value={form.company} onChange={onChange} placeholder="Acme Inc." />
-            {errors.company && <p className="text-sm text-red-500 mt-1">{errors.company}</p>}
-          </div>
-
-          <div>
-            <Label htmlFor="role">Role</Label>
-            <Input id="role" name="role" value={form.role} onChange={onChange} placeholder="Security Lead" />
-            {errors.role && <p className="text-sm text-red-500 mt-1">{errors.role}</p>}
-          </div>
-
-          <div className="md:col-span-2">
-            <Label htmlFor="message">Message</Label>
-            <Input id="message" name="message" value={form.message} onChange={onChange} placeholder="Tell us how you plan to use CompliLedger" />
-            {errors.message && <p className="text-sm text-red-500 mt-1">{errors.message}</p>}
-          </div>
 
           <div className="md:col-span-2 flex items-center gap-2 mt-2">
             <Checkbox id="consent" checked={form.consent} onCheckedChange={(v) => toggleConsent(Boolean(v))} />

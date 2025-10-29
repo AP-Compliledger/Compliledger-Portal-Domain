@@ -24,17 +24,75 @@ async function reqFeedback<T>(path: string, init?: (RequestInit & { suppressErro
     } catch {}
 
     const hdrs: Record<string, string> = { ...(init?.headers as Record<string, string> | undefined) };
+    // Always prefer JSON for feedback endpoints
+    hdrs['Accept'] = hdrs['Accept'] || 'application/json';
     if (method !== 'GET' || init?.body) {
-      hdrs['Content-Type'] = hdrs['Content-Type'] || 'application/json';
+      hdrs['Content-Type'] = 'application/json';
     }
 
-    const res = await fetch(url, {
+    // Serialize non-string bodies to JSON exactly once; if a string is provided, try to dequote double-encoded JSON
+    let bodyOut = init?.body as any;
+    if (method !== 'GET' && bodyOut != null) {
+      if (typeof bodyOut === 'string') {
+        const t = bodyOut.trim();
+        try {
+          const p1 = JSON.parse(t);
+          if (typeof p1 === 'string') {
+            try {
+              const p2 = JSON.parse(p1);
+              if (p2 && typeof p2 === 'object') bodyOut = JSON.stringify(p2);
+              else bodyOut = JSON.stringify(p1);
+            } catch { bodyOut = JSON.stringify(p1); }
+          } else if (p1 && typeof p1 === 'object') {
+            bodyOut = JSON.stringify(p1);
+          } else {
+            bodyOut = t; // simple primitive string; keep as-is
+          }
+        } catch {
+          // Not JSON; keep as-is
+          bodyOut = t;
+        }
+      } else {
+        try { bodyOut = JSON.stringify(bodyOut); } catch {}
+      }
+    }
+
+    const { headers: _ignoredHeaders, ...restInit } = (init || {}) as any;
+    let didRetry = false;
+    const doFetch = async (bodyVal: any) => fetch(url, {
       headers: hdrs,
       signal: controller.signal,
-      ...init,
+      ...restInit,
+      body: bodyVal,
     });
+    let res = await doFetch(bodyOut);
     if (!res.ok) {
       const text = await res.text().catch(() => '');
+      // One-time retry for Pydantic v2 422 when body was treated as a string
+      if (!didRetry && res.status === 422 && /model_attributes_type/.test(text || '') && typeof (init?.body) === 'string') {
+        didRetry = true;
+        try {
+          const t = String(init?.body || '').trim();
+          // Try to dequote and resend
+          let fixed: any = t;
+          try {
+            const p1 = JSON.parse(t);
+            if (typeof p1 === 'string') {
+              const p2 = JSON.parse(p1);
+              fixed = JSON.stringify(p2);
+            } else if (p1 && typeof p1 === 'object') {
+              fixed = JSON.stringify(p1);
+            }
+          } catch {}
+          res = await doFetch(fixed);
+          if (res.ok) {
+            const ct2 = res.headers.get('content-type') || '';
+            const out2 = (ct2.includes('application/json') ? (await res.json()) : (await res.text())) as T;
+            try { console.debug('[feedback-api] retry fixed 422'); } catch {}
+            return out2;
+          }
+        } catch {}
+      }
       if (!init?.suppressErrorLog) {
         console.error('[feedback-api] response error', { method, path, status: res.status, statusText: res.statusText, body: text.slice(0, 500) });
       }
@@ -149,21 +207,21 @@ export const feedbackApi = {
     reqFeedback<FeedbackResponse>(`/v1/feedback`, {
       method: 'POST',
       headers: { 'X-User-Email': userEmail },
-      body: JSON.stringify(body),
+      body: body as any,
     }),
 
   update: (id: number | string, body: Partial<FeedbackCreateRequest>, userEmail: string) =>
     reqFeedback<FeedbackResponse>(`/v1/feedback/${id}`, {
       method: 'PATCH',
       headers: { 'X-User-Email': userEmail },
-      body: JSON.stringify(body),
+      body: body as any,
     }),
 
   consent: (id: number | string, consent: boolean, userEmail: string) =>
     reqFeedback<ConsentResponse>(`/v1/feedback/${id}/consent`, {
       method: 'POST',
       headers: { 'X-User-Email': userEmail },
-      body: JSON.stringify({ consent }),
+      body: { consent } as any,
     }),
 
   mintNft: (id: number | string, userEmail: string) =>
@@ -503,7 +561,7 @@ export const verificationApi = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-        timeoutMs: 90000,
+        timeoutMs: 180000,
       }
     );
   },
