@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Shield, Users, FileCheck, ExternalLink, ArrowRight, Upload, Sliders, Wand2, CircleDollarSign, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -7,6 +7,18 @@ import { Link } from 'react-router-dom';
 
 
 const CompliPortalHome = () => {
+  useEffect(() => {
+    try {
+      const g: any = (window as any).gtag;
+      if (typeof g === 'function') {
+        g('event', 'view_home', {
+          page_location: window.location.href,
+          page_path: window.location.pathname + window.location.search,
+          page_title: 'Home',
+        });
+      }
+    } catch {}
+  }, []);
   return (
     <div className="min-h-screen bg-background cosmic-grid">
       {/* Global Header is rendered in App.tsx */}

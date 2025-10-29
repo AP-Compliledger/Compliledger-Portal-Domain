@@ -20,8 +20,17 @@ const GATrack = () => {
     try {
       const g: any = (window as any).gtag;
       if (typeof g === 'function') {
+        const page_path = location.pathname + location.search;
+        const titles: Record<string, string> = {
+          '/': 'Home',
+          '/compli': 'Home',
+          '/company': 'Company Portal',
+        };
+        const page_title = titles[location.pathname] || document.title || 'CompliLedger';
         g('event', 'page_view', {
-          page_path: location.pathname + location.search,
+          page_location: window.location.href,
+          page_path,
+          page_title,
         });
       }
     } catch {}

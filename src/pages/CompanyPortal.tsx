@@ -79,6 +79,19 @@ const CompanyPortal = () => {
   const [summary, setSummary] = useState<any | null>(null);
   // When summary says completed but no OSCAL URLs/CIDs, stop polling and show message
   const [reportsUnavailable, setReportsUnavailable] = useState<string | null>(null);
+  // GA: fire a custom event on mount (page_view is handled globally)
+  useEffect(() => {
+    try {
+      const g: any = (window as any).gtag;
+      if (typeof g === 'function') {
+        g('event', 'view_company_portal', {
+          page_location: window.location.href,
+          page_path: window.location.pathname + window.location.search,
+          page_title: 'Company Portal',
+        });
+      }
+    } catch {}
+  }, []);
   const noUrlCompletedRef = useRef(0);
   // Smooth progress animation while waiting for first summary
   const progressTickerRef = useRef<number | null>(null);
@@ -469,6 +482,19 @@ const CompanyPortal = () => {
                 score: (typeof (s as any)?.ai?.score === 'number' ? (s as any).ai.score : complianceScore ?? undefined),
                 controls_passed: (typeof (s as any)?.ai?.controls_passed === 'number' ? (s as any).ai.controls_passed : controlsPassed ?? undefined),
                 controls_failed: (typeof (s as any)?.ai?.controls_failed === 'number' ? (s as any).ai.controls_failed : controlsFailed ?? undefined),
+                oscal: {
+                  directory_url: dirUrl || oscalLinks?.directory_url || null,
+                  component_definition: (dirUrl ? resolveUrl('component-definition.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.component_definition) || null,
+                  assessment_plan: (dirUrl ? resolveUrl('assessment-plan.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.assessment_plan) || null,
+                  assessment_results: (dirUrl ? resolveUrl('assessment-results.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.assessment_results) || null,
+                  poam: (dirUrl ? resolveUrl('poam.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.poam) || null,
+                },
+                chain: {
+                  registry_tx_url: (s as any)?.chain?.registry_tx_url ?? statusData?.registry_tx_url ?? null,
+                  registry_tx_id: (s as any)?.chain?.registry_tx_id ?? statusData?.registry_tx_id ?? null,
+                  oracle_tx_url: (s as any)?.chain?.oracle_tx_url ?? statusData?.oracle_tx_url ?? null,
+                  oracle_tx_id: (s as any)?.chain?.oracle_tx_id ?? statusData?.oracle_tx_id ?? null,
+                },
               });
               runSyncDoneForHashRef.current = hash || null;
             }
@@ -491,6 +517,19 @@ const CompanyPortal = () => {
                 score: (typeof (s as any)?.ai?.score === 'number' ? (s as any).ai.score : complianceScore ?? undefined),
                 controls_passed: (typeof (s as any)?.ai?.controls_passed === 'number' ? (s as any).ai.controls_passed : controlsPassed ?? undefined),
                 controls_failed: (typeof (s as any)?.ai?.controls_failed === 'number' ? (s as any).ai.controls_failed : controlsFailed ?? undefined),
+                oscal: {
+                  directory_url: dirUrl || oscalLinks?.directory_url || null,
+                  component_definition: (dirUrl ? resolveUrl('component-definition.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.component_definition) || null,
+                  assessment_plan: (dirUrl ? resolveUrl('assessment-plan.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.assessment_plan) || null,
+                  assessment_results: (dirUrl ? resolveUrl('assessment-results.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.assessment_results) || null,
+                  poam: (dirUrl ? resolveUrl('poam.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.poam) || null,
+                },
+                chain: {
+                  registry_tx_url: (s as any)?.chain?.registry_tx_url ?? statusData?.registry_tx_url ?? null,
+                  registry_tx_id: (s as any)?.chain?.registry_tx_id ?? statusData?.registry_tx_id ?? null,
+                  oracle_tx_url: (s as any)?.chain?.oracle_tx_url ?? statusData?.oracle_tx_url ?? null,
+                  oracle_tx_id: (s as any)?.chain?.oracle_tx_id ?? statusData?.oracle_tx_id ?? null,
+                },
               });
               // Visually complete immediately
               try {
@@ -521,6 +560,19 @@ const CompanyPortal = () => {
                 score: (typeof (s as any)?.ai?.score === 'number' ? (s as any).ai.score : complianceScore ?? undefined),
                 controls_passed: (typeof (s as any)?.ai?.controls_passed === 'number' ? (s as any).ai.controls_passed : controlsPassed ?? undefined),
                 controls_failed: (typeof (s as any)?.ai?.controls_failed === 'number' ? (s as any).ai.controls_failed : controlsFailed ?? undefined),
+                oscal: {
+                  directory_url: dirUrl || oscalLinks?.directory_url || null,
+                  component_definition: (dirUrl ? resolveUrl('component-definition.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.component_definition) || null,
+                  assessment_plan: (dirUrl ? resolveUrl('assessment-plan.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.assessment_plan) || null,
+                  assessment_results: (dirUrl ? resolveUrl('assessment-results.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.assessment_results) || null,
+                  poam: (dirUrl ? resolveUrl('poam.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.poam) || null,
+                },
+                chain: {
+                  registry_tx_url: (s as any)?.chain?.registry_tx_url ?? statusData?.registry_tx_url ?? null,
+                  registry_tx_id: (s as any)?.chain?.registry_tx_id ?? statusData?.registry_tx_id ?? null,
+                  oracle_tx_url: (s as any)?.chain?.oracle_tx_url ?? statusData?.oracle_tx_url ?? null,
+                  oracle_tx_id: (s as any)?.chain?.oracle_tx_id ?? statusData?.oracle_tx_id ?? null,
+                },
               });
               runSyncDoneForHashRef.current = hash || null;
             }
@@ -953,6 +1005,31 @@ const CompanyPortal = () => {
           poam: resolveUrl('poam.json', baseDir),
         });
         try { if (!findingsLoadingRef.current) await loadFindings(res?.artifact_hash || artifactHash || null); } catch {}
+        try {
+          const selectedProfileName = (profiles.find((p) => p.id === complianceStandard)?.name) || complianceStandard;
+          await syncVerificationEdge({
+            user_email: getAuthedEmail(),
+            wallet_address: getAuthedWallet(),
+            artifact_id: artifactId,
+            artifact_hash: (res as any)?.artifact_hash || artifactHash,
+            verification_request_id: verificationRequestIdRef.current,
+            status: 'pending',
+            compliance_profile: selectedProfileName,
+            oscal: {
+              directory_url: dirFromSubmit,
+              component_definition: resolveUrl('component-definition.json', baseDir),
+              assessment_plan: resolveUrl('assessment-plan.json', baseDir),
+              assessment_results: resolveUrl('assessment-results.json', baseDir),
+              poam: resolveUrl('poam.json', baseDir),
+            },
+            chain: {
+              registry_tx_url: (res as any)?.registry_tx_url ?? null,
+              registry_tx_id: (res as any)?.registry_tx_id ?? null,
+              oracle_tx_url: (res as any)?.oracle_tx_url ?? null,
+              oracle_tx_id: (res as any)?.oracle_tx_id ?? null,
+            },
+          });
+        } catch {}
       } else if ((res as any)?.oscal_bundle_cid || (res as any)?.oscal_cid || (res as any)?.oscal?.bundle_cid || (res as any)?.oscal?.verified_cid || (res as any)?.oscal?.initial_cid) {
         const cid = (res as any)?.oscal_bundle_cid || (res as any)?.oscal_cid || (res as any)?.oscal?.bundle_cid || (res as any)?.oscal?.verified_cid || (res as any)?.oscal?.initial_cid;
         const dirUrl = `https://gateway.pinata.cloud/ipfs/${cid}`;
@@ -965,6 +1042,31 @@ const CompanyPortal = () => {
           poam: resolveUrl('poam.json', baseDir),
         });
         try { if (!findingsLoadingRef.current) await loadFindings(res?.artifact_hash || artifactHash || null); } catch {}
+        try {
+          const selectedProfileName = (profiles.find((p) => p.id === complianceStandard)?.name) || complianceStandard;
+          await syncVerificationEdge({
+            user_email: getAuthedEmail(),
+            wallet_address: getAuthedWallet(),
+            artifact_id: artifactId,
+            artifact_hash: (res as any)?.artifact_hash || artifactHash,
+            verification_request_id: verificationRequestIdRef.current,
+            status: 'pending',
+            compliance_profile: selectedProfileName,
+            oscal: {
+              directory_url: dirUrl,
+              component_definition: resolveUrl('component-definition.json', baseDir),
+              assessment_plan: resolveUrl('assessment-plan.json', baseDir),
+              assessment_results: resolveUrl('assessment-results.json', baseDir),
+              poam: resolveUrl('poam.json', baseDir),
+            },
+            chain: {
+              registry_tx_url: (res as any)?.registry_tx_url ?? null,
+              registry_tx_id: (res as any)?.registry_tx_id ?? null,
+              oracle_tx_url: (res as any)?.oracle_tx_url ?? null,
+              oracle_tx_id: (res as any)?.oracle_tx_id ?? null,
+            },
+          });
+        } catch {}
       }
       // If the backend returns an early compliance score, show it immediately
       try {
@@ -1503,7 +1605,7 @@ const CompanyPortal = () => {
               <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'file' | 'paste')}>
                 <TabsList className="grid grid-cols-2 w-full">
                   <TabsTrigger value="file">Upload File</TabsTrigger>
-                  <TabsTrigger value="paste">Paste SBOM (JSON) or .sol</TabsTrigger>
+                  <TabsTrigger value="paste">Paste SBOM (JSON) or Solidity (.Sol)</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="file" className="mt-4">
@@ -1701,15 +1803,10 @@ const CompanyPortal = () => {
                       );
                     })()}
                   </div>
-                  {statusData?.registry_app_id && (
+                  {(statusData?.registry_tx_url || statusData?.registry_tx_id) && (
                     <Button variant="ghost" size="sm" className="p-0 h-auto" asChild>
                       <a
-                        href={
-                          statusData?.registry_tx_url
-                            || (statusData?.registry_tx_id
-                                  ? `${NETWORK_BASE}/tx/${statusData.registry_tx_id}`
-                                  : `${NETWORK_BASE}/application/${statusData.registry_app_id}`)
-                        }
+                        href={statusData?.registry_tx_url || `${NETWORK_BASE}/tx/${statusData.registry_tx_id}`}
                         target="_blank"
                         rel="noreferrer"
                       >
@@ -1782,13 +1879,6 @@ const CompanyPortal = () => {
 
                   {/* Direct verification links */}
                   <div className="grid sm:grid-cols-2 gap-2">
-                    {/* {statusData?.registry_app_id && (
-                      <Button asChild variant="outline" className="w-full">
-                        <a href={`${NETWORK_BASE}/application/${statusData.registry_app_id}`} target="_blank" rel="noreferrer">
-                          View Registry App <ExternalLink className="h-3 w-3 ml-2" />
-                        </a>
-                      </Button>
-                    )} */}
                     {(statusData?.registry_tx_url || statusData?.registry_tx_id) && (
                       <Button asChild variant="outline" className="w-full">
                         <a href={statusData?.registry_tx_url || `${NETWORK_BASE}/tx/${statusData.registry_tx_id}`} target="_blank" rel="noreferrer">

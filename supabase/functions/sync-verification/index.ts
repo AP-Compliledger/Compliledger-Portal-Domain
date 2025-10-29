@@ -43,6 +43,20 @@ type SyncPayload = {
   score?: number | null;
   controls_passed?: number | null;
   controls_failed?: number | null;
+  oscal?: {
+    directory_url?: string | null;
+    directory_cid?: string | null;
+    component_definition?: string | null;
+    assessment_plan?: string | null;
+    assessment_results?: string | null;
+    poam?: string | null;
+  } | null;
+  chain?: {
+    registry_tx_url?: string | null;
+    registry_tx_id?: string | null;
+    oracle_tx_url?: string | null;
+    oracle_tx_id?: string | null;
+  } | null;
 };
 
 Deno.serve(async (req: Request) => {
@@ -77,6 +91,8 @@ Deno.serve(async (req: Request) => {
     score,
     controls_passed,
     controls_failed,
+    oscal,
+    chain,
   } = body;
 
   if (!artifact_id || !artifact_hash) return badRequest("artifact_id and artifact_hash are required");
@@ -116,6 +132,17 @@ Deno.serve(async (req: Request) => {
       return badRequest("app_user not found for provided identifiers", { user_email, wallet_address });
     }
 
+    // Pre-read existing row to detect transitions and watcher state
+    let prevRow: any = null;
+    try {
+      const { data: prev, error: prevErr } = await supabase
+        .from("user_verifications")
+        .select("id,status,email_sent_at,watch_scheduled_at")
+        .eq("verification_request_id", verification_request_id)
+        .maybeSingle();
+      if (!prevErr) prevRow = prev || null;
+    } catch {}
+
     // Build upsert payload
     const nowIso = new Date().toISOString();
     let effectiveStatus = normStatus;
@@ -147,7 +174,140 @@ Deno.serve(async (req: Request) => {
 
     if (upErr) throw upErr;
 
-    return json({ ok: true, verification_id: up?.id, status: up?.status, verified_at: up?.verified_at, updated_at: up?.updated_at });
+    // Best-effort persist additional OSCAL and chain fields if provided
+    try {
+      const extra: Record<string, any> = {};
+      if (oscal && typeof oscal === "object") {
+        if (oscal.directory_url != null) extra["oscal_dir_url"] = oscal.directory_url;
+        if (oscal.directory_cid != null) extra["oscal_dir_cid"] = oscal.directory_cid;
+        const files: Record<string, any> = {};
+        if (oscal.component_definition != null) files["component_definition"] = oscal.component_definition;
+        if (oscal.assessment_plan != null) files["assessment_plan"] = oscal.assessment_plan;
+        if (oscal.assessment_results != null) files["assessment_results"] = oscal.assessment_results;
+        if (oscal.poam != null) files["poam"] = oscal.poam;
+        if (Object.keys(files).length > 0) extra["oscal_files"] = files;
+      }
+      if (chain && typeof chain === "object") {
+        if (chain.registry_tx_url != null) extra["registry_tx_url"] = chain.registry_tx_url;
+        if (chain.registry_tx_id != null) extra["registry_tx_id"] = chain.registry_tx_id;
+        if (chain.oracle_tx_url != null) extra["oracle_tx_url"] = chain.oracle_tx_url;
+        if (chain.oracle_tx_id != null) extra["oracle_tx_id"] = chain.oracle_tx_id;
+      }
+      if (Object.keys(extra).length > 0) {
+        await supabase
+          .from("user_verifications")
+          .update(extra)
+          .eq("verification_request_id", verification_request_id);
+      }
+    } catch {}
+
+    let scheduled_watch = false;
+    let email_dispatched = false;
+
+    const MAILER_URL = Deno.env.get("MAILER_WEBHOOK_URL") || "";
+    const MAILER_SECRET = Deno.env.get("MAILER_WEBHOOK_SECRET") || "";
+
+    // Resolve recipient email if not provided
+    let recipientEmail: string | null = (user_email && String(user_email)) || null;
+    if (!recipientEmail) {
+      try {
+        const { data: cRow } = await supabase
+          .from("contact_submissions")
+          .select("email")
+          .eq("id", app_user_id)
+          .maybeSingle();
+        recipientEmail = (cRow as any)?.email || null;
+      } catch {}
+    }
+
+    // Schedule watcher on first pending insert if webhook configured
+    if (MAILER_URL && effectiveStatus === "pending") {
+      const alreadyScheduled = Boolean(prevRow?.watch_scheduled_at);
+      if (!alreadyScheduled) {
+        try {
+          const payload = {
+            mode: "watch",
+            verification_request_id,
+            artifact_hash,
+            app_user_id,
+            user_email: recipientEmail,
+            compliance_profile,
+            oscal: oscal || null,
+          };
+          await fetch(`${MAILER_URL}/notify-run`, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-webhook-secret": MAILER_SECRET,
+            },
+            body: JSON.stringify(payload),
+          });
+          try {
+            await supabase
+              .from("user_verifications")
+              .update({ watch_scheduled_at: nowIso, watch_state: "scheduled" })
+              .eq("verification_request_id", verification_request_id);
+          } catch {}
+          scheduled_watch = true;
+        } catch {}
+      }
+    }
+
+    // On first transition to completed, send the report if webhook configured
+    if (MAILER_URL && effectiveStatus === "completed" && !prevRow?.email_sent_at) {
+      try {
+        let oscalOut = oscal || null;
+        if (!oscalOut) {
+          try {
+            const { data: vRow } = await supabase
+              .from("user_verifications")
+              .select("oscal_dir_url, oscal_dir_cid, oscal_files")
+              .eq("verification_request_id", verification_request_id)
+              .maybeSingle();
+            if (vRow) {
+              oscalOut = {
+                directory_url: (vRow as any)?.oscal_dir_url || null,
+                directory_cid: (vRow as any)?.oscal_dir_cid || null,
+                component_definition: (vRow as any)?.oscal_files?.component_definition || null,
+                assessment_plan: (vRow as any)?.oscal_files?.assessment_plan || null,
+                assessment_results: (vRow as any)?.oscal_files?.assessment_results || null,
+                poam: (vRow as any)?.oscal_files?.poam || null,
+              } as any;
+            }
+          } catch {}
+        }
+
+        const sendPayload = {
+          mode: "send",
+          verification_request_id,
+          artifact_hash,
+          user_email: recipientEmail,
+          compliance_profile,
+          score: typeof score === "number" ? score : null,
+          controls_passed: typeof controls_passed === "number" ? controls_passed : null,
+          controls_failed: typeof controls_failed === "number" ? controls_failed : null,
+          oscal: oscalOut,
+          chain: chain || null,
+        };
+        await fetch(`${MAILER_URL}/send-report`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-webhook-secret": MAILER_SECRET,
+          },
+          body: JSON.stringify(sendPayload),
+        });
+        try {
+          await supabase
+            .from("user_verifications")
+            .update({ email_sent_at: nowIso, watch_state: "completed" })
+            .eq("verification_request_id", verification_request_id);
+        } catch {}
+        email_dispatched = true;
+      } catch {}
+    }
+
+    return json({ ok: true, verification_id: up?.id, status: up?.status, verified_at: up?.verified_at, updated_at: up?.updated_at, scheduled_watch, email_dispatched });
   } catch (e: any) {
     const msg = typeof e?.message === "string" ? e.message : String(e);
     return serverError(msg);

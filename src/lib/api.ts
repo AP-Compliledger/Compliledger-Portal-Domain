@@ -561,7 +561,7 @@ export const verificationApi = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-        timeoutMs: 180000,
+        timeoutMs: 280000,
       }
     );
   },
