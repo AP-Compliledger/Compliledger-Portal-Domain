@@ -1,0 +1,60 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { supabase } from '@/lib/supabase';
+
+function getAuth() {
+  try {
+    const raw = localStorage.getItem('auth_user_v1');
+    if (!raw) return { email: null, wallet: null };
+    const u = JSON.parse(raw);
+    return {
+      email: typeof u?.email === 'string' ? u.email : null,
+      wallet: typeof u?.wallet_address === 'string' ? u.wallet_address : null,
+    };
+  } catch {
+    return { email: null, wallet: null };
+  }
+}
+
+const PaidGate: React.FC<React.PropsWithChildren> = ({ children }) => {
+  const nav = useNavigate();
+  const loc = useLocation();
+  const [loading, setLoading] = useState(true);
+  const [allowed, setAllowed] = useState(false);
+  const auth = useMemo(() => getAuth(), [loc.key]);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const { data, error } = await supabase.functions.invoke('user-paid-status', {
+          body: { user_email: auth.email, wallet_address: auth.wallet },
+        });
+        if (!mounted) return;
+        if (error) throw error;
+        const ok = Boolean((data as any)?.is_paid);
+        setAllowed(ok);
+      } catch {
+        setAllowed(false);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+    return () => { mounted = false; };
+  }, [auth.email, auth.wallet]);
+
+  useEffect(() => {
+    if (loading) return;
+    if (allowed) return;
+    const isPayRoute = loc.pathname.startsWith('/pay');
+    if (!isPayRoute) {
+      const ret = encodeURIComponent(loc.pathname + loc.search);
+      nav(`/pay?return=${ret}`, { replace: true });
+    }
+  }, [loading, allowed, loc.pathname, loc.search, nav]);
+
+  if (!allowed) return null;
+  return <>{children}</>;
+};
+
+export default PaidGate;

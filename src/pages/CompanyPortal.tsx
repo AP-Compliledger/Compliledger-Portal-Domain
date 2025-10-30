@@ -136,9 +136,9 @@ const CompanyPortal = () => {
   };
 
   const syncVerificationEdge = async (payload: Record<string, unknown>) => {
-    try {
-      await supabase.functions.invoke('sync-verification', { body: payload });
-    } catch {}
+    const { data, error } = await supabase.functions.invoke('sync-verification', { body: payload });
+    if (error) throw error;
+    return data;
   };
 
   // Compute readiness and reveal feedback entry
@@ -969,6 +969,50 @@ const CompanyPortal = () => {
     reportsAttemptedForArtifactRef.current = null;
     reportsAttemptCountRef.current = 0;
 
+    // Phase 1: immediately upsert a 'pending' verification run in DB on button click
+    {
+      const selectedProfileName = (profiles.find((p) => p.id === complianceStandard)?.name) || complianceStandard;
+      const phase1Hash: string | null = artifactHash;
+      if (phase1Hash) {
+        let phase1Ok = false;
+        try {
+          const r1 = await syncVerificationEdge({
+            user_email: getAuthedEmail(),
+            wallet_address: getAuthedWallet(),
+            artifact_id: artifactId,
+            artifact_hash: phase1Hash,
+            verification_request_id: null,
+            status: 'pending',
+            compliance_profile: selectedProfileName,
+          });
+          phase1Ok = (r1 as any)?.ok !== false;
+        } catch (e: any) {
+          const msg = typeof e?.message === 'string' ? e.message : 'Phase 1 failed';
+          toast({ title: 'Initialization failed', description: msg, variant: 'destructive' });
+        }
+        if (!phase1Ok) {
+          try {
+            const r2 = await syncVerificationEdge({
+              user_email: getAuthedEmail(),
+              wallet_address: getAuthedWallet(),
+              artifact_id: artifactId,
+              artifact_hash: phase1Hash,
+              verification_request_id: phase1Hash,
+              status: 'pending',
+              compliance_profile: selectedProfileName,
+            });
+            const ok2 = (r2 as any)?.ok !== false;
+            if (ok2) toast({ title: 'Verification initialized', description: 'Phase 1 recorded (provisional id)' });
+          } catch (e2: any) {
+            const msg2 = typeof e2?.message === 'string' ? e2.message : 'Phase 1 provisional failed';
+            toast({ title: 'Initialization failed', description: msg2, variant: 'destructive' });
+          }
+        } else {
+          toast({ title: 'Verification initialized', description: 'Phase 1 recorded in DB' });
+        }
+      }
+    }
+
     try {
       // Kick off full blockchain integration and capture authoritative ids
       try { console.debug('[ui] startAnalysis', { artifactId, profile: complianceStandard, skipOracle }); } catch {}
@@ -980,7 +1024,9 @@ const CompanyPortal = () => {
       }
       // Persist a pending verification run in Supabase via Edge Function
       try {
-        verificationRequestIdRef.current = (res as any)?.request_id || null;
+        if (!verificationRequestIdRef.current) {
+          verificationRequestIdRef.current = (res as any)?.request_id || null;
+        }
         const selectedProfileName = (profiles.find((p) => p.id === complianceStandard)?.name) || complianceStandard;
         await syncVerificationEdge({
           user_email: getAuthedEmail(),
@@ -988,7 +1034,7 @@ const CompanyPortal = () => {
           artifact_id: artifactId,
           artifact_hash: (res as any)?.artifact_hash || artifactHash,
           verification_request_id: verificationRequestIdRef.current,
-          status: 'pending',
+          status: 'in_progress',
           compliance_profile: selectedProfileName,
         });
       } catch {}
@@ -1013,7 +1059,7 @@ const CompanyPortal = () => {
             artifact_id: artifactId,
             artifact_hash: (res as any)?.artifact_hash || artifactHash,
             verification_request_id: verificationRequestIdRef.current,
-            status: 'pending',
+            status: 'in_progress',
             compliance_profile: selectedProfileName,
             oscal: {
               directory_url: dirFromSubmit,
@@ -1050,7 +1096,7 @@ const CompanyPortal = () => {
             artifact_id: artifactId,
             artifact_hash: (res as any)?.artifact_hash || artifactHash,
             verification_request_id: verificationRequestIdRef.current,
-            status: 'pending',
+            status: 'in_progress',
             compliance_profile: selectedProfileName,
             oscal: {
               directory_url: dirUrl,
@@ -1754,7 +1800,7 @@ const CompanyPortal = () => {
 
               <Button
                 onClick={startAnalysis}
-                disabled={!artifactId || !complianceStandard || isAnalyzing}
+                disabled={!artifactId || !artifactHash || !complianceStandard || isAnalyzing}
                 className="w-full"
               >
                 {isAnalyzing ? 'Processing...' : 'Start Verification'}

@@ -96,7 +96,6 @@ Deno.serve(async (req: Request) => {
   } = body;
 
   if (!artifact_id || !artifact_hash) return badRequest("artifact_id and artifact_hash are required");
-  if (!verification_request_id) return badRequest("verification_request_id is required");
   const normStatus = String(status || "pending").toLowerCase();
   if (!( ["pending", "completed", "failed", "unknown", "success", "verified", "done", "in_progress", "running", "progress"] ).includes(normStatus)) {
     return badRequest("invalid status");
@@ -129,36 +128,127 @@ Deno.serve(async (req: Request) => {
     }
 
     if (!app_user_id) {
-      return badRequest("app_user not found for provided identifiers", { user_email, wallet_address });
+      if (!user_email && !wallet_address) {
+        return badRequest("user identifier required (email or wallet)");
+      }
+      const insertObj: Record<string, any> = {};
+      if (user_email != null) insertObj["email"] = user_email;
+      if (wallet_address != null) insertObj["wallet_address"] = wallet_address;
+      const { data: ins, error: insErr } = await supabase
+        .from("contact_submissions")
+        .insert(insertObj)
+        .select("id")
+        .single();
+      if (insErr || !ins?.id) {
+        return badRequest("failed to create app_user", { cause: String(insErr?.message || insErr || 'unknown') });
+      }
+      app_user_id = ins.id;
     }
 
     // Pre-read existing row to detect transitions and watcher state
     let prevRow: any = null;
     try {
-      const { data: prev, error: prevErr } = await supabase
-        .from("user_verifications")
-        .select("id,status,email_sent_at,watch_scheduled_at")
-        .eq("verification_request_id", verification_request_id)
-        .maybeSingle();
-      if (!prevErr) prevRow = prev || null;
+      if (verification_request_id) {
+        const { data: prev, error: prevErr } = await supabase
+          .from("user_verifications")
+          .select("id,status,email_sent_at,watch_scheduled_at")
+          .eq("verification_request_id", verification_request_id)
+          .maybeSingle();
+        if (!prevErr) prevRow = prev || null;
+        // If not found by request_id, try to find a recent provisional/null row for this user+artifact to merge into
+        if (!prevRow) {
+          // Prefer a provisional row (verification_request_id == artifact_hash)
+          const { data: prevProv, error: prevProvErr } = await supabase
+            .from("user_verifications")
+            .select("id,status,email_sent_at,watch_scheduled_at")
+            .eq("app_user_id", app_user_id)
+            .eq("artifact_hash", artifact_hash)
+            .eq("verification_request_id", artifact_hash)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (!prevProvErr && prevProv) prevRow = prevProv;
+        }
+        if (!prevRow) {
+          const { data: prevLocal, error: prevLocalErr } = await supabase
+            .from("user_verifications")
+            .select("id,status,email_sent_at,watch_scheduled_at")
+            .eq("app_user_id", app_user_id)
+            .eq("artifact_hash", artifact_hash)
+            .ilike("verification_request_id", "local-%")
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (!prevLocalErr && prevLocal) prevRow = prevLocal;
+        }
+        if (!prevRow) {
+          const { data: prevNull, error: prevNullErr } = await supabase
+            .from("user_verifications")
+            .select("id,status,email_sent_at,watch_scheduled_at")
+            .eq("app_user_id", app_user_id)
+            .eq("artifact_hash", artifact_hash)
+            .is("verification_request_id", null)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (!prevNullErr) prevRow = prevNull || null;
+        }
+      } else {
+        // First try to find a provisional row (legacy: verification_request_id == artifact_hash)
+        const { data: prevProv2, error: prevProvErr2 } = await supabase
+          .from("user_verifications")
+          .select("id,status,email_sent_at,watch_scheduled_at")
+          .eq("app_user_id", app_user_id)
+          .eq("artifact_hash", artifact_hash)
+          .eq("verification_request_id", artifact_hash)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (!prevProvErr2 && prevProv2) prevRow = prevProv2;
+        if (!prevRow) {
+          // Next, a modern provisional row (verification_request_id starts with 'local-')
+          const { data: prevLocal2, error: prevLocalErr2 } = await supabase
+            .from("user_verifications")
+            .select("id,status,email_sent_at,watch_scheduled_at")
+            .eq("app_user_id", app_user_id)
+            .eq("artifact_hash", artifact_hash)
+            .ilike("verification_request_id", "local-%")
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (!prevLocalErr2 && prevLocal2) prevRow = prevLocal2;
+        }
+        if (!prevRow) {
+          const { data: prev2, error: prevErr2 } = await supabase
+            .from("user_verifications")
+            .select("id,status,email_sent_at,watch_scheduled_at")
+            .eq("app_user_id", app_user_id)
+            .eq("artifact_hash", artifact_hash)
+            .is("verification_request_id", null)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (!prevErr2) prevRow = prev2 || null;
+        }
+      }
     } catch {}
 
     // Build upsert payload
     const nowIso = new Date().toISOString();
     let effectiveStatus = normStatus;
     if (["success", "verified", "done"].includes(normStatus)) effectiveStatus = "completed";
-    const row: Record<string, any> = {
+    if (["in_progress", "running", "progress", "processing", "started"].includes(normStatus)) effectiveStatus = "pending";
+    const rowBase: Record<string, any> = {
       app_user_id,
       artifact_id,
       artifact_hash,
-      verification_request_id,
       status: effectiveStatus,
       compliance_profile: compliance_profile ?? null,
       updated_at: nowIso,
     };
-
     // Set verified_at for completed-like statuses
-    if (["completed"].includes(effectiveStatus)) row["verified_at"] = nowIso;
+    if (["completed"].includes(effectiveStatus)) rowBase["verified_at"] = nowIso;
+    const row: Record<string, any> = verification_request_id ? { ...rowBase, verification_request_id } : { ...rowBase };
 
     // Optional metrics if provided
     if (typeof score === "number" && Number.isFinite(score)) row["score"] = score;
@@ -166,12 +256,49 @@ Deno.serve(async (req: Request) => {
     if (typeof controls_failed === "number") row["controls_failed"] = controls_failed;
 
     // Upsert by unique verification_request_id
-    const { data: up, error: upErr } = await supabase
-      .from("user_verifications")
-      .upsert(row, { onConflict: "verification_request_id" })
-      .select("id, status, verified_at, updated_at")
-      .single();
-
+    let up: any = null;
+    let upErr: any = null;
+    if (verification_request_id) {
+      if (prevRow?.id) {
+        // Merge into the existing row (null-request-id row or an existing req-id row)
+        const res = await supabase
+          .from("user_verifications")
+          .update(row)
+          .eq("id", prevRow.id)
+          .select("id, status, verified_at, updated_at")
+          .single();
+        up = res.data; upErr = res.error;
+      } else {
+        const res = await supabase
+          .from("user_verifications")
+          .upsert(row, { onConflict: "verification_request_id" })
+          .select("id, status, verified_at, updated_at")
+          .single();
+        up = res.data; upErr = res.error;
+      }
+    } else {
+      if (prevRow?.id) {
+        // Do not clear verification_request_id on existing row; update only base fields
+        const res = await supabase
+          .from("user_verifications")
+          .update(rowBase)
+          .eq("id", prevRow.id)
+          .select("id, status, verified_at, updated_at")
+          .single();
+        up = res.data; upErr = res.error;
+      } else {
+        // Avoid null inserts if the schema enforces NOT NULL; use a provisional random id
+        // and merge later using (app_user_id, artifact_hash)
+        const provisionalId = `local-${(globalThis as any).crypto?.randomUUID ? (globalThis as any).crypto.randomUUID() : Math.random().toString(36).slice(2)}`;
+        const insertRow = { ...rowBase, verification_request_id: provisionalId };
+        const res = await supabase
+          .from("user_verifications")
+          .insert(insertRow)
+          .select("id, status, verified_at, updated_at")
+          .single();
+        up = res.data; upErr = res.error;
+      }
+    }
     if (upErr) throw upErr;
 
     // Best-effort persist additional OSCAL and chain fields if provided
@@ -197,7 +324,7 @@ Deno.serve(async (req: Request) => {
         await supabase
           .from("user_verifications")
           .update(extra)
-          .eq("verification_request_id", verification_request_id);
+          .eq("id", up?.id);
       }
     } catch {}
 
@@ -221,7 +348,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // Schedule watcher on first pending insert if webhook configured
-    if (MAILER_URL && effectiveStatus === "pending") {
+    if (MAILER_URL && effectiveStatus === "pending" && verification_request_id) {
       const alreadyScheduled = Boolean(prevRow?.watch_scheduled_at);
       if (!alreadyScheduled) {
         try {
@@ -246,7 +373,7 @@ Deno.serve(async (req: Request) => {
             await supabase
               .from("user_verifications")
               .update({ watch_scheduled_at: nowIso, watch_state: "scheduled" })
-              .eq("verification_request_id", verification_request_id);
+              .eq("id", up?.id);
           } catch {}
           scheduled_watch = true;
         } catch {}
@@ -254,7 +381,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // On first transition to completed, send the report if webhook configured
-    if (MAILER_URL && effectiveStatus === "completed" && !prevRow?.email_sent_at) {
+    if (MAILER_URL && effectiveStatus === "completed" && !prevRow?.email_sent_at && verification_request_id) {
       try {
         let oscalOut = oscal || null;
         if (!oscalOut) {
@@ -301,7 +428,7 @@ Deno.serve(async (req: Request) => {
           await supabase
             .from("user_verifications")
             .update({ email_sent_at: nowIso, watch_state: "completed" })
-            .eq("verification_request_id", verification_request_id);
+            .eq("id", up?.id);
         } catch {}
         email_dispatched = true;
       } catch {}

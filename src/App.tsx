@@ -5,9 +5,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { useEffect } from "react";
 import Header from "@/components/Header";
+import PaidGate from "@/components/PaidGate";
 import Index from "./pages/Index";
 import CompliPortalHome from "./pages/CompliPortalHome";
 import CompanyPortal from "./pages/CompanyPortal";
+import Pay from "./pages/Pay";
+import PaySuccess from "./pages/PaySuccess";
+import PayCancel from "./pages/PayCancel";
 import NotFound from "./pages/NotFound";
 // Users page removed from navigation and routing
 import AuthGate from "@/components/AuthGate";
@@ -51,7 +55,10 @@ const App = () => (
           <Routes>
             <Route path="/" element={<CompliPortalHome />} />
             <Route path="/compli" element={<CompliPortalHome />} />
-            <Route path="/company" element={<CompanyPortal />} />
+            <Route path="/pay" element={<Pay />} />
+            <Route path="/pay/success" element={<PaySuccess />} />
+            <Route path="/pay/cancel" element={<PayCancel />} />
+            <Route path="/company" element={<PaidGate><CompanyPortal /></PaidGate>} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

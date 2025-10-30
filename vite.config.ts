@@ -10,7 +10,7 @@ export default defineConfig(({ mode }) => ({
     port: 8080,
     proxy: {
       "/dev-proxy": {
-        target: process.env.VITE_API_BASE_URL || "https://poc-production-4050.up.railway.app",
+        target: process.env.VITE_API_BASE_URL || "https://speedrun-lockin-production.up.railway.app",
         changeOrigin: true,
         secure: false,
         rewrite: (p) => p.replace(/^\/dev-proxy/, ""),

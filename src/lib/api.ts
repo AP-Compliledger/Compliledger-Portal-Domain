@@ -555,15 +555,34 @@ export const verificationApi = {
   submitByArtifact: async (artifact_id: string, profile_id: string, skipOracle = false) => {
     const base = `/api/v1/verification/blockchain-integration/by-artifact/${artifact_id}`;
     const payload: any = { profile_id, baseline: 'high', skip_chain: Boolean(skipOracle) };
-    return req<BlockchainIntegrationResponse>(
-      base,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        timeoutMs: 280000,
+    try {
+      return await req<BlockchainIntegrationResponse>(
+        base,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          timeoutMs: 280000,
+        }
+      );
+    } catch (e: any) {
+      const msg = String(e?.message || e || '');
+      // Safari/Network transient errors often surface as TypeError: Load failed / Failed to fetch
+      if (/Load failed|Failed to fetch|NetworkError|network connection was lost/i.test(msg)) {
+        // Fallback through Vite dev proxy if available
+        return await reqDirect<BlockchainIntegrationResponse>(
+          `/dev-proxy${base}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            timeoutMs: 280000,
+            suppressErrorLog: true,
+          } as any
+        );
       }
-    );
+      throw e;
+    }
   },
 };
 
