@@ -63,11 +63,11 @@ const Pay: React.FC = () => {
     <div className="max-w-xl mx-auto p-6">
       <Card className="cosmic-glass">
         <CardHeader>
-          <CardTitle>Unlock Company Portal</CardTitle>
+          <CardTitle>Unlock CompliPortal</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            One-time payment of <b>$1</b> unlocks permanent access to the Company Portal.
+            In 5 minutes, prove your product meets FedRAMP standards — upload, verify, and download your compliance report for $1
           </p>
           <div className="flex gap-3">
             <Button onClick={payNow} disabled={busy} className="min-w-40">
