@@ -8,10 +8,17 @@ import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { artifactsApi, verificationApi, BASE_URL, feedbackApi } from '@/lib/api';
+import { artifactsApi, verificationApi, BASE_URL, feedbackApi, walletAuthApi, nftApi, nftLogApi } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
+import { usePrivy } from '@privy-io/react-auth';
+import { usePeraWallet } from '@/hooks/usePeraWallet';
+import { signChallengeTransaction } from '@/lib/walletAuth';
+import algosdk from 'algosdk';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 const CompanyPortal = () => {
+  const { authenticated: privyAuthed, user: privyUser } = (usePrivy() as any);
+  const privyEmail: string | null = privyAuthed ? (privyUser?.email?.address || privyUser?.email || null) : null;
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [artifactId, setArtifactId] = useState<string | null>(null);
   const [artifactHash, setArtifactHash] = useState<string | null>(null);
@@ -41,6 +48,8 @@ const CompanyPortal = () => {
   const [controlsFailed, setControlsFailed] = useState<number | null>(null);
   // Debug option: allow skipping oracle submission
   const [skipOracle, setSkipOracle] = useState(false);
+  const [aiDisclaimerOpen, setAiDisclaimerOpen] = useState(false);
+  const [aiDisclaimerAccepted, setAiDisclaimerAccepted] = useState(false);
   // OSCAL links (fields may be absent; mark optional to avoid type errors)
   const [oscalLinks, setOscalLinks] = useState<null | {
     directory_cid?: string;
@@ -100,6 +109,77 @@ const CompanyPortal = () => {
   const progressConfigRef = useRef<{ p1Ceil: number; p1Ms: number; p2Ceil: number; p2Ms: number; startTs: number }>({ p1Ceil: 60, p1Ms: 43000, p2Ceil: 85, p2Ms: 30000, startTs: 0 });
   // Estimated read time (minutes) for assessment results
   const [readMinutes, setReadMinutes] = useState<number | null>(null);
+  const { pera, account, isConnected, connect } = usePeraWallet();
+  const [walletJwt, setWalletJwt] = useState<string | null>(null);
+  const nftPollRef = useRef<number | null>(null);
+  const nftLoggedRef = useRef<boolean>(false);
+  const [nftFlow, setNftFlow] = useState<'idle'|'challenging'|'signing'|'verifying'|'minting'|'polling'|'waiting_optin'|'transferred'|'error'>('idle');
+  const [nftInfo, setNftInfo] = useState<{ status?: string | null; token_id?: string | number | null; explorer_asset?: string | null; explorer_tx?: string | null; need_opt_in?: boolean | null } | null>(null);
+  const [mintDialogOpen, setMintDialogOpen] = useState(false);
+  const [nftImageUrl, setNftImageUrl] = useState<string | null>(null);
+  const [nftName, setNftName] = useState<string | null>(null);
+  const [mintDialogHasAutoOpened, setMintDialogHasAutoOpened] = useState(false);
+  const [mintDialogDismissed, setMintDialogDismissed] = useState(false);
+  const [showSparkles, setShowSparkles] = useState(false);
+  const [sparkles, setSparkles] = useState<Array<{ top: number; left: number; delay: number }>>([]);
+  const FALLBACK_NFT_IMAGE = 'https://cf-ipfs.com/ipfs/bafkreie2bqtob7y6ocbxrbwfgm3idzi7xulaxy7d4zdfq4ljtm2cjcucwy';
+  const [imgSrc, setImgSrc] = useState<string>(FALLBACK_NFT_IMAGE);
+  const [imgAttempts, setImgAttempts] = useState<number>(0);
+
+  const nextGatewayUrl = (src: string): string | null => {
+    try {
+      const m = src.match(/https?:\/\/[^/]+\/ipfs\/([^/?#]+)(.*)/i);
+      if (!m) return null;
+      const cid = m[1];
+      const rest = m[2] || '';
+      const host = (() => { try { return new URL(src).host; } catch { return ''; } })();
+      const order = [
+        'cf-ipfs.com',
+        'ipfs.io',
+        'dweb.link',
+        'nftstorage.link',
+        'gateway.pinata.cloud',
+      ];
+      const idx = Math.max(0, order.indexOf(host));
+      for (let i = 1; i <= order.length; i++) {
+        const h = order[(idx + i) % order.length];
+        const candidate = `https://${h}/ipfs/${cid}${rest}`;
+        if (candidate !== src) return candidate;
+      }
+      return null;
+    } catch { return null; }
+  };
+
+  const getAuthedName = (): string => {
+    try {
+      const raw = localStorage.getItem('auth_user_v1');
+      if (raw) {
+        const u = JSON.parse(raw);
+        const n = typeof u?.full_name === 'string' ? u.full_name : null;
+        if (n) return n;
+      }
+    } catch {}
+    const em = privyEmail || '';
+    if (typeof em === 'string' && em.includes('@')) return em.split('@')[0] || 'User';
+    return 'User';
+  };
+
+  useEffect(() => {
+    if (mintDialogOpen) {
+      const arr = Array.from({ length: 14 }).map(() => ({ top: Math.random() * 100, left: Math.random() * 100, delay: Math.floor(Math.random() * 400) }));
+      setSparkles(arr);
+      setShowSparkles(true);
+      const t = window.setTimeout(() => setShowSparkles(false), 1400) as any;
+      return () => { window.clearTimeout(t); };
+    }
+  }, [mintDialogOpen]);
+
+  // Initialize image source when we learn (or change) the NFT media URL or dialog opens
+  useEffect(() => {
+    const first = nftImageUrl ? ipfsToHttp(nftImageUrl) : FALLBACK_NFT_IMAGE;
+    setImgSrc(first);
+    setImgAttempts(0);
+  }, [nftImageUrl, mintDialogOpen]);
 
   // Feedback: gated, step-by-step flow
   const [feedbackStep, setFeedbackStep] = useState<'hidden'|'stars'|'details'|'consent'|'done'>('hidden');
@@ -110,6 +190,7 @@ const CompanyPortal = () => {
   const [feedbackBusy, setFeedbackBusy] = useState<boolean>(false);
 
   const getAuthedEmail = (): string | null => {
+    if (privyEmail) return privyEmail;
     try {
       const raw = localStorage.getItem('auth_user_v1');
       if (!raw) return null;
@@ -119,7 +200,298 @@ const CompanyPortal = () => {
     } catch { return null; }
   };
 
+  const ipfsToHttp = (u: string): string => {
+    if (!u) return u;
+    if (u.startsWith('ipfs://')) return `https://cf-ipfs.com/ipfs/${u.slice(7)}`;
+    return u;
+  };
+
+  const loadNftMedia = async (assetId: number | string) => {
+    try {
+      const idxUrl = `https://testnet-idx.algonode.cloud/v2/assets/${assetId}`;
+      const meta = await fetch(idxUrl).then((r) => r.json()).catch(() => null);
+      const params = (meta && (meta.asset || meta['asset']) && (meta.asset.params || meta['asset'].params)) || null;
+      let murl = (params && (params.url || params['url'])) || '';
+      if (typeof murl === 'string' && /#arc3$/i.test(murl)) murl = murl.replace(/#arc3$/i, '');
+      let httpUrl = typeof murl === 'string' ? ipfsToHttp(murl) : '';
+      let img: string | null = null;
+      let nameVal: string | null = (params && ((params['name'] as any) || (params['unit-name'] as any))) || null;
+      if (httpUrl) {
+        const j = await fetch(httpUrl, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+        if (j && typeof j.image === 'string') img = ipfsToHttp(j.image);
+        if (!nameVal && j && typeof j.name === 'string') nameVal = j.name;
+      }
+      if (img) setNftImageUrl(img);
+      if (nameVal) setNftName(nameVal);
+    } catch {}
+  };
+
+  const ensureWalletJwt = async (): Promise<{ jwt: string; address: string }> => {
+    const prior = walletJwt;
+    const pickValid = (a?: string | null) => (a && algosdk.isValidAddress(String(a))) ? String(a) : null;
+    let addr = pickValid(account) || pickValid(getAuthedWallet());
+    const decodeJwt = (t?: string | null) => {
+      if (!t) return null as null | Record<string, any>;
+      try {
+        const parts = t.split('.');
+        if (parts.length < 2) return null;
+        const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        const pad = b64.padEnd(b64.length + (4 - (b64.length % 4)) % 4, '=');
+        const json = atob(pad);
+        return JSON.parse(json) as Record<string, any>;
+      } catch { return null; }
+    };
+    const claims = decodeJwt(prior);
+    const claimAddr = pickValid((claims?.wallet_address || claims?.address || null) as any);
+    // If we have no detected addr but JWT has a valid one, use it as addr
+    if (!addr && claimAddr) addr = claimAddr;
+    if (!addr) {
+      try { await connect(); } catch {}
+      for (let i = 0; i < 5 && !addr; i++) {
+        try {
+          const addrs = await (pera as any).reconnectSession();
+          if (Array.isArray(addrs) && addrs.length > 0) {
+            addr = pickValid(addrs[0]);
+          }
+        } catch {}
+        if (!addr) {
+          addr = pickValid(account) || pickValid(getAuthedWallet());
+        }
+        if (!addr) {
+          await new Promise((r) => setTimeout(r, 300));
+        }
+      }
+      if (!addr) {
+        const email = getAuthedEmail();
+        if (email) {
+          try {
+            const { data } = await supabase.from('contact_submissions').select('wallet_address').eq('email', email).maybeSingle();
+            const dbAddr = pickValid((data as any)?.wallet_address || null);
+            if (dbAddr) addr = dbAddr;
+          } catch {}
+        }
+      }
+    }
+    if (!addr) throw new Error('Connect Pera Wallet (TestNet) to claim the NFT');
+    const normalizedAddr = String(addr).trim();
+    if (!algosdk.isValidAddress(normalizedAddr)) {
+      throw new Error('Detected wallet is not a valid Algorand address. Please connect Pera (TestNet).');
+    }
+    try {
+      // Persist Algorand address into legacy auth and Supabase so email-based flows work
+      const email = getAuthedEmail();
+      if (email) {
+        try {
+          const raw = localStorage.getItem('auth_user_v1');
+          if (raw) {
+            const u = JSON.parse(raw);
+            if (u && u.wallet_address !== normalizedAddr) {
+              u.wallet_address = normalizedAddr;
+              localStorage.setItem('auth_user_v1', JSON.stringify(u));
+              window.dispatchEvent(new CustomEvent('auth:change'));
+            }
+          }
+        } catch {}
+        try {
+          await supabase.from('contact_submissions').upsert(
+            { email, wallet_address: normalizedAddr, updated_at: new Date().toISOString() },
+            { onConflict: 'email' }
+          );
+        } catch {}
+      }
+    } catch {}
+    // Reuse JWT only if it has a valid wallet address claim, and it matches (if we have a concrete addr)
+    if (prior && claimAddr && (!normalizedAddr || claimAddr === normalizedAddr)) {
+      return { jwt: prior, address: claimAddr };
+    }
+    setNftFlow('challenging');
+    try { console.debug('[nft] using address for challenge', normalizedAddr); } catch {}
+    const ch = await walletAuthApi.challenge(normalizedAddr);
+    setNftFlow('signing');
+    let signed: string;
+    try {
+      signed = await signChallengeTransaction(pera as any, normalizedAddr, (ch as any)?.message, ch.nonce);
+    } catch {
+      try { await (pera as any).reconnectSession(); } catch {}
+      try { await connect(); } catch {}
+      await new Promise((r) => setTimeout(r, 350));
+      signed = await signChallengeTransaction(pera as any, normalizedAddr, (ch as any)?.message, ch.nonce);
+    }
+    setNftFlow('verifying');
+    let v;
+    try {
+      v = await walletAuthApi.verify(normalizedAddr, ch.nonce, signed);
+    } catch {
+      await new Promise((r) => setTimeout(r, 400));
+      v = await walletAuthApi.verify(normalizedAddr, ch.nonce, signed);
+    }
+    const token = v.token;
+    try { localStorage.setItem('wallet_jwt', token); } catch {}
+    setWalletJwt(token);
+    return { jwt: token, address: normalizedAddr };
+  };
+
+  const startNftPolling = (fid: number, jwt: string | null) => {
+    if (nftPollRef.current) { window.clearTimeout(nftPollRef.current); nftPollRef.current = null; }
+    const loop = async () => {
+      try {
+        let st: any;
+        if (jwt) st = await nftApi.status(fid, jwt);
+        else {
+          const email = getAuthedEmail();
+          if (!email) throw new Error('Missing email');
+          st = await feedbackApi.nftStatus(fid, email);
+        }
+        setNftInfo({ status: st.status, token_id: st.token_id, explorer_asset: st.explorer_asset, explorer_tx: st.explorer_tx, need_opt_in: (st as any)?.need_opt_in ?? null });
+        const s = String(st.status || '').toUpperCase();
+        if (s === 'TRANSFERRED') { setNftFlow('transferred'); }
+        if (s === 'WAITING_FOR_OPTIN') { setNftFlow('waiting_optin'); }
+        else { setNftFlow('polling'); }
+        if (s === 'MINTED' || s === 'TRANSFERRED') {
+          // Open modal once
+          if (!mintDialogHasAutoOpened && !mintDialogDismissed) {
+            setMintDialogOpen(true);
+            setMintDialogHasAutoOpened(true);
+            if (st?.token_id && !nftImageUrl) { try { void loadNftMedia(st.token_id as any); } catch {} }
+          }
+          // Log once to Edge Function
+          if (!nftLoggedRef.current) {
+            nftLoggedRef.current = true;
+            try {
+              await nftLogApi.logMint({
+                nft_proof_id: Number(st.nft_proof_id ?? fid),
+                feedback_id: fid,
+                status: st.status,
+                token_id: st.token_id,
+                tx_hash: st.tx_hash,
+                chain: st.chain,
+                explorer_asset: st.explorer_asset,
+                explorer_tx: st.explorer_tx,
+                minted_at: st.minted_at,
+                error_code: st.error_code,
+              });
+            } catch {}
+          }
+          // Stop polling after minted/transferred
+          if (nftPollRef.current) { window.clearTimeout(nftPollRef.current); nftPollRef.current = null; }
+          return;
+        }
+      } catch {}
+      nftPollRef.current = window.setTimeout(loop, 3500) as any;
+    };
+    setNftFlow('polling');
+    nftPollRef.current = window.setTimeout(loop, 0) as any;
+  };
+
+  const handleClaimNft = async () => {
+    if (!feedbackId) { toast({ title: 'Feedback required', description: 'Submit feedback first.', variant: 'destructive' }); return; }
+    try {
+      setMintDialogHasAutoOpened(false);
+      setMintDialogDismissed(false);
+      let jwt: string | null = null;
+      let address: string | null = null;
+      try {
+        const tmp = await ensureWalletJwt();
+        jwt = tmp.jwt; address = tmp.address;
+      } catch (authErr) {
+        const email = getAuthedEmail();
+        if (!email) throw authErr;
+        const pickValid = (a?: string | null) => (a && algosdk.isValidAddress(String(a))) ? String(a) : null;
+        address = pickValid(account) || pickValid(getAuthedWallet());
+        if (!address) throw authErr;
+        setNftFlow('minting');
+        const res = await feedbackApi.mintNft(feedbackId, email);
+        setNftInfo({ status: res.status, token_id: res.token_id, explorer_asset: res.explorer_asset, explorer_tx: res.explorer_tx, need_opt_in: (res as any)?.need_opt_in ?? null });
+        startNftPolling(feedbackId, null);
+        return;
+      }
+      setNftFlow('minting');
+      let res;
+      const decodeJwt = (t?: string | null) => {
+        if (!t) return null as null | Record<string, any>;
+        try {
+          const parts = t.split('.');
+          if (parts.length < 2) return null;
+          const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+          const pad = b64.padEnd(b64.length + (4 - (b64.length % 4)) % 4, '=');
+          const json = atob(pad);
+          return JSON.parse(json) as Record<string, any>;
+        } catch { return null; }
+      };
+      const claims = decodeJwt(jwt);
+      const claimAddr = typeof claims?.wallet_address === 'string' ? claims.wallet_address : (typeof claims?.address === 'string' ? claims.address : null);
+      try {
+        if (!claimAddr) {
+          // If JWT lacks wallet address claims, prefer legacy email-based mint
+          const email = getAuthedEmail();
+          if (!email) throw new Error('Missing email for legacy mint fallback');
+          res = await feedbackApi.mintNft(feedbackId, email);
+        } else {
+          res = await nftApi.mint(feedbackId, jwt, { address, email: getAuthedEmail() || undefined });
+        }
+      } catch (e: any) {
+        // Fallback to legacy endpoint that keys off user email header if direct mint rejects
+        const email = getAuthedEmail();
+        if (!email) throw e;
+        res = await feedbackApi.mintNft(feedbackId, email);
+      }
+      setNftInfo({ status: res.status, token_id: res.token_id, explorer_asset: res.explorer_asset, explorer_tx: res.explorer_tx, need_opt_in: (res as any)?.need_opt_in ?? null });
+      try {
+        const sNow = String(res.status || '').toUpperCase();
+        if (sNow === 'MINTED' || sNow === 'TRANSFERRED') {
+          if (!mintDialogHasAutoOpened && !mintDialogDismissed) {
+            setMintDialogOpen(true);
+            setMintDialogHasAutoOpened(true);
+            if (res?.token_id && !nftImageUrl) { try { void loadNftMedia(res.token_id as any); } catch {} }
+          }
+          if (!nftLoggedRef.current) {
+            nftLoggedRef.current = true;
+            try {
+              await nftLogApi.logMint({
+                nft_proof_id: Number(res.nft_proof_id ?? feedbackId),
+                feedback_id: feedbackId!,
+                status: res.status,
+                token_id: res.token_id,
+                tx_hash: res.tx_hash,
+                chain: res.chain,
+                explorer_asset: res.explorer_asset,
+                explorer_tx: res.explorer_tx,
+                minted_at: res.minted_at,
+                error_code: res.error_code,
+              });
+            } catch {}
+          }
+        }
+      } catch {}
+      // Only start polling if we are NOT already minted/transferred
+      const sFinal = String((res as any)?.status || '').toUpperCase();
+      if (sFinal !== 'MINTED' && sFinal !== 'TRANSFERRED') {
+        startNftPolling(feedbackId, jwt);
+      }
+    } catch (e) {
+      setNftFlow('error');
+      toast({ title: 'NFT claim failed', description: String(e), variant: 'destructive' });
+    }
+  };
+
+  const handleTransferNft = async () => {
+    try {
+      const fid = feedbackId;
+      const jwt = walletJwt;
+      const tokenId = nftInfo?.token_id as any;
+      if (!fid || !jwt || !tokenId) return;
+      await nftApi.transfer(tokenId, jwt);
+      startNftPolling(fid, jwt);
+    } catch (e) {
+      toast({ title: 'Transfer failed', description: String(e), variant: 'destructive' });
+    }
+  };
+
   const getAuthedWallet = (): string | null => {
+    try {
+      const w = (privyUser as any)?.wallet?.address || (privyUser as any)?.embeddedWallet?.address || null;
+      if (w) return String(w);
+    } catch {}
     try {
       const raw = localStorage.getItem('auth_user_v1');
       if (!raw) return null;
@@ -286,7 +658,15 @@ const CompanyPortal = () => {
     return () => {
       stopProgressTicker();
       if (summaryRef.current) { window.clearTimeout(summaryRef.current); summaryRef.current = null; }
+      if (nftPollRef.current) { window.clearTimeout(nftPollRef.current); nftPollRef.current = null; }
     };
+  }, []);
+
+  useEffect(() => {
+    try {
+      const t = localStorage.getItem('wallet_jwt');
+      if (t) setWalletJwt(t);
+    } catch {}
   }, []);
 
   // Removed unused helpers: seedLinksFromReports, deriveDirFromFileUrl
@@ -1789,18 +2169,26 @@ const CompanyPortal = () => {
                 {usedFallback && (
                   <div className="text-xs text-muted-foreground">Using default profiles while the server list is unavailable.</div>
                 )}
-                {/* Optional debug control to bypass oracle while diagnosing */}
+                {/* AI disclaimer and acceptance */}
                 <div className="flex items-center gap-2 pt-2">
-                  <input id="skip-oracle" type="checkbox" checked={skipOracle} onChange={(e) => setSkipOracle(e.target.checked)} />
-                  <label htmlFor="skip-oracle" className="text-xs text-muted-foreground">
-                    Skip Oracle submission (debug). On-chain registry will still be updated.
+                  <input id="ai-accept" type="checkbox" checked={aiDisclaimerAccepted} onChange={(e) => setAiDisclaimerAccepted(e.target.checked)} />
+                  <label htmlFor="ai-accept" className="text-xs text-muted-foreground">
+                    I have read and accept the AI disclaimer.
+                    <button type="button" className="ml-2 text-primary underline" onClick={() => setAiDisclaimerOpen(!aiDisclaimerOpen)}>Read</button>
                   </label>
                 </div>
+                {aiDisclaimerOpen && (
+                  <div className="mt-2 text-xs text-muted-foreground border rounded-md p-2">
+                    Our AI system is currently in its beta phase, and while we strive for accuracy and reliability, it may occasionally produce unexpected or imprecise responses. We’re continuously working to make it better, and your feedback plays a vital role in helping us improve.
+                    <br />
+                    Thank you for your understanding and support as we refine and enhance this experience together.
+                  </div>
+                )}
               </div>
 
               <Button
                 onClick={startAnalysis}
-                disabled={!artifactId || !artifactHash || !complianceStandard || isAnalyzing}
+                disabled={!artifactId || !artifactHash || !complianceStandard || isAnalyzing || !aiDisclaimerAccepted}
                 className="w-full"
               >
                 {isAnalyzing ? 'Processing...' : 'Start Verification'}
@@ -2086,7 +2474,46 @@ const CompanyPortal = () => {
                       )}
 
                       {feedbackStep === 'done' && (
-                        <div className="text-xs text-muted-foreground">Thanks for your feedback.</div>
+                        (() => {
+                          const s = String(nftInfo?.status || '').toUpperCase();
+                          const isMinted = s === 'MINTED' || s === 'TRANSFERRED';
+                          if (isMinted) {
+                            return (
+                              <div className="space-y-2">
+                                <div className="text-sm font-semibold">You have successfully unlocked the CompliPortal.</div>
+                                <div className="flex items-center gap-2">
+                                  <Button size="sm" onClick={() => { setMintDialogDismissed(false); setMintDialogOpen(true); try { if (nftInfo?.token_id && !nftImageUrl) { void loadNftMedia(nftInfo.token_id as any); } } catch {} }}>View NFT</Button>
+                                </div>
+                              </div>
+                            );
+                          }
+                          return (
+                            <div className="space-y-2">
+                              <div className="text-xs text-muted-foreground">Thanks for your feedback.</div>
+                              <div className="flex items-center gap-2">
+                                <Button size="sm" disabled={feedbackBusy || nftFlow==='minting' || nftFlow==='polling'} onClick={handleClaimNft}>Claim NFT</Button>
+                                {nftFlow !== 'idle' && (
+                                  <span className="text-xs text-muted-foreground">
+                                    {nftFlow === 'challenging' && 'Getting challenge…'}
+                                    {nftFlow === 'signing' && 'Waiting for wallet signature…'}
+                                    {nftFlow === 'verifying' && 'Verifying wallet…'}
+                                    {nftFlow === 'minting' && 'Minting…'}
+                                    {nftFlow === 'polling' && 'Finalizing…'}
+                                    {nftFlow === 'waiting_optin' && 'Waiting for opt-in to transfer…'}
+                                    {nftFlow === 'transferred' && 'Transferred'}
+                                    {nftFlow === 'error' && 'Error'}
+                                  </span>
+                                )}
+                              </div>
+                              {nftFlow === 'waiting_optin' && (
+                                <div className="flex items-center gap-2">
+                                  <Button size="sm" variant="secondary" onClick={handleTransferNft}>Transfer after opt-in</Button>
+                                  {nftInfo?.token_id && <span className="text-xs text-muted-foreground">Asset ID: {String(nftInfo.token_id)}</span>}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()
                       )}
                     </div>
                   )}
@@ -2192,6 +2619,71 @@ const CompanyPortal = () => {
           </Button>
         </div>
       </div>
+      <Dialog
+        open={mintDialogOpen}
+        onOpenChange={(v) => {
+          setMintDialogOpen(v);
+          if (v) setMintDialogDismissed(false);
+          else setMintDialogDismissed(true);
+        }}
+      >
+        <DialogContent withSnow className="w-[92vw] max-w-md border border-primary/30 shadow-2xl sm:rounded-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-center">🎉 Congratulations, {getAuthedName()}!</DialogTitle>
+            <DialogDescription className="text-center text-balance">
+              <span className="font-semibold text-primary">You’ve officially joined the CompliLedger Beta Tester Circle!</span>
+              <br />
+              <span className="text-muted-foreground">As one of our early pioneers, you’ve helped shape the future of AI-driven compliance — and we couldn’t be more grateful for your contribution.</span>
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="relative">
+              <img
+                src={imgSrc}
+                onError={(e) => {
+                  // Rotate to the next gateway; fall back to local placeholder to avoid CORS 429 loops
+                  if (imgAttempts > 6) { (e.currentTarget as HTMLImageElement).src = '/placeholder.svg'; return; }
+                  const current = (e.currentTarget as HTMLImageElement).src;
+                  const next = nextGatewayUrl(current) || (current.includes('/placeholder.svg') ? null : '/placeholder.svg');
+                  if (next) {
+                    setImgAttempts((n) => n + 1);
+                    setImgSrc(next);
+                  } else {
+                    (e.currentTarget as HTMLImageElement).src = '/placeholder.svg';
+                  }
+                }}
+                alt="NFT"
+                className="w-full h-auto rounded-xl border border-primary/30 shadow-lg object-contain max-h-[50vh]"
+              />
+              {showSparkles && (
+                <div className="sparkle-container">
+                  {sparkles.map((s, i) => (
+                    <span key={i} className="sparkle" style={{ top: `${s.top}%`, left: `${s.left}%`, animationDelay: `${s.delay}ms` }} />
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="text-sm font-medium text-center">
+              {nftName || (nftInfo?.token_id ? `CompliLedger Beta Tester #${nftInfo.token_id}` : 'CompliLedger NFT')}
+            </div>
+            <div className="flex gap-3 justify-center">
+              {nftInfo?.explorer_asset && (
+                <Button asChild>
+                  <a href={nftInfo.explorer_asset} target="_blank" rel="noreferrer">View Asset</a>
+                </Button>
+              )}
+              {nftInfo?.explorer_tx && (
+                <Button asChild variant="outline">
+                  <a href={nftInfo.explorer_tx} target="_blank" rel="noreferrer">View Transaction</a>
+                </Button>
+              )}
+            </div>
+          </div>
+          <DialogFooter className="justify-center">
+            <Button onClick={() => setMintDialogOpen(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

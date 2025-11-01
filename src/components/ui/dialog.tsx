@@ -15,28 +15,68 @@ const DialogClose = DialogPrimitive.Close
 const DialogOverlay = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Overlay>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
->(({ className, ...props }, ref) => (
+>(({ className, children, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "app-dialog-overlay fixed inset-0 z-[1000] bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      "app-dialog-overlay fixed inset-0 z-[1000] bg-background/60 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
       className
     )}
     {...props}
-  />
+  >
+    {children}
+  </DialogPrimitive.Overlay>
 ))
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 
 type DialogContentProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
   hideClose?: boolean
+  withSnow?: boolean
+}
+
+function Snowfall({ count = 120 }: { count?: number }) {
+  const flakes = React.useMemo(() => {
+    return Array.from({ length: count }).map((_, i) => {
+      const rw = Math.floor(Math.random() * 10) + 1; // 1..10px
+      const ra = Math.floor(Math.random() * 11) + 8; // faster duration
+      const rd = Math.floor(Math.random() * 7) + 0; // shorter delay
+      const rc = Math.floor(Math.random() * 10) + 90; // lighter grays (90..100)
+      const leftPct = (i * (100 / count)) + '%';
+      return { rw, ra, rd, rc, leftPct };
+    });
+  }, [count]);
+  return (
+    <div className="app-snow-overlay">
+      {flakes.map((f, idx) => (
+        <span
+          key={idx}
+          className="app-snow-dot"
+          style={{
+            left: f.leftPct as any,
+            width: `${f.rw}px`,
+            height: `${f.rw}px`,
+            background: `radial-gradient(circle, hsla(0,0%,100%,0.92) 0%, hsla(0,0%,${f.rc}%,0.6) 55%, transparent 75%)` as any,
+            boxShadow: `0 0 12px 8px hsla(0,0%,${f.rc}%,0.45)` as any,
+            animationDuration: `${f.ra}s`,
+            animationDelay: `${f.rd}s`,
+          }}
+        />
+      ))}
+    </div>
+  );
 }
 
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps
->(({ className, children, hideClose, ...props }, ref) => (
+>(({ className, children, hideClose, withSnow, ...props }, ref) => (
   <DialogPortal>
-    <DialogOverlay />
+    <DialogOverlay
+      className={withSnow ? "bg-transparent backdrop-blur-none" : undefined}
+      style={withSnow ? { background: "linear-gradient(rgba(128,128,128,0.8), #ffffff)" } : undefined}
+    >
+      {withSnow && <Snowfall />}
+    </DialogOverlay>
     <DialogPrimitive.Content
       ref={ref}
       className={cn(

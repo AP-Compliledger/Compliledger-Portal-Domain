@@ -1,11 +1,13 @@
 
 import React, { useState, useEffect } from 'react';
 import Logo from './Logo';
+import { Button } from '@/components/ui/button';
 import { Sun, Moon } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { Link, useLocation } from 'react-router-dom';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { usePeraWallet } from '@/hooks/usePeraWallet';
+import { usePrivy } from '@privy-io/react-auth';
 import { toast } from 'sonner';
 import {
   DropdownMenu,
@@ -15,6 +17,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 
 const Header = () => {
+  const { ready: pReady, authenticated: pAuthed, user: pUser, login: pLogin, logout: pLogout } = (usePrivy() as any);
   const [isDarkMode, setIsDarkMode] = useState(false); // Default to light mode
   const [authUser, setAuthUser] = useState<null | {
     wallet_address: string;
@@ -128,7 +131,31 @@ const Header = () => {
             {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
           </button>
           {/* User dropdown on mobile */}
-          {authUser && (
+          {pAuthed && (
+            <DropdownMenu>
+              <DropdownMenuTrigger className="flex items-center gap-2 px-2 py-1 rounded-md hover:bg-muted/50">
+                <Avatar className="h-7 w-7">
+                  <AvatarFallback>{initials((authUser?.full_name || (pUser?.email?.address || pUser?.email || 'U').split('@')[0]))}</AvatarFallback>
+                </Avatar>
+                <div className="text-[11px] leading-tight max-w-[40vw] truncate">
+                  {authUser?.full_name || ((pUser?.email?.address || pUser?.email || '') as string).split('@')[0] || 'User'}
+                </div>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-40">
+                <DropdownMenuItem
+                  onClick={async () => {
+                    try { await pLogout(); } catch {}
+                    try { localStorage.removeItem('auth_user_v1'); window.dispatchEvent(new CustomEvent('auth:change')); } catch {}
+                    try { await disconnect(); } catch {}
+                    try { toast.success('Signed out'); } catch {}
+                  }}
+                >
+                  Logout
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          {authUser && !pAuthed && (
             <DropdownMenu>
               <DropdownMenuTrigger className="flex items-center gap-2 px-2 py-1 rounded-md hover:bg-muted/50">
                 <Avatar className="h-7 w-7">
@@ -188,7 +215,31 @@ const Header = () => {
             />
             <Sun size={18} className={`${!isDarkMode ? 'text-primary' : 'text-muted-foreground'}`} />
           </div>
-          {authUser && (
+          {pAuthed && (
+            <DropdownMenu>
+              <DropdownMenuTrigger className="flex items-center gap-2 px-2 py-1 rounded-md hover:bg-muted/50">
+                <Avatar className="h-8 w-8">
+                  <AvatarFallback>{initials((authUser?.full_name || (pUser?.email?.address || pUser?.email || 'U').split('@')[0]))}</AvatarFallback>
+                </Avatar>
+                <div className="text-sm leading-tight">
+                  <div className="font-medium">{authUser?.full_name || ((pUser?.email?.address || pUser?.email || '') as string).split('@')[0] || 'User'}</div>
+                </div>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-40">
+                <DropdownMenuItem
+                  onClick={async () => {
+                    try { await pLogout(); } catch {}
+                    try { localStorage.removeItem('auth_user_v1'); window.dispatchEvent(new CustomEvent('auth:change')); } catch {}
+                    try { await disconnect(); } catch {}
+                    try { toast.success('Signed out'); } catch {}
+                  }}
+                >
+                  Logout
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          {authUser && !pAuthed && (
             <DropdownMenu>
               <DropdownMenuTrigger className="flex items-center gap-2 px-2 py-1 rounded-md hover:bg-muted/50">
                 <Avatar className="h-8 w-8">
@@ -217,6 +268,9 @@ const Header = () => {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+          )}
+          {!pAuthed && !authUser && (
+            <Button size="sm" onClick={() => pLogin?.()}>Sign in</Button>
           )}
         </div>
       </header>

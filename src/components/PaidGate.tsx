@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
+import { usePrivy } from '@privy-io/react-auth';
 
 function getAuth() {
   try {
@@ -21,14 +22,28 @@ const PaidGate: React.FC<React.PropsWithChildren> = ({ children }) => {
   const loc = useLocation();
   const [loading, setLoading] = useState(true);
   const [allowed, setAllowed] = useState(false);
+  const { ready: privyReady, authenticated, user } = (usePrivy() as any);
+  const privyEmail = authenticated ? (user?.email?.address || user?.email || null) : null;
   const auth = useMemo(() => getAuth(), [loc.key]);
 
   useEffect(() => {
     let mounted = true;
     (async () => {
+      // Wait for Privy to initialize so we can prefer its identity
+      if (!privyReady) return;
+      
+      // CRITICAL: Require authentication - either Privy OR legacy localStorage
+      const hasIdentity = authenticated || privyEmail || auth.email;
+      if (!hasIdentity) {
+        // No identity at all - block access and stay loading (AuthGate should show)
+        if (mounted) setLoading(false);
+        setAllowed(false);
+        return;
+      }
+      
       try {
         const { data, error } = await supabase.functions.invoke('user-paid-status', {
-          body: { user_email: auth.email, wallet_address: auth.wallet },
+          body: { user_email: privyEmail ?? auth.email, wallet_address: auth.wallet },
         });
         if (!mounted) return;
         if (error) throw error;
@@ -41,7 +56,7 @@ const PaidGate: React.FC<React.PropsWithChildren> = ({ children }) => {
       }
     })();
     return () => { mounted = false; };
-  }, [auth.email, auth.wallet]);
+  }, [auth.email, auth.wallet, privyReady, privyEmail, authenticated]);
 
   useEffect(() => {
     if (loading) return;

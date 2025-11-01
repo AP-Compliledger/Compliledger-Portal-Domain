@@ -1,8 +1,15 @@
 {
   "installCommand": "npm ci --include=dev",
   "buildCommand": "npm run build",
-  "routes": [
-    { "handle": "filesystem" },
-    { "src": "/.*", "dest": "/index.html" }
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "Permissions-Policy", "value": "fullscreen=(self \"https://auth.privy.io\")" }
+      ]
+    }
+  ],
+  "rewrites": [
+    { "source": "/((?!assets/|favicon\\.ico|robots\\.txt|.*\\.[^/]+).*)", "destination": "/index.html" }
   ]
 }

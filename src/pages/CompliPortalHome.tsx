@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Shield, Users, FileCheck, ExternalLink, ArrowRight, Upload, Sliders, Wand2, CircleDollarSign, Download } from 'lucide-react';
+import { Shield, Users, FileCheck, ExternalLink, ArrowRight, Upload, Sliders, Wand2, CircleDollarSign, Download, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link } from 'react-router-dom';
@@ -56,7 +56,7 @@ const CompliPortalHome = () => {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl mx-auto items-stretch">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 max-w-5xl mx-auto items-stretch">
             <Card className="cosmic-glass w-full h-full flex flex-col min-h-[200px]">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -96,7 +96,21 @@ const CompliPortalHome = () => {
               </CardHeader>
               <CardContent className="flex-1">
                 <p className="text-muted-foreground">
-                  Share your product feedback and receive a commemorative NFT as a thank‑you.
+                  Share your product feedback and receive a commemorative NFT as a thank‑you for being the Beta-User.
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card className="cosmic-glass w-full h-full flex flex-col min-h-[200px]">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <EyeOff className="h-5 w-5 text-red-500" />
+                  Zero Retention
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex-1">
+                <p className="text-muted-foreground">
+                  We don’t keep your code, Every SBOM and smart contract is securely processed, verified, and permanently erased.
                 </p>
               </CardContent>
             </Card>

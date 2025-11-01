@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Falling Bubbles (Slower & Lighter)</title>
+  <style>
+    html, body { height: 100%; width: 100%; margin: 0; }
+    body {
+      background: linear-gradient(rgba(128,128,128,0.8), #ffffff);
+      overflow: hidden;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+    }
+    .scene { position: relative; height: 100%; width: 100%; }
+
+    .b {
+      position: absolute;
+      top: -50px;
+      border-radius: 50%;
+      will-change: transform, top;
+      animation-name: fall;
+      animation-iteration-count: infinite;
+    }
+
+    @keyframes fall {
+      0%   { transform: scale(0); }
+      2%   { transform: scale(1); top: -50px; }
+      100% { transform: scale(0); top: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="scene" id="scene"></div>
+
+  <script>
+    // Lower density
+    const b = 40; // was 100
+
+    const scene = document.getElementById('scene');
+
+    for (let i = 0; i < b; i++) {
+      const el = document.createElement('div');
+      el.className = 'b';
+
+      // Size 1..10 px
+      const rw = Math.floor(Math.random() * 10) + 1;
+
+      // Much slower: 25..60s
+      const ra = Math.floor(Math.random() * 36) + 25;
+
+      // Stagger more: 2..15s
+      const rd = Math.floor(Math.random() * 14) + 2;
+
+      // Very light grays: 91..100%
+      const rc = Math.floor(Math.random() * 10) + 90;
+
+      // Distribute across width
+      const leftPct = (i * (100 / b)) + '%';
+
+      el.style.width = rw + 'px';
+      el.style.height = rw + 'px';
+      el.style.left = leftPct;
+      el.style.background = `hsla(0, 0%, ${rc}%, 0.8)`;
+      el.style.boxShadow = `0 0 15px 10px hsla(0, 0%, ${rc}%, 0.5)`;
+      el.style.animationDuration = ra + 's';
+      el.style.animationDelay = rd + 's';
+
+      scene.appendChild(el);
+    }
+  </script>
+</body>
+</html>

@@ -1,3 +1,4 @@
+import { supabase } from './supabase';
 const PROD_FALLBACK = 'https://speedrun-lockin-production.up.railway.app';
 export const BASE_URL =
   (import.meta.env.VITE_API_BASE_URL && import.meta.env.VITE_API_BASE_URL.trim()) ||
@@ -11,6 +12,31 @@ export const FEEDBACK_BASE_URL =
 // Types (from backend docs)
 // --------------------
 export interface ApiError { detail: string | { msg: string; type: string; loc?: (string|number)[] }[] }
+
+// FEEDBACK service: URL-encoded helper to reduce CORS preflight risk
+async function reqFeedbackUrlEncoded<T>(path: string, body: Record<string, string>, init?: RequestInit): Promise<T> {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), 20000);
+  try {
+    const url = `${FEEDBACK_BASE_URL}${path}`;
+    const payload = new URLSearchParams(body).toString();
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...(init?.headers || {}) },
+      body: payload,
+      signal: controller.signal,
+      ...(init || {}),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      console.error('[feedback-api] response error(urlencoded)', { path, status: res.status, statusText: res.statusText, body: text.slice(0, 500) });
+      throw new Error(`${res.status} ${res.statusText}${text ? `: ${text}` : ''}`);
+    }
+    return (await res.json()) as T;
+  } finally {
+    clearTimeout(id);
+  }
+}
 
 async function reqFeedback<T>(path: string, init?: (RequestInit & { suppressErrorLog?: boolean; timeoutMs?: number })): Promise<T> {
   const controller = new AbortController();
@@ -562,7 +588,7 @@ export const verificationApi = {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
-          timeoutMs: 280000,
+          timeoutMs: 300000,
         }
       );
     } catch (e: any) {
@@ -652,4 +678,70 @@ export const auditorApi = {
   attest: (body: { artifact_hash: string; auditor_id?: string; statement: string; evidence_url?: string; status?: string }) =>
     req<{ status: string; attestation: unknown }>(`/api/v1/auditor/attestations`, { method: 'POST', body: JSON.stringify(body) }),
   listAttestations: (artifact_hash: string) => req<{ artifact_hash: string; count: number; items: unknown[] }>(`/api/v1/auditor/attestations/${artifact_hash}`),
+};
+
+// --------------------
+// Wallet auth (feedback service)
+// --------------------
+export const walletAuthApi = {
+  challenge: (address: string) =>
+    reqFeedback<{ nonce: string; message?: string; expires_in_seconds?: number }>(`/v1/auth/wallet_challenge`, {
+      method: 'POST',
+      body: { address } as any,
+    }),
+  verify: (address: string, nonce: string, signed_txn_b64: string) =>
+    reqFeedback<{ token: string; address: string; email: string | null }>(`/v1/auth/wallet_verify`, {
+      method: 'POST',
+      body: { address, nonce, signed_txn_b64 } as any,
+    }),
+};
+
+// --------------------
+// NFT (JWT-based)
+// --------------------
+export const nftApi = {
+  mint: (feedbackId: number | string, jwt: string, opts?: { address?: string; email?: string }) =>
+    reqFeedback<MintNftResponse>(`/v1/feedback/${feedbackId}/mint-nft/direct`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${jwt}`,
+        ...(opts?.email ? { 'X-User-Email': opts.email } : {}),
+        ...(opts?.address ? { 'X-Wallet-Address': opts.address } : {}),
+      },
+      body: opts?.address ? ({ address: opts.address, wallet_address: opts.address } as any) : undefined,
+    }),
+  status: (feedbackId: number | string, jwt: string) =>
+    reqFeedback<NftStatusResponse>(`/v1/feedback/${feedbackId}/nft`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${jwt}` },
+    }),
+  transfer: (assetId: number | string, jwt: string) =>
+    reqFeedback<MintNftResponse>(`/v1/nft/${assetId}/transfer`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${jwt}` },
+    }),
+};
+
+// --------------------
+// Supabase Edge Function: NFT mint logging
+// --------------------
+export interface NftLogPayload {
+  nft_proof_id: number | string;
+  feedback_id: number | string;
+  status?: string | null;
+  token_id?: string | number | null;
+  tx_hash?: string | null;
+  chain?: string | null;
+  explorer_asset?: string | null;
+  explorer_tx?: string | null;
+  minted_at?: string | null;
+  error_code?: string | null;
+}
+
+export const nftLogApi = {
+  logMint: async (payload: NftLogPayload) => {
+    const { data, error } = await supabase.functions.invoke('log-nft-mint', { body: payload });
+    if (error) throw error;
+    return data as { ok: boolean } | null;
+  },
 };

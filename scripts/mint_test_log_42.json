@@ -1,0 +1,667 @@
+[
+  {
+    "t": "2025-10-31T15:17:57.136Z",
+    "step": "create_feedback",
+    "data": {
+      "id": 42,
+      "user_id": "2494d530-1776-42ca-a59b-92482df26e22",
+      "report_id": null,
+      "rating": 1,
+      "nps_rating": 10,
+      "comment": "string",
+      "source": "email",
+      "consent": false,
+      "consented_at": null,
+      "created_at": "2025-10-31T15:17:57.142200Z",
+      "updated_at": "2025-10-31T15:17:57.142200Z"
+    }
+  },
+  {
+    "t": "2025-10-31T15:17:57.565Z",
+    "step": "mint_trigger",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "owner_address": null,
+      "need_opt_in": null,
+      "explorer_asset": null,
+      "explorer_tx": null,
+      "minted_at": null,
+      "transferred_at": null,
+      "error_code": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:17:57.703Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:17:59.849Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:18:03.020Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:18:08.050Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:18:15.504Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:18:26.014Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:18:41.393Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:18:56.899Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:19:12.267Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:19:27.809Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:19:43.219Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:19:58.633Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:20:14.028Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:20:29.388Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:20:44.748Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:21:02.438Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:21:18.062Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:21:33.463Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:21:48.827Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:22:04.187Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:22:19.555Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:22:37.179Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:22:52.507Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:23:07.824Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:23:23.141Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:23:38.502Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:23:53.877Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:24:09.421Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:24:24.797Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:24:40.094Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:24:55.448Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:25:10.807Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:25:26.182Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:25:41.691Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:25:57.004Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:26:12.358Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:26:27.707Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:26:43.113Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:26:58.465Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:27:14.004Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:27:29.458Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  },
+  {
+    "t": "2025-10-31T15:27:44.801Z",
+    "step": "nft_status",
+    "data": {
+      "nft_proof_id": 19,
+      "status": "PENDING",
+      "token_id": null,
+      "tx_hash": null,
+      "chain": null,
+      "minted_at": null,
+      "error_code": null,
+      "explorer_asset": null,
+      "explorer_tx": null
+    }
+  }
+]

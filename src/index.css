@@ -61,7 +61,39 @@
   }
 }
 
-  .light-mode {
+/* Ensure Privy modals always appear on top of everything */
+#privy-dialog-backdrop,
+#privy-dialog,
+[data-privy-modal],
+[data-privy-iframe-wrapper],
+iframe[src*="privy.io"] {
+  position: fixed !important;
+}
+
+/* Ensure app overlay blocks text selection and drag */
+.app-dialog-overlay {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+
+/* Put Privy content above its backdrop definitively */
+#privy-dialog,
+[data-privy-modal],
+[data-privy-iframe-wrapper],
+iframe[src*="privy.io"] {
+  z-index: 2147483647 !important;
+  pointer-events: auto !important; /* allow interaction inside */
+}
+
+/* Make Privy backdrop transparent and intercept outside clicks (blocks background while Privy is open) */
+#privy-dialog-backdrop {
+  z-index: 2147483646 !important; /* just under content */
+  background-color: transparent !important;
+  backdrop-filter: none !important;
+  pointer-events: none !important; /* capture outside clicks so background isn't interactable */
+}
+
+.light-mode {
     --background: 0 0% 98%; /* Very light grey */
     --foreground: 0 0% 20%; /* Dark grey */
 
@@ -302,6 +334,16 @@ body.app-locked .app-dialog-content {
   pointer-events: auto !important;
 }
 
+/* While Privy is open, AuthGate overlay/content must not capture any events */
+/* When Privy is open, let our overlay block background while AuthGate card stays disabled */
+body.privy-open .app-dialog-overlay,
+/* {
+  pointer-events: auto !important;
+} */
+body.privy-open .app-dialog-content {
+  pointer-events: none !important;
+}
+
 body.pera-open .site-overlay,
 body.pera-open .site-modal {
   pointer-events: none !important;
@@ -338,4 +380,58 @@ body.pera-open [class*="pera-wallet-connect-modal"] * {
 }
 .safe-pb {
   padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+/* Celebratory sparkle effect for NFT mint dialog */
+.sparkle-container {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.sparkle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background: radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.2) 60%, transparent 70%);
+  border-radius: 50%;
+  opacity: 0;
+  animation: sparkle-pop 900ms ease-out forwards;
+  box-shadow: 0 0 12px rgba(255,255,255,0.75);
+}
+
+@keyframes sparkle-pop {
+  0% { transform: scale(0.2) translateY(0); opacity: 0; }
+  20% { opacity: 1; }
+  60% { transform: scale(1.2) translateY(-8px); opacity: 0.9; }
+  100% { transform: scale(0.8) translateY(-18px); opacity: 0; }
+}
+
+.light-mode .sparkle {
+  background: radial-gradient(circle, rgba(255,215,0,0.95) 0%, rgba(255,215,0,0.25) 60%, transparent 70%);
+  box-shadow: 0 0 10px rgba(255,215,0,0.6);
+}
+
+/* Snowfall overlay for dialogs */
+.app-snow-overlay {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.app-snow-dot {
+  position: absolute;
+  top: -50px;
+  border-radius: 50%;
+  will-change: transform, top;
+  animation-name: app-snow-fall;
+  animation-iteration-count: infinite;
+}
+
+@keyframes app-snow-fall {
+  0% { transform: scale(0); }
+  2% { transform: scale(1); top: -50px; }
+  100% { transform: scale(0); top: 100%; }
 }

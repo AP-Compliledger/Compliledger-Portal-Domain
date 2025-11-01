@@ -15,6 +15,8 @@ import PayCancel from "./pages/PayCancel";
 import NotFound from "./pages/NotFound";
 // Users page removed from navigation and routing
 import AuthGate from "@/components/AuthGate";
+import PrivySync from "@/components/PrivySync";
+import PrivyAuthGate from "@/components/PrivyAuthGate";
 
 const queryClient = new QueryClient();
 
@@ -50,6 +52,7 @@ const App = () => (
         <Sonner />
         <BrowserRouter>
           <Header />
+          <PrivySync />
           <AuthGate />
           <GATrack />
           <Routes>

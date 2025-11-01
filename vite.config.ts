@@ -8,6 +8,10 @@ export default defineConfig(({ mode }) => ({
   server: {
     host: "::",
     port: 8080,
+    headers: {
+      // Allow Privy's auth iframe to request fullscreen in dev
+      'Permissions-Policy': 'fullscreen=(self "https://auth.privy.io")',
+    },
     proxy: {
       "/dev-proxy": {
         target: process.env.VITE_API_BASE_URL || "https://speedrun-lockin-production.up.railway.app",

@@ -7,7 +7,8 @@ import 'dotenv/config';
 import express from 'express';
 import pino from 'pino';
 import { z } from 'zod';
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { createRequire } from 'module';
+const requireCJS = createRequire(import.meta.url);
 
 const PORT = process.env.PORT || 8081;
 const MAILER_WEBHOOK_SECRET = process.env.MAILER_WEBHOOK_SECRET || '';
@@ -19,6 +20,7 @@ const SUPABASE_URL = process.env.SUPABASE_URL || '';
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_KEY || '';
 const WATCH_TIMEOUT_MS = Number(process.env.WATCH_TIMEOUT_MS || 15 * 60 * 1000);
 const WATCH_POLL_MS = Number(process.env.WATCH_POLL_MS || 4000);
+const APP_WEB_BASE_URL = process.env.APP_WEB_BASE_URL || '';
 
 const logger = pino({ transport: { target: 'pino-pretty' }, level: process.env.LOG_LEVEL || 'info' });
 
@@ -83,38 +85,209 @@ const NotifySchema = z.object({
 // Helpers
 function htmlEscape(s) { return String(s || '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
 
-async function renderPdfBase64({ artifact_hash, compliance_profile, score, controls_passed, controls_failed, oscal, registry_tx_url }) {
-  const pdfDoc = await PDFDocument.create();
-  const page = pdfDoc.addPage([595.28, 841.89]); // A4
-  const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+// pdf-lib disabled; all PDFs are generated via pdfmake
+async function renderPdfBase64() { return ''; }
 
-  const drawText = (text, x, y, size = 12, color = rgb(0,0,0)) => {
-    page.drawText(String(text || ''), { x, y, size, font, color });
+// Helpers for pdfmake parity
+async function fetchJsonSafe2(url) {
+  try {
+    const r = await fetch(url, { headers: { Accept: 'application/json,text/plain;q=0.9,*/*;q=0.8' } });
+    if (!r.ok) return null;
+    try { return await r.json(); } catch {
+      try { const t = await r.text(); return JSON.parse(t); } catch { return null; }
+    }
+  } catch { return null; }
+}
+
+async function fetchDataUrl(url) {
+  try {
+    const r = await fetch(url);
+    if (!r.ok) return null;
+    const b = await r.arrayBuffer();
+    const b64 = Buffer.from(b).toString('base64');
+    // Try to infer mime by extension
+    const mime = url.toLowerCase().endsWith('.png') ? 'image/png' : (url.toLowerCase().endsWith('.jpg') || url.toLowerCase().endsWith('.jpeg') ? 'image/jpeg' : 'application/octet-stream');
+    return `data:${mime};base64,${b64}`;
+  } catch { return null; }
+}
+
+function normNum2(v) {
+  if (typeof v === 'number') return v;
+  if (typeof v === 'string') { const n = parseFloat(v.replace('%','')); return Number.isFinite(n) ? n : undefined; }
+  return undefined;
+}
+
+function sevFillColor(sev) {
+  const s = String(sev || '').toLowerCase();
+  if (s === 'critical') return '#FEE2E2';
+  if (s === 'high') return '#FFEDD5';
+  if (s === 'medium') return '#FEF3C7';
+  if (s === 'low') return '#DCFCE7';
+  if (s === 'pass') return '#DCFCE7';
+  return '#F3F4F6';
+}
+
+function severityFromOscal(status, propsArr) {
+  const s = String(status || '').toLowerCase();
+  const props = Array.isArray(propsArr) ? propsArr : [];
+  const coverage = (props.find(p => p?.name === 'coverage')?.value || '').toLowerCase();
+  if (s === 'not-satisfied') return 'High';
+  if (coverage === 'partial') return 'Medium';
+  if (s === 'satisfied') return 'Pass';
+  return 'Low';
+}
+
+async function renderPdfmakeBase64({ artifact_hash, compliance_profile, score, controls_passed, controls_failed, oscal, registry_tx_url }) {
+  // Load browser-build pdfmake and attach vfs via global
+  let pdfMake = null;
+  try { pdfMake = requireCJS('pdfmake/build/pdfmake.js'); } catch { pdfMake = requireCJS('pdfmake/build/pdfmake'); }
+  if (typeof globalThis.window === 'undefined') globalThis.window = globalThis;
+  globalThis.pdfMake = pdfMake;
+  try { requireCJS('pdfmake/build/vfs_fonts.js'); } catch { /* ignore */ }
+  if (!globalThis.pdfMake || !globalThis.pdfMake.vfs) throw new Error('pdfmake not available');
+  pdfMake.vfs = globalThis.pdfMake.vfs;
+
+  // Determine verified directory from reports (prefer server truth), fallback to provided oscal
+  let verifiedDir = null;
+  try {
+    const rep = await fetchJsonSafe2(buildReportsUrl(artifact_hash));
+    verifiedDir = rep?.verified?.directory_url || (rep?.verified?.directory_cid ? `https://gateway.pinata.cloud/ipfs/${rep.verified.directory_cid}` : null);
+  } catch {}
+  if (!verifiedDir) verifiedDir = oscal?.directory_url || null;
+  const baseChoice = verifiedDir || '';
+
+  // Normalize assessment-results.json into UI-like findings and metrics
+  let findingsArr = [];
+  let scoreVal = (typeof score === 'number' ? score : undefined);
+  let passedVal = (typeof controls_passed === 'number' ? controls_passed : undefined);
+  let failedVal = (typeof controls_failed === 'number' ? controls_failed : undefined);
+  try {
+    let ar = null;
+    if (oscal?.assessment_results) {
+      ar = await fetchJsonSafe2(oscal.assessment_results);
+    }
+    if (!ar && baseChoice) {
+      const base = baseChoice.endsWith('/') ? baseChoice : baseChoice + '/';
+      ar = await fetchJsonSafe2(base + 'assessment-results.json');
+    }
+    if (ar) {
+      const arRoot = (ar && (ar['assessment-results'] || ar)) || null;
+      const res0 = Array.isArray(arRoot?.results) && arRoot.results.length ? arRoot.results[0] : null;
+      if (res0) {
+        const overall = arRoot?.framework_summary?.overall || res0?.framework_summary?.overall || null;
+        if (overall) {
+          const nScore = normNum2(overall?.score);
+          const nPassed = normNum2(overall?.passed);
+          const nFailed = normNum2(overall?.failed);
+          if (nScore != null) scoreVal = nScore;
+          if (nPassed != null) passedVal = nPassed;
+          if (nFailed != null) failedVal = nFailed;
+        }
+        if ((passedVal == null || failedVal == null) && res0?.compliance_status && typeof res0.compliance_status === 'object') {
+          const values = Object.values(res0.compliance_status).map(v => String(v).toLowerCase());
+          const p = values.filter(v => v === 'pass' || v === 'satisfied').length;
+          const f = values.filter(v => v === 'fail' || v === 'not-satisfied').length;
+          passedVal = (passedVal == null) ? p : passedVal;
+          failedVal = (failedVal == null) ? f : failedVal;
+          if (scoreVal == null && (p + f) > 0) scoreVal = Math.round((p / (p + f)) * 100);
+        }
+        if (Array.isArray(res0?.findings)) {
+          findingsArr = res0.findings.map(f => ({
+            control_id: (Array.isArray(f['related-controls']) && f['related-controls'][0]?.['control-id']) || undefined,
+            severity: severityFromOscal(f?.status, f?.props),
+            description: f?.description,
+            recommendation: f?.remediation?.description || 'None.',
+          }));
+        } else if (Array.isArray(res0?.control_results)) {
+          findingsArr = res0.control_results.map(cr => ({
+            control_id: cr?.control_id,
+            severity: String(cr?.status).toUpperCase() === 'FAIL' ? 'High' : 'Pass',
+            description: cr?.evidence,
+            recommendation: cr?.remediation || 'None.',
+          }));
+        }
+      }
+    }
+  } catch {}
+  if (scoreVal == null) scoreVal = 0;
+  if (passedVal == null) passedVal = 0;
+  if (failedVal == null) failedVal = 0;
+
+  // Load brand logo from app if configured
+  let logoDataUrl = null;
+  try {
+    if (APP_WEB_BASE_URL) {
+      const url = `${APP_WEB_BASE_URL.replace(/\/$/, '')}/Logo.png`;
+      logoDataUrl = await fetchDataUrl(url);
+    }
+  } catch {}
+
+  const headerCell = logoDataUrl
+    ? { columns: [ { image: 'brand', width: 24, margin: [0, 0, 8, 0] }, { text: 'CompliLedger Verification Report', style: 'h1' } ], columnGap: 8 }
+    : { text: 'CompliLedger Verification Report', style: 'h1' };
+  const headerBox = { table: { widths: ['*'], body: [[ headerCell ]] }, layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 12, paddingRight: () => 12, paddingTop: () => 10, paddingBottom: () => 10 }, fillColor: '#111827', margin: [0, 0, 0, 8] };
+  const metaRows = [ [{ text: 'Generated:', style: 'kvKey' }, { text: new Date().toLocaleString(), style: 'kvVal' }] ];
+  if (artifact_hash) metaRows.push([{ text: 'Artifact:', style: 'kvKey' }, { text: artifact_hash, style: 'kvVal' }]);
+  // Do not render OSCAL links in the mailed report
+  const metaGrid = { table: { widths: ['auto', '*'], body: metaRows }, layout: 'lightHorizontalLines', margin: [0, 0, 0, 8] };
+  const panel = { table: { widths: ['*', '*', '*'], body: [ [{ text: 'Score', style: 'panelKey' }, { text: 'Passed', style: 'panelKey' }, { text: 'Failed', style: 'panelKey' }], [{ text: `${scoreVal}%`, style: 'panelBig', color: '#10B981' }, { text: String(passedVal), style: 'panelBig', color: '#10B981' }, { text: String(failedVal), style: 'panelBig', color: '#EF4444' }] ] }, layout: 'lightHorizontalLines', margin: [0, 0, 0, 12] };
+  const tableBody = [[ { text: 'Controls', style: 'tableHeader' }, { text: 'Severity', style: 'tableHeader' }, { text: 'Description', style: 'tableHeader' }, { text: 'Recommendation', style: 'tableHeader' } ]];
+  (findingsArr || []).slice(0, 200).forEach((f) => {
+    const controlsRaw = String((f?.control_id || f?.control || f?.id || '—'));
+    const controlsList = controlsRaw.split(',').map((s) => s.trim()).filter(Boolean);
+    tableBody.push([
+      { text: controlsList.length ? controlsList.join(', ') : '—', margin: [0, 3, 0, 2] },
+      { text: String(f?.severity || '—'), margin: [0, 3, 0, 2], fillColor: sevFillColor(String(f?.severity)) },
+      { text: String(f?.description || '—'), margin: [0, 3, 0, 2] },
+      { text: String(f?.recommendation || '—'), margin: [0, 3, 0, 2] },
+    ]);
+  });
+  const findingsPanel = tableBody.length > 1
+    ? { table: { headerRows: 1, widths: ['*', 70, '*', '*'], body: tableBody }, layout: 'lightHorizontalLines', margin: [0, 6, 0, 0] }
+    : { text: 'No findings available', margin: [0, 6, 0, 0] };
+
+  const docDefinition = {
+    pageSize: 'A4',
+    pageMargins: [36, 36, 36, 36],
+    footer: (currentPage, pageCount) => ({
+      columns: [
+        { columns: [ logoDataUrl ? { image: 'brand', width: 16 } : { text: '•', margin: [0,0,0,0] }, { text: 'CompliLedger', style: 'footerBrand' } ], columnGap: 6, margin: [36, 0, 8, 0] },
+        { text: `Page ${currentPage} of ${pageCount}`, alignment: 'right', style: 'footerText', margin: [0, 0, 36, 0] },
+      ],
+      margin: [0, 8, 0, 0],
+    }),
+    content: [ headerBox, metaGrid, panel, { text: `Findings (${(findingsArr || []).length})`, style: 'h2', margin: [0, 12, 0, 4] }, findingsPanel ],
+    styles: {
+      h1: { fontSize: 18, bold: true, color: '#F9FAFB' },
+      h2: { fontSize: 14, bold: true, color: '#111827' },
+      kvKey: { fontSize: 10, bold: true, color: '#374151', margin: [0, 2, 8, 2] },
+      kvVal: { fontSize: 10, color: '#111827', margin: [0, 2, 0, 2] },
+      panelKey: { fontSize: 10, bold: true, color: '#374151', margin: [0, 4, 0, 2] },
+      panelBig: { fontSize: 20, bold: true, alignment: 'left', margin: [0, 2, 0, 4] },
+      tableHeader: { bold: true, fillColor: '#F3F4F6', color: '#111827' },
+      footerBrand: { fontSize: 9, color: '#6B7280' },
+      footerText: { fontSize: 9, color: '#6B7280' },
+    },
+    defaultStyle: { font: 'Roboto' },
   };
+  if (logoDataUrl) (docDefinition).images = { brand: logoDataUrl };
 
-  // Header
-  drawText('CompliLedger — Verification Report', 50, 800, 18);
-
-  // Summary block
-  drawText(`Artifact Hash: ${artifact_hash}`, 50, 770);
-  if (compliance_profile) drawText(`Compliance Profile: ${compliance_profile}`, 50, 752);
-  if (typeof score === 'number') drawText(`Score: ${score}`, 50, 734);
-  if (typeof controls_passed === 'number') drawText(`Controls Passed: ${controls_passed}`, 50, 716);
-  if (typeof controls_failed === 'number') drawText(`Controls Failed: ${controls_failed}`, 50, 698);
-  if (registry_tx_url) drawText(`Registry TX: ${registry_tx_url}`, 50, 680);
-
-  let y = 650;
-  drawText('OSCAL Links:', 50, y, 14); y -= 20;
-  if (oscal?.directory_url) { drawText(`Directory: ${oscal.directory_url}`, 60, y); y -= 18; }
-  if (oscal?.component_definition) { drawText(`Component Definition: ${oscal.component_definition}`, 60, y); y -= 18; }
-  if (oscal?.assessment_plan) { drawText(`Assessment Plan: ${oscal.assessment_plan}`, 60, y); y -= 18; }
-  if (oscal?.assessment_results) { drawText(`Assessment Results: ${oscal.assessment_results}`, 60, y); y -= 18; }
-  if (oscal?.poam) { drawText(`POA&M: ${oscal.poam}`, 60, y); y -= 18; }
-
-  const bytes = await pdfDoc.save();
-  // Convert to base64
-  const b64 = Buffer.from(bytes).toString('base64');
-  return b64;
+  const maker = pdfMake;
+  const b64 = await new Promise((resolve, reject) => {
+    try {
+      const instance = maker.createPdf(docDefinition);
+      if (typeof instance.getBuffer === 'function') {
+        instance.getBuffer((buffer) => {
+          try { resolve(Buffer.from(buffer).toString('base64')); } catch (e) { reject(e); }
+        });
+      } else if (typeof instance.getBase64 === 'function') {
+        instance.getBase64((data) => resolve(data));
+      } else {
+        reject(new Error('pdfmake instance lacks getBuffer/getBase64'));
+      }
+    } catch (e) { reject(e); }
+  });
+  return String(b64 || '');
 }
 
 async function sendBrevoEmail({ to, subject, html, attachments }) {
@@ -199,7 +372,8 @@ async function sendReportInternal(body) {
   const p = parse.data;
   if (sent.get(p.verification_request_id)) return { ok: true, dedup: true };
 
-  const pdfB64 = await renderPdfBase64({
+  // Generate only with pdfmake. If it fails, surface error.
+  const pdfB64 = await renderPdfmakeBase64({
     artifact_hash: p.artifact_hash,
     compliance_profile: p.compliance_profile,
     score: p.score ?? undefined,
