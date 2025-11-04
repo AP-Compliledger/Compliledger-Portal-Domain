@@ -16,65 +16,45 @@ export default function PrivySync() {
       const email = user?.email?.address || user?.email || null;
       const wallet = user?.wallet?.address || user?.embeddedWallet?.address || null;
 
-      if (email) {
-        // Sync to localStorage for legacy gates
-        const authUser = {
-          email,
-          wallet_address: wallet || '',
-          full_name: email.split('@')[0] || 'User',
-          company: '',
-          role: '',
-          message: '',
-          consent: false,
-        };
-        
+      (async () => {
         try {
-          localStorage.setItem('auth_user_v1', JSON.stringify(authUser));
-          window.dispatchEvent(new CustomEvent('auth:change'));
-        } catch {}
+          // If a local session already exists, just keep it fresh and exit.
+          const existing = localStorage.getItem('auth_user_v1');
+          if (existing) {
+            try { window.dispatchEvent(new CustomEvent('auth:change')); } catch {}
+            return;
+          }
 
-        // Best-effort sync to Supabase contact_submissions without requiring a unique constraint
-        (async () => {
-          try {
-            const updates = {
-              email,
-              wallet_address: wallet,
-              full_name: authUser.full_name,
-              updated_at: new Date().toISOString(),
-            } as any;
-
-            // Prefer updating by email if present
-            const { data: byEmail } = await supabase
+          // Only mirror into local session if a profile already exists in Supabase
+          let profile: any = null;
+          if (email) {
+            const { data } = await supabase
               .from('contact_submissions')
-              .select('email')
+              .select('wallet_address, full_name, email, company, role, message, consent')
               .eq('email', email)
               .maybeSingle();
-
-            if (byEmail) {
-              await supabase.from('contact_submissions').update(updates).eq('email', email);
-              return;
-            }
-
-            // Otherwise, try updating by wallet address if available
-            if (wallet) {
-              const { data: byWallet } = await supabase
-                .from('contact_submissions')
-                .select('wallet_address')
-                .eq('wallet_address', wallet)
-                .maybeSingle();
-              if (byWallet) {
-                await supabase.from('contact_submissions').update(updates).eq('wallet_address', wallet);
-                return;
-              }
-            }
-
-            // Finally, insert if nothing exists
-            await supabase.from('contact_submissions').insert(updates);
-          } catch (e) {
-            console.warn('Privy sync error (non-fatal):', e);
+            profile = data || null;
           }
-        })();
-      }
+          if (!profile && wallet) {
+            const { data } = await supabase
+              .from('contact_submissions')
+              .select('wallet_address, full_name, email, company, role, message, consent')
+              .eq('wallet_address', wallet)
+              .maybeSingle();
+            profile = data || null;
+          }
+
+          if (profile) {
+            try {
+              localStorage.setItem('auth_user_v1', JSON.stringify(profile));
+              window.dispatchEvent(new CustomEvent('auth:change'));
+            } catch {}
+          }
+          // If no profile found, do nothing. AuthGate will remain open.
+        } catch (e) {
+          console.warn('Privy sync lookup error (non-fatal):', e);
+        }
+      })();
     }
   }, [ready, authenticated, user]);
 

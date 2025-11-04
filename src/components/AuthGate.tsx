@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Separator } from '@/components/ui/separator';
 import { usePeraWallet } from '@/hooks/usePeraWallet';
 import { Shield, UserPlus, LogIn, Loader2, Copy, XCircle } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -68,10 +69,11 @@ const AuthGate: React.FC = () => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [pendingSignup, setPendingSignup] = useState<any>(null);
+  const [pendingLogin, setPendingLogin] = useState<boolean>(false);
 
   // Check if we should hide the auth gate (after all hooks are called)
   const legacyAuth = loadAuth();
-  const hasAnyAuth = pAuthed || legacyAuth;
+  const hasAnyAuth = !!legacyAuth; // Only local profile grants access; Privy alone does not
   const shouldHide = DISABLE_AUTH || hasAnyAuth;
 
   // Fetch client IP (best-effort)
@@ -215,58 +217,88 @@ const AuthGate: React.FC = () => {
         setPendingSignup(null);
         return;
       }
-      // Email verified by Privy — always use this email, ignore the form email
       (async () => {
         try {
-          const payload: Record<string, unknown> = {
-            wallet_address: pendingSignup.wallet_address,
+          const isGuest = !pendingSignup.wallet_address;
+          // Generate a unique placeholder wallet for guest signups
+          let guestAddr: string | null = null;
+          if (isGuest) {
+            try {
+              const { count } = await supabase
+                .from('contact_submissions')
+                .select('wallet_address', { count: 'exact', head: true })
+                .ilike('wallet_address', 'Guest-user-%');
+              const next = (typeof count === 'number' ? count + 1 : Math.floor(Date.now() / 1000));
+              const padded = String(next).padStart(2, '0');
+              guestAddr = `Guest-user-${padded}`;
+            } catch {
+              // fallback to timestamp if count not available
+              guestAddr = `Guest-user-${Math.floor(Date.now() / 1000)}`;
+            }
+          }
+          // Primary payload: only stable columns that definitely exist
+          const basePayload: Record<string, unknown> = {
+            wallet_address: isGuest ? guestAddr : (pendingSignup.wallet_address || null),
             full_name: pendingSignup.full_name,
             email: privyEmail,
             company: pendingSignup.company || 'N/A',
             role: pendingSignup.role || 'N/A',
             message: pendingSignup.message || '',
             consent: pendingSignup.consent,
-            ip_address: pendingSignup.ip_address,
           };
 
-          let { data, error } = await supabase
-            .from('contact_submissions')
-            .insert(payload)
-            .select()
-            .single();
+          let data: any = null;
+          let error: any = null;
 
-          if (error && /column .* does not exist/i.test(String(error?.message))) {
-            // Fallback if ip_address column does not exist
-            const fallbackPayload = {
-              ...payload,
-              metadata: { ip_address: pendingSignup.ip_address },
-            } as Record<string, unknown>;
-            delete (fallbackPayload as any).ip_address;
+          if (pendingSignup.wallet_address) {
             const resp = await supabase
               .from('contact_submissions')
-              .insert(fallbackPayload)
+              .upsert(basePayload, { onConflict: 'wallet_address' })
               .select()
               .single();
             data = resp.data as any;
             error = resp.error as any;
+          } else {
+            const updates = { ...basePayload } as Record<string, unknown>;
+            try {
+              const { data: byEmail } = await supabase
+                .from('contact_submissions')
+                .select('email')
+                .eq('email', privyEmail)
+                .maybeSingle();
+              if (byEmail) {
+                const u = await supabase
+                  .from('contact_submissions')
+                  .update(updates)
+                  .eq('email', privyEmail)
+                  .select()
+                  .single();
+                data = u.data as any;
+                error = u.error as any;
+              } else {
+                const i = await supabase
+                  .from('contact_submissions')
+                  .insert(updates)
+                  .select()
+                  .single();
+                data = i.data as any;
+                error = i.error as any;
+              }
+            } catch (e: any) {
+              error = e;
+            }
           }
 
           if (error) {
-            const msg = String(error?.message || 'Unknown error');
-            if (/duplicate key value|unique constraint|already exists/i.test(msg)) {
-              try { toast.error('Wallet already registered. Please log in.'); } catch {}
-              setPendingSignup(null);
-              setTab('login');
-              return;
-            }
             toast.error(`Signup failed: ${String(error?.message || 'Unknown error')}`);
             setPendingSignup(null);
             return;
           }
 
-          // Save to localStorage with the Privy-verified email
+          // Skip metadata write to avoid 400s on schemas without JSON columns
+
           saveAuth({
-            wallet_address: pendingSignup.wallet_address,
+            wallet_address: (pendingSignup.wallet_address || guestAddr || '') as string,
             full_name: pendingSignup.full_name,
             email: privyEmail,
             company: pendingSignup.company ?? 'N/A',
@@ -287,6 +319,42 @@ const AuthGate: React.FC = () => {
     }
   }, [pAuthed, pendingSignup, pUser]);
 
+  // Complete email login (no signup) after Privy OTP
+  useEffect(() => {
+    if (DISABLE_AUTH) return;
+    if (pAuthed && !pendingSignup && pendingLogin && pUser) {
+      (async () => {
+        try {
+          const privyEmailRaw = pUser?.email?.address || pUser?.email;
+          const privyEmail = typeof privyEmailRaw === 'string' ? privyEmailRaw.trim() : '';
+          if (!privyEmail) throw new Error('Missing email from Privy');
+          const { data } = await supabase
+            .from('contact_submissions')
+            .select('wallet_address, full_name, email, company, role, message, consent')
+            .eq('email', privyEmail)
+            .maybeSingle();
+          if (data && (data.email || data.wallet_address)) {
+            saveAuth(data as AuthUser);
+            toast.success('Welcome back! Logged in successfully.');
+            setOpen(false);
+          } else {
+            setLoginMessage('No user found for this email. Please sign up.');
+            toast.error('No user found for this email. Please sign up.');
+            setTab('signup');
+            try { localStorage.removeItem('auth_user_v1'); window.dispatchEvent(new CustomEvent('auth:change')); } catch {}
+            setOpen(true);
+          }
+        } catch (e) {
+          // eslint-disable-next-line no-console
+          console.error('[auth] email login completion error', e);
+          toast.error('Login failed. Please try again.');
+        } finally {
+          setPendingLogin(false);
+        }
+      })();
+    }
+  }, [pAuthed, pendingSignup, pendingLogin, pUser]);
+
   const onChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target as HTMLInputElement;
     setForm((f) => ({ ...f, [name]: value }));
@@ -298,7 +366,6 @@ const AuthGate: React.FC = () => {
 
   const validate = useCallback(() => {
     const errs: Record<string, string> = {};
-    if (!form.wallet_address) errs.wallet_address = 'Wallet is required (connect Pera Wallet).';
     if (!form.full_name) errs.full_name = 'Full name is required.';
     if (!form.consent) errs.consent = 'Consent is required.';
     setErrors(errs);
@@ -309,16 +376,23 @@ const AuthGate: React.FC = () => {
     if (!validate()) { setShowErrorSummary(true); return; }
 
     try {
-      const { data } = await supabase
-        .from('contact_submissions')
-        .select('wallet_address')
-        .eq('wallet_address', form.wallet_address)
-        .maybeSingle();
-      if (data && data.wallet_address) {
-        setLoginMessage('This wallet is already registered. Please log in.');
-        try { toast.error('Wallet already registered. Please log in.'); } catch {}
-        setTab('login');
+      if (!form.wallet_address) {
+        setLoginMessage('Please connect Pera Wallet or use "Sign Up as Guest".');
+        try { toast.error('Connect wallet or use Sign Up as Guest.'); } catch {}
         return;
+      }
+      if (form.wallet_address) {
+        const { data } = await supabase
+          .from('contact_submissions')
+          .select('wallet_address')
+          .eq('wallet_address', form.wallet_address)
+          .maybeSingle();
+        if (data && data.wallet_address) {
+          setLoginMessage('This wallet is already registered. Please log in.');
+          try { toast.error('Wallet already registered. Please log in.'); } catch {}
+          setTab('login');
+          return;
+        }
       }
     } catch {}
 
@@ -344,6 +418,35 @@ const AuthGate: React.FC = () => {
           pLogin();
         } else {
           console.error('Privy login not available');
+          toast.error('Email verification unavailable. Please refresh and try again.');
+          setPendingSignup(null);
+        }
+      } catch (e) {
+        console.error('Privy login failed:', e);
+        toast.error('Email verification failed. Please try again.');
+        setPendingSignup(null);
+      }
+    }, 100);
+  };
+
+  const handleSignUpGuest = async () => {
+    if (!validate()) { setShowErrorSummary(true); return; }
+    const signupData = {
+      wallet_address: '',
+      full_name: form.full_name,
+      company: form.company || 'N/A',
+      role: form.role || 'N/A',
+      message: form.message || '',
+      consent: form.consent,
+      ip_address: clientIP,
+    };
+    setPendingSignup(signupData);
+    toast.info('Please verify your email to complete signup.');
+    setTimeout(() => {
+      try {
+        if (pLogin) {
+          pLogin();
+        } else {
           toast.error('Email verification unavailable. Please refresh and try again.');
           setPendingSignup(null);
         }
@@ -428,6 +531,8 @@ const AuthGate: React.FC = () => {
       setLoginMessage('No profile found for this wallet. Please complete sign up.');
       toast.error('User Not Found');
       setTab('signup');
+      try { localStorage.removeItem('auth_user_v1'); window.dispatchEvent(new CustomEvent('auth:change')); } catch {}
+      setOpen(true);
     } catch (e) {
       // eslint-disable-next-line no-console
       console.error('[auth] login flow error', e);
@@ -440,16 +545,18 @@ const AuthGate: React.FC = () => {
   // When disabled or authenticated, render nothing
   if (shouldHide) return null;
 
+  const gateOpen = open;
+
   return (
-    <Dialog open={open} modal={!pendingSignup} onOpenChange={(v) => {
+    <Dialog open={gateOpen} modal={false} onOpenChange={(v) => {
       // Block closing while user isn't authenticated/returning
       if (!v && !isAuthed && !returning) return;
       setOpen(v);
     }}>
       <DialogContent 
         hideClose 
-        className="w-[92vw] max-w-sm sm:max-w-lg md:max-w-xl border border-border/60 bg-background shadow-2xl ring-1 ring-border/50 rounded-2xl p-0"
-        style={pendingSignup ? { pointerEvents: 'none' } : {}}
+        className="app-dialog-content w-[92vw] max-w-sm sm:max-w-lg md:max-w-xl border border-border/60 bg-background shadow-2xl ring-1 ring-border/50 rounded-2xl p-0"
+        style={(pendingSignup || pendingLogin) ? { pointerEvents: 'none' } : {}}
       >
 
         {/* Sticky header with safe-area padding */}
@@ -490,7 +597,7 @@ const AuthGate: React.FC = () => {
                       </span>
                     </div>
                   ) : (
-                    <p className="text-sm text-muted-foreground">Connect your wallet to continue.</p>
+                    <p className="text-sm text-muted-foreground">Optional: Connect your wallet to unlock on-chain features.</p>
                   )}
                 </div>
                 {!isConnected ? (
@@ -524,9 +631,35 @@ const AuthGate: React.FC = () => {
               )}
             </div>
             {loginMessage && <p className="text-sm text-amber-600">{loginMessage}</p>}
+            <div className="flex items-center gap-2 my-2">
+              <Separator className="flex-1" />
+              <span className="text-xs text-muted-foreground uppercase tracking-wider">or</span>
+              <Separator className="flex-1" />
+            </div>
             <div className="flex flex-col sm:flex-row sm:justify-end gap-3">
               <Button onClick={handleLoginContinue} disabled={submitting || connecting || continuing} className="min-w-36 w-full sm:w-auto h-11">
-                {continuing ? (<><Loader2 className="h-4 w-4 mr-2 animate-spin"/> Checking…</>) : 'Continue'}
+                {continuing ? (<><Loader2 className="h-4 w-4 mr-2 animate-spin"/> Checking…</>) : 'Login with Wallet'}
+              </Button>
+              <Button variant="outline" onClick={async () => {
+                try {
+                  setPendingLogin(true);
+                  if (pAuthed && pUser?.email) {
+                    // Already authenticated with Privy: trigger completion
+                    // Completion effect will pick this up
+                  } else if (pLogin) {
+                    await pLogin();
+                  } else {
+                    toast.error('Email login unavailable. Please refresh and try again.');
+                    setPendingLogin(false);
+                  }
+                } catch (e) {
+                  // eslint-disable-next-line no-console
+                  console.error('[auth] email login failed', e);
+                  toast.error('Email login failed. Please try again.');
+                  setPendingLogin(false);
+                }
+              }} className="min-w-36 w-full sm:w-auto h-11">
+                Login with Email
               </Button>
             </div>
           </TabsContent>
@@ -580,43 +713,49 @@ const AuthGate: React.FC = () => {
 
             {/* Sign up form */}
             <form onSubmit={onSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-4 transition-all">
-          <div className="md:col-span-2">
-            <Label htmlFor="wallet_address">Wallet Address</Label>
-            <Input
-              id="wallet_address"
-              name="wallet_address"
-              value={form.wallet_address}
-              onChange={onChange}
-              placeholder="Connect to auto-fill"
-              readOnly
-            />
-            {errors.wallet_address && <p className="text-sm text-red-500 mt-1">{errors.wallet_address}</p>}
-          </div>
+              <div className="md:col-span-2">
+                <Label htmlFor="wallet_address">Wallet Address (optional)</Label>
+                <Input
+                  id="wallet_address"
+                  name="wallet_address"
+                  value={form.wallet_address}
+                  onChange={onChange}
+                  placeholder="Connect to auto-fill"
+                  readOnly
+                />
+                {errors.wallet_address && <p className="text-sm text-red-500 mt-1">{errors.wallet_address}</p>}
+              </div>
 
-          <div className="md:col-span-2">
-            <Label htmlFor="full_name">Full Name</Label>
-            <Input id="full_name" name="full_name" value={form.full_name} onChange={onChange} placeholder="Jane Doe" />
-            {errors.full_name && <p className="text-sm text-red-500 mt-1">{errors.full_name}</p>}
-          </div>
+              <div className="md:col-span-2">
+                <Label htmlFor="full_name">Full Name</Label>
+                <Input id="full_name" name="full_name" value={form.full_name} onChange={onChange} placeholder="Jane Doe" />
+                {errors.full_name && <p className="text-sm text-red-500 mt-1">{errors.full_name}</p>}
+              </div>
 
-
-          <div className="md:col-span-2 flex items-center gap-2 mt-2">
-            <Checkbox id="consent" checked={form.consent} onCheckedChange={(v) => toggleConsent(Boolean(v))} />
-            <Label htmlFor="consent" className="text-sm text-muted-foreground">
-              I consent to the processing of my information to provide access to the platform.
-            </Label>
-          </div>
-          {errors.consent && <p className="text-sm text-red-500 -mt-2 md:col-span-2">{errors.consent}</p>}
-
-          <div className="md:col-span-2 flex flex-col sm:flex-row sm:justify-end gap-3 pt-2">
-            <Button type="submit" disabled={!isConnected || submitting} className="min-w-36 w-full sm:w-auto h-11">
-              {submitting ? (<><Loader2 className="h-4 w-4 mr-2 animate-spin"/> Signing in…</>) : 'Sign Up'}
-            </Button>
-          </div>
+              <div className="md:col-span-2 flex items-center gap-2 mt-2">
+                <Checkbox id="consent" checked={form.consent} onCheckedChange={(v) => toggleConsent(Boolean(v))} />
+                <Label htmlFor="consent" className="text-sm text-muted-foreground">
+                  I consent to the processing of my information to provide access to the platform.
+                </Label>
+              </div>
+              {errors.consent && <p className="text-sm text-red-500 -mt-2 md:col-span-2">{errors.consent}</p>}
+              <div className="md:col-span-2 flex items-center gap-2">
+                <Separator className="flex-1" />
+                <span className="text-xs text-muted-foreground uppercase tracking-wider">or</span>
+                <Separator className="flex-1" />
+              </div>
+              <div className="md:col-span-2 flex flex-col sm:flex-row sm:justify-end gap-3 pt-2">
+                <Button type="submit" disabled={submitting} className="min-w-36 w-full sm:w-auto h-11">
+                  {submitting ? (<><Loader2 className="h-4 w-4 mr-2 animate-spin"/> Signing in…</>) : 'Sign Up with Wallet'}
+                </Button>
+                <Button type="button" variant="outline" onClick={handleSignUpGuest} className="min-w-36 w-full sm:w-auto h-11">
+                  Sign Up as Guest
+                </Button>
+              </div>
             </form>
 
             <p className="text-xs text-muted-foreground mt-2">
-              Returning users are signed in automatically after connecting the same wallet.
+              Returning users are signed in automatically. No wallet? You can sign up as a guest and connect later to mint your NFT.
             </p>
           </TabsContent>
         </Tabs>

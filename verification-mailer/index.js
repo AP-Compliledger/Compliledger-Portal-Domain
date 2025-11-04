@@ -89,26 +89,38 @@ function htmlEscape(s) { return String(s || '').replace(/[&<>]/g, c => ({'&':'&a
 async function renderPdfBase64() { return ''; }
 
 // Helpers for pdfmake parity
-async function fetchJsonSafe2(url) {
+async function fetchJsonSafe2(url, timeoutMs = 15000) {
+  const ac = new AbortController();
+  const tid = setTimeout(() => ac.abort(), timeoutMs);
+  const t0 = Date.now();
   try {
-    const r = await fetch(url, { headers: { Accept: 'application/json,text/plain;q=0.9,*/*;q=0.8' } });
-    if (!r.ok) return null;
-    try { return await r.json(); } catch {
-      try { const t = await r.text(); return JSON.parse(t); } catch { return null; }
+    logger.debug({ url, timeoutMs }, 'fetchJsonSafe2: start');
+    const r = await fetch(url, { headers: { Accept: 'application/json,text/plain;q=0.9,*/*;q=0.8' }, signal: ac.signal });
+    const dt = Date.now() - t0;
+    if (!r.ok) { logger.warn({ url, status: r.status, ms: dt }, 'fetchJsonSafe2: non-200'); return null; }
+    try { const j = await r.json(); logger.debug({ url, ms: dt }, 'fetchJsonSafe2: ok json'); return j; } catch {
+      try { const t = await r.text(); const j = JSON.parse(t); logger.debug({ url, ms: dt }, 'fetchJsonSafe2: ok text->json'); return j; } catch { logger.warn({ url, ms: dt }, 'fetchJsonSafe2: parse error'); return null; }
     }
-  } catch { return null; }
+  } catch (e) { logger.warn({ url, err: String(e) }, 'fetchJsonSafe2: error'); return null; }
+  finally { clearTimeout(tid); }
 }
 
-async function fetchDataUrl(url) {
+async function fetchDataUrl(url, timeoutMs = 15000) {
+  const ac = new AbortController();
+  const tid = setTimeout(() => ac.abort(), timeoutMs);
+  const t0 = Date.now();
   try {
-    const r = await fetch(url);
-    if (!r.ok) return null;
+    logger.debug({ url, timeoutMs }, 'fetchDataUrl: start');
+    const r = await fetch(url, { signal: ac.signal });
+    const dt = Date.now() - t0;
+    if (!r.ok) { logger.warn({ url, status: r.status, ms: dt }, 'fetchDataUrl: non-200'); return null; }
     const b = await r.arrayBuffer();
     const b64 = Buffer.from(b).toString('base64');
-    // Try to infer mime by extension
     const mime = url.toLowerCase().endsWith('.png') ? 'image/png' : (url.toLowerCase().endsWith('.jpg') || url.toLowerCase().endsWith('.jpeg') ? 'image/jpeg' : 'application/octet-stream');
+    logger.debug({ url, ms: dt, bytes: b.byteLength }, 'fetchDataUrl: ok');
     return `data:${mime};base64,${b64}`;
-  } catch { return null; }
+  } catch (e) { logger.warn({ url, err: String(e) }, 'fetchDataUrl: error'); return null; }
+  finally { clearTimeout(tid); }
 }
 
 function normNum2(v) {
@@ -138,14 +150,19 @@ function severityFromOscal(status, propsArr) {
 }
 
 async function renderPdfmakeBase64({ artifact_hash, compliance_profile, score, controls_passed, controls_failed, oscal, registry_tx_url }) {
-  // Load browser-build pdfmake and attach vfs via global
-  let pdfMake = null;
-  try { pdfMake = requireCJS('pdfmake/build/pdfmake.js'); } catch { pdfMake = requireCJS('pdfmake/build/pdfmake'); }
-  if (typeof globalThis.window === 'undefined') globalThis.window = globalThis;
-  globalThis.pdfMake = pdfMake;
-  try { requireCJS('pdfmake/build/vfs_fonts.js'); } catch { /* ignore */ }
-  if (!globalThis.pdfMake || !globalThis.pdfMake.vfs) throw new Error('pdfmake not available');
-  pdfMake.vfs = globalThis.pdfMake.vfs;
+  const tStart = Date.now();
+  logger.info({ artifact_hash, compliance_profile }, 'pdf: start');
+  // Use Node PdfPrinter with built-in PDFKit fonts (no vfs, no browser shims)
+  const PdfPrinter = requireCJS('pdfmake');
+  const fonts = {
+    Helvetica: {
+      normal: 'Helvetica',
+      bold: 'Helvetica-Bold',
+      italics: 'Helvetica-Oblique',
+      bolditalics: 'Helvetica-BoldOblique',
+    },
+  };
+  const printer = new PdfPrinter(fonts);
 
   // Determine verified directory from reports (prefer server truth), fallback to provided oscal
   let verifiedDir = null;
@@ -155,6 +172,7 @@ async function renderPdfmakeBase64({ artifact_hash, compliance_profile, score, c
   } catch {}
   if (!verifiedDir) verifiedDir = oscal?.directory_url || null;
   const baseChoice = verifiedDir || '';
+  logger.info({ verifiedDir: baseChoice }, 'pdf: verified directory');
 
   // Normalize assessment-results.json into UI-like findings and metrics
   let findingsArr = [];
@@ -163,12 +181,17 @@ async function renderPdfmakeBase64({ artifact_hash, compliance_profile, score, c
   let failedVal = (typeof controls_failed === 'number' ? controls_failed : undefined);
   try {
     let ar = null;
+    let arUrlUsed = null;
     if (oscal?.assessment_results) {
-      ar = await fetchJsonSafe2(oscal.assessment_results);
+      arUrlUsed = oscal.assessment_results;
+      logger.info({ url: arUrlUsed }, 'pdf: fetching assessment_results (explicit)');
+      ar = await fetchJsonSafe2(arUrlUsed, 20000);
     }
     if (!ar && baseChoice) {
       const base = baseChoice.endsWith('/') ? baseChoice : baseChoice + '/';
-      ar = await fetchJsonSafe2(base + 'assessment-results.json');
+      arUrlUsed = base + 'assessment-results.json';
+      logger.info({ url: arUrlUsed }, 'pdf: fetching assessment-results.json (derived)');
+      ar = await fetchJsonSafe2(arUrlUsed, 20000);
     }
     if (ar) {
       const arRoot = (ar && (ar['assessment-results'] || ar)) || null;
@@ -212,16 +235,20 @@ async function renderPdfmakeBase64({ artifact_hash, compliance_profile, score, c
   if (scoreVal == null) scoreVal = 0;
   if (passedVal == null) passedVal = 0;
   if (failedVal == null) failedVal = 0;
+  logger.info({ score: scoreVal, passed: passedVal, failed: failedVal, findings: findingsArr.length }, 'pdf: normalized metrics');
 
   // Load brand logo from app if configured
   let logoDataUrl = null;
   try {
     if (APP_WEB_BASE_URL) {
       const url = `${APP_WEB_BASE_URL.replace(/\/$/, '')}/Logo.png`;
-      logoDataUrl = await fetchDataUrl(url);
+      logger.debug({ url }, 'pdf: logo fetch start');
+      logoDataUrl = await fetchDataUrl(url, 12000);
+      logger.info({ ok: !!logoDataUrl }, 'pdf: logo fetch done');
     }
   } catch {}
 
+  logger.info('pdf: building docDefinition');
   const headerCell = logoDataUrl
     ? { columns: [ { image: 'brand', width: 24, margin: [0, 0, 8, 0] }, { text: 'CompliLedger Verification Report', style: 'h1' } ], columnGap: 8 }
     : { text: 'CompliLedger Verification Report', style: 'h1' };
@@ -268,25 +295,21 @@ async function renderPdfmakeBase64({ artifact_hash, compliance_profile, score, c
       footerBrand: { fontSize: 9, color: '#6B7280' },
       footerText: { fontSize: 9, color: '#6B7280' },
     },
-    defaultStyle: { font: 'Roboto' },
+    defaultStyle: { font: 'Helvetica' },
   };
   if (logoDataUrl) (docDefinition).images = { brand: logoDataUrl };
 
-  const maker = pdfMake;
+  logger.info('pdf: creating PDF (PdfPrinter)');
+  const pdfDoc = printer.createPdfKitDocument(docDefinition);
+  const chunks = [];
+  pdfDoc.on('data', (c) => chunks.push(c));
   const b64 = await new Promise((resolve, reject) => {
-    try {
-      const instance = maker.createPdf(docDefinition);
-      if (typeof instance.getBuffer === 'function') {
-        instance.getBuffer((buffer) => {
-          try { resolve(Buffer.from(buffer).toString('base64')); } catch (e) { reject(e); }
-        });
-      } else if (typeof instance.getBase64 === 'function') {
-        instance.getBase64((data) => resolve(data));
-      } else {
-        reject(new Error('pdfmake instance lacks getBuffer/getBase64'));
-      }
-    } catch (e) { reject(e); }
+    pdfDoc.on('end', () => resolve(Buffer.concat(chunks).toString('base64')));
+    pdfDoc.on('error', reject);
   });
+  pdfDoc.end();
+  const bytes = Math.floor(((b64?.length || 0) * 3) / 4);
+  logger.info({ ms: Date.now() - tStart, bytes }, 'pdf: done');
   return String(b64 || '');
 }
 
@@ -373,6 +396,7 @@ async function sendReportInternal(body) {
   if (sent.get(p.verification_request_id)) return { ok: true, dedup: true };
 
   // Generate only with pdfmake. If it fails, surface error.
+  logger.info({ id: p.verification_request_id, artifact_hash: p.artifact_hash, email: p.user_email }, 'send: start render');
   const pdfB64 = await renderPdfmakeBase64({
     artifact_hash: p.artifact_hash,
     compliance_profile: p.compliance_profile,
@@ -382,6 +406,7 @@ async function sendReportInternal(body) {
     oscal: p.oscal,
     registry_tx_url: p.registry_tx_url || p.chain?.registry_tx_url,
   });
+  logger.info({ id: p.verification_request_id, kb: Math.floor(((pdfB64?.length || 0) * 3) / 4 / 1024) }, 'send: pdf ready');
 
   const subject = `Your Verification Report — ${p.artifact_hash}`;
   const html = `
@@ -404,6 +429,7 @@ async function sendReportInternal(body) {
     html,
     attachments: [{ name: `CompliLedger_Verification_${p.artifact_hash}.pdf`, base64: pdfB64 }],
   });
+  logger.info({ id: p.verification_request_id, email: p.user_email }, 'send: email dispatched');
 
   sent.set(p.verification_request_id, true);
   return { ok: true };
