@@ -8,10 +8,57 @@ export const FEEDBACK_BASE_URL =
   (import.meta.env.VITE_FEEDBACK_BASE_URL && import.meta.env.VITE_FEEDBACK_BASE_URL.trim()) ||
   'https://compli-feedback-production.up.railway.app';
 
+// GitHub SBOM service (gh-senti)
+export const GH_SENTI_BASE_URL =
+  (import.meta.env.VITE_GH_SENTI_BASE_URL && import.meta.env.VITE_GH_SENTI_BASE_URL.trim()) ||
+  'https://gh-senti-production.up.railway.app';
+
+// Optional alias for BASE_URL
+export const BASEURL = BASE_URL;
+
 // --------------------
 // Types (from backend docs)
 // --------------------
 export interface ApiError { detail: string | { msg: string; type: string; loc?: (string|number)[] }[] }
+
+// --------------------
+// gh-senti endpoints
+// --------------------
+export const ghSentiApi = {
+  sbom: (owner: string, repo: string, ref?: string) => {
+    const path = `/sbom/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}${ref ? `?ref=${encodeURIComponent(ref)}` : ''}`;
+    return reqGhSenti<any>(path, { headers: { Accept: 'application/json' } });
+  },
+};
+
+// Minimal request helper for gh-senti base
+async function reqGhSenti<T>(path: string, init?: (RequestInit & { suppressErrorLog?: boolean; timeoutMs?: number })): Promise<T> {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), init?.timeoutMs ?? 50000);
+  try {
+    const url = `${GH_SENTI_BASE_URL}${path}`;
+    const method = (init?.method || 'GET').toUpperCase();
+    try {
+      const bodyPreview = init?.body ? (typeof init.body === 'string' ? `${init.body.length}b` : 'body') : '—';
+      console.debug('[gh-senti] request', { method, path, url, body: bodyPreview });
+    } catch {}
+
+    const res = await fetch(url, { signal: controller.signal, ...init });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      if (!init?.suppressErrorLog) {
+        console.error('[gh-senti] response error', { method, path, status: res.status, statusText: res.statusText, body: text.slice(0, 500) });
+      }
+      throw new Error(`${res.status} ${res.statusText}${text ? `: ${text}` : ''}`);
+    }
+    const ct = res.headers.get('content-type') || '';
+    const out = (ct.includes('application/json') ? (await res.json()) : (await res.text())) as T;
+    try { console.debug('[gh-senti] response ok', { method, path, status: res.status, ct }); } catch {}
+    return out;
+  } finally {
+    clearTimeout(id);
+  }
+}
 
 // FEEDBACK service: URL-encoded helper to reduce CORS preflight risk
 async function reqFeedbackUrlEncoded<T>(path: string, body: Record<string, string>, init?: RequestInit): Promise<T> {

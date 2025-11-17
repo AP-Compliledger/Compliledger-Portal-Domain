@@ -8,7 +8,7 @@ import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { artifactsApi, verificationApi, BASE_URL, feedbackApi, walletAuthApi, nftApi, nftLogApi } from '@/lib/api';
+import { artifactsApi, verificationApi, BASE_URL, feedbackApi, walletAuthApi, nftApi, nftLogApi, ghSentiApi } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import { usePrivy } from '@privy-io/react-auth';
 import { usePeraWallet } from '@/hooks/usePeraWallet';
@@ -41,7 +41,9 @@ const CompanyPortal = () => {
   const [shouldPoll, setShouldPoll] = useState(false);
   const { toast } = useToast();
   const [pasteJson, setPasteJson] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<'file' | 'paste'>('file');
+  const [githubUrl, setGithubUrl] = useState<string>('');
+  const [githubBusy, setGithubBusy] = useState<boolean>(false);
+  const [activeTab, setActiveTab] = useState<'file' | 'paste' | 'github'>('file');
   // Findings state
   const [findings, setFindings] = useState<any[]>([]);
   const [controlsPassed, setControlsPassed] = useState<number | null>(null);
@@ -145,6 +147,32 @@ const CompanyPortal = () => {
         const h = order[(idx + i) % order.length];
         const candidate = `https://${h}/ipfs/${cid}${rest}`;
         if (candidate !== src) return candidate;
+      }
+      return null;
+    } catch { return null; }
+  };
+
+  // Parse owner/repo from input supporting full URLs and shorthand "owner/repo"
+  const parseGithubRepo = (raw: string): { owner: string; repo: string } | null => {
+    try {
+      const s = (raw || '').trim().replace(/^git\+/, '');
+      // If full URL
+      if (/^https?:\/\//i.test(s)) {
+        const url = new URL(s);
+        if (!/github\.com$/i.test(url.hostname) && !/github\.com$/i.test(url.hostname.replace(/^www\./, ''))) return null;
+        const parts = url.pathname.split('/').filter(Boolean);
+        if (parts.length < 2) return null;
+        const owner = parts[0];
+        let repo = parts[1];
+        repo = repo.replace(/\.git$/i, '');
+        return owner && repo ? { owner, repo } : null;
+      }
+      // Shorthand: owner/repo
+      const parts = s.split('/').filter(Boolean);
+      if (parts.length === 2) {
+        const owner = parts[0];
+        let repo = parts[1].replace(/\.git$/i, '');
+        return owner && repo ? { owner, repo } : null;
       }
       return null;
     } catch { return null; }
@@ -1317,6 +1345,133 @@ const CompanyPortal = () => {
     }
   };
 
+  const toRawGithubUrl = (u: string): string | null => {
+    try {
+      const parsed = new URL(u);
+      const host = parsed.host.toLowerCase();
+      if (host === 'raw.githubusercontent.com') return u;
+      if (host.endsWith('github.com')) {
+        // Expecting URL like /<user>/<repo>/blob/<branch>/path/to/file
+        const parts = parsed.pathname.split('/').filter(Boolean);
+        const blobIdx = parts.indexOf('blob');
+        if (blobIdx >= 0 && parts.length > blobIdx + 1) {
+          const user = parts[0];
+          const repo = parts[1];
+          const branch = parts[blobIdx + 1];
+          const rest = parts.slice(blobIdx + 2).join('/');
+          return `https://raw.githubusercontent.com/${user}/${repo}/${branch}/${rest}`;
+        }
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  };
+
+  const handleGithubUpload = async () => {
+    try {
+      const rawInput = (githubUrl || '').trim();
+      if (!rawInput) { toast({ title: 'Empty URL', description: 'Paste a GitHub repo or file URL', variant: 'destructive' }); return; }
+
+      // First, try to treat input as a repo (owner/repo or full URL)
+      const repo = parseGithubRepo(rawInput);
+      if (repo) {
+        const { owner, repo: repoName } = repo;
+        const sbom = await ghSentiApi.sbom(owner, repoName);
+        const jsonStr = JSON.stringify(sbom, null, 2);
+        const fileName = `${owner}-${repoName}-sbom.json`;
+        const file = new File([jsonStr], fileName, { type: 'application/json' });
+
+        setUploadedFile(file);
+        setArtifactDetails(null);
+        const up = await artifactsApi.upload(file);
+        setArtifactId(up.artifact_id);
+        setArtifactHash(up.artifact_hash);
+        try {
+          const det = await artifactsApi.details(up.artifact_id);
+          setArtifactDetails(det);
+          if (det?.hash && typeof det.hash === 'string') {
+            setArtifactHash(det.hash);
+            activeArtifactRef.current = det.hash;
+          }
+        } catch {}
+        toast({ title: 'SBOM fetched from GitHub', description: `${owner}/${repoName} • ${up.type}` });
+        return;
+      }
+
+      // Otherwise, treat as a direct file URL (convert github.com to raw where possible)
+      let raw = rawInput;
+      if (/^https?:\/\//i.test(rawInput)) {
+        try {
+          const parsed = new URL(rawInput);
+          if (parsed.host.toLowerCase().endsWith('github.com')) {
+            const maybe = toRawGithubUrl(rawInput);
+            if (maybe) raw = maybe;
+          }
+        } catch {}
+      }
+
+      let res: Response | null = null;
+      try {
+        res = await fetch(raw, { cache: 'no-store' });
+      } catch (e) {
+        const tryConv = toRawGithubUrl(rawInput);
+        if (tryConv && tryConv !== raw) {
+          try { res = await fetch(tryConv, { cache: 'no-store' }); raw = tryConv; } catch {}
+        }
+      }
+      if (!res || !res.ok) {
+        toast({ title: 'Fetch failed', description: `Could not fetch GitHub file (${res ? res.status : 'network error'})`, variant: 'destructive' });
+        return;
+      }
+      const ct = res.headers.get('content-type') || '';
+      const text = await res.text();
+      if (!text) { toast({ title: 'Empty file', description: 'Remote file was empty', variant: 'destructive' }); return; }
+
+      let name = 'github-artifact';
+      try { name = decodeURIComponent(raw.split('/').pop() || 'github-artifact'); } catch {}
+      let file: File | null = null;
+      try {
+        if (ct.includes('application/json') || (/^\s*[{\[]/.test(text))) {
+          const jsonObj = JSON.parse(text);
+          const jsonStr = JSON.stringify(jsonObj);
+          file = new File([jsonStr], name.endsWith('.json') ? name : `${name}.json`, { type: 'application/json' });
+        } else {
+          const looksLikeSolidity = /pragma\s+solidity\b/i.test(text) || /\bcontract\s+[A-Za-z_][A-Za-z0-9_]*/.test(text);
+          if (looksLikeSolidity || name.endsWith('.sol')) {
+            file = new File([text], name.endsWith('.sol') ? name : `${name}.sol`, { type: 'text/plain' });
+          } else {
+            file = new File([text], name, { type: 'text/plain' });
+          }
+        }
+      } catch (e) {
+        const looksLikeSolidity = /pragma\s+solidity\b/i.test(text) || /\bcontract\s+[A-Za-z_][A-Za-z0-9_]*/.test(text);
+        if (looksLikeSolidity || name.endsWith('.sol')) file = new File([text], name.endsWith('.sol') ? name : `${name}.sol`, { type: 'text/plain' });
+        else file = new File([text], name, { type: 'text/plain' });
+      }
+
+      if (!file) { toast({ title: 'Prepare failed', description: 'Could not prepare file from GitHub content', variant: 'destructive' }); return; }
+
+      setUploadedFile(file);
+      setArtifactDetails(null);
+      const up = await artifactsApi.upload(file);
+      setArtifactId(up.artifact_id);
+      setArtifactHash(up.artifact_hash);
+      try {
+        const det = await artifactsApi.details(up.artifact_id);
+        setArtifactDetails(det);
+        if (det?.hash && typeof det.hash === 'string') {
+          setArtifactHash(det.hash);
+          activeArtifactRef.current = det.hash;
+        }
+      } catch {}
+      toast({ title: 'Artifact parsed', description: `${up.filename} • ${up.type}` });
+    } catch (e: any) {
+      try { console.error('[ui] github upload failed', e); } catch {}
+      toast({ title: 'GitHub fetch/upload failed', description: String(e), variant: 'destructive' });
+    }
+  };
+
   const startAnalysis = async () => {
     if (!artifactId || !complianceStandard) {
       toast({
@@ -2002,7 +2157,7 @@ const CompanyPortal = () => {
   const viewPdf = async () => { await generatePdf('open'); };
 
   return (
-    <div className="min-h-screen bg-background p-6 cosmic-grid">
+    <div className="min-h-screen bg-background p-4 sm:p-6 cosmic-grid">
       <div className="max-w-6xl mx-auto space-y-8">
         {/* Header */}
         <div className="text-center space-y-4">
@@ -2018,7 +2173,7 @@ const CompanyPortal = () => {
           </div>
         </div>
 
-        <div className="grid lg:grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
           {/* Upload Section */}
           <Card className="cosmic-glass">
             <CardHeader>
@@ -2029,13 +2184,14 @@ const CompanyPortal = () => {
             </CardHeader>
             <CardContent className="space-y-6">
               <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'file' | 'paste')}>
-                <TabsList className="grid grid-cols-2 w-full">
-                  <TabsTrigger value="file">Upload File</TabsTrigger>
-                  <TabsTrigger value="paste">Paste SBOM (JSON) or Solidity (.Sol)</TabsTrigger>
+                <TabsList className="inline-flex w-full gap-2">
+                  <TabsTrigger value="file" className="flex-1 rounded-md px-2 py-2 text-sm">Upload File</TabsTrigger>
+                  <TabsTrigger value="paste" className="flex-1 rounded-md px-2 py-2 text-sm">Paste Your Artical here</TabsTrigger>
+                  <TabsTrigger value="github" className="flex-1 rounded-md px-2 py-2 text-sm">GitHub Link</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="file" className="mt-4">
-                  <div className="border-2 border-dashed border-border rounded-lg p-8 text-center">
+                  <div className="border-2 border-dashed border-border rounded-lg p-6 sm:p-8 text-center flex items-center justify-center min-h-[140px]">
                     <input
                       type="file"
                       id="file-upload"
@@ -2045,14 +2201,14 @@ const CompanyPortal = () => {
                     />
                     <label
                       htmlFor="file-upload"
-                      className="cursor-pointer flex flex-col items-center space-y-2"
+                      className="cursor-pointer flex flex-col items-center space-y-2 w-full"
                     >
                       <Upload className="h-12 w-12 text-muted-foreground" />
                       <span className="text-sm text-muted-foreground">
-                        Drop your SBOM or Smart Contract here, or click to browse
+                        Drop your SBOM or Smart Contract or Oscal here, or click to browse
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        Supports: SBOM (JSON/CycloneDX), Smart Contract (Solidity/bytecode)
+                        Supports: SBOM (JSON/CycloneDX), Smart Contract (Solidity/bytecode), Oscal (JSON)
                       </span>
                     </label>
                   </div>
@@ -2061,30 +2217,59 @@ const CompanyPortal = () => {
                 <TabsContent value="paste" className="mt-4">
                   <div className="space-y-3">
                     <Textarea
-                      placeholder="Paste SBOM JSON or Solidity (.sol) source here"
+                      placeholder="Paste SBOM (JSON) or Solidity (.sol) or Oscal (JSON) source here"
                       value={pasteJson}
                       onChange={(e) => setPasteJson(e.target.value)}
-                      className="min-h-[200px] font-mono text-sm"
+                      className="min-h-[160px] sm:min-h-[200px] font-mono text-sm resize-y"
                     />
                     <div className="flex justify-end">
-                      <Button onClick={handlePasteUpload} variant="secondary">Validate & Upload</Button>
+                      <Button onClick={handlePasteUpload} variant="secondary" className="w-full sm:w-auto">Validate & Upload</Button>
                     </div>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="github" className="mt-4">
+                  <div className="space-y-3">
+                    <input
+                      type="text"
+                      placeholder="Paste GitHub repo or file URL (e.g. owner/repo or https://github.com/owner/repo)"
+                      value={githubUrl}
+                      onChange={(e) => setGithubUrl(e.target.value)}
+                      className="w-full rounded-md border p-3 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                    />
+                    <div className="flex justify-end items-center gap-2">
+                      <Button onClick={async () => {
+                        try {
+                          setGithubBusy(true);
+                          await handleGithubUpload();
+                        } finally {
+                          setGithubBusy(false);
+                        }
+                      }} variant="secondary" disabled={githubBusy || !githubUrl} className="w-full sm:w-auto">
+                        {githubBusy ? 'Fetching…' : 'Fetch & Upload'}
+                      </Button>
+                    </div>
+                    <div className="text-xs text-muted-foreground">Tip: use a GitHub raw URL or paste a normal GitHub file URL (will be converted to SBOM).</div>
                   </div>
                 </TabsContent>
               </Tabs>
 
               {uploadedFile && (
-                <div className="flex items-center gap-2 p-3 bg-muted rounded-lg">
-                  <FileCheck className="h-4 w-4 text-green-500" />
-                  <span className="text-sm">{uploadedFile.name}</span>
-                  <Badge variant="secondary">{Math.round(uploadedFile.size / 1024)} KB</Badge>
+                <div className="flex flex-col sm:flex-row sm:items-center sm:gap-2 p-3 bg-muted rounded-lg">
+                  <div className="flex items-center gap-2">
+                    <FileCheck className="h-4 w-4 text-green-500" />
+                    <span className="text-sm truncate max-w-[280px]">{uploadedFile.name}</span>
+                  </div>
+                  <div className="mt-2 sm:mt-0 sm:ml-auto flex items-center gap-2">
+                    <Badge variant="secondary">{Math.round(uploadedFile.size / 1024)} KB</Badge>
+                  </div>
                 </div>
               )}
 
               {artifactDetails && (
                 <div className="p-3 border border-border rounded-lg text-xs space-y-1">
                   <div className="font-medium text-sm">Parsed Artifact</div>
-                  <div className="grid grid-cols-2 gap-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div className="opacity-70">Type</div>
                     <div>{String(artifactDetails.type || '—')}</div>
 
@@ -2123,19 +2308,19 @@ const CompanyPortal = () => {
                     <div>{Array.isArray(artifactDetails.functions) ? artifactDetails.functions.length : '—'}</div>
 
                     <div className="opacity-70">Imports</div>
-                    <div className="truncate">
+                    <div className="truncate max-w-[320px]">
                       {Array.isArray(artifactDetails.imports) && artifactDetails.imports.length > 0
                         ? (() => {
                             const imps = artifactDetails.imports as any[];
-                            const first = imps.slice(0, 2).join(', ');
-                            const more = imps.length - 2;
+                            const first = imps.slice(0, 3).join(', ');
+                            const more = imps.length - 3;
                             return `${first}${more > 0 ? ` (+${more} more)` : ''}`;
                           })()
                         : '—'}
                     </div>
 
                     <div className="opacity-70">Dependencies</div>
-                    <div className="truncate">
+                    <div className="truncate max-w-[320px]">
                       {Array.isArray(artifactDetails.dependencies) && artifactDetails.dependencies.length > 0
                         ? (() => {
                             const deps = artifactDetails.dependencies as any[];
