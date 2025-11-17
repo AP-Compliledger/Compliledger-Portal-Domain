@@ -25,9 +25,24 @@ export interface ApiError { detail: string | { msg: string; type: string; loc?: 
 // gh-senti endpoints
 // --------------------
 export const ghSentiApi = {
-  sbom: (owner: string, repo: string, ref?: string) => {
-    const path = `/sbom/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}${ref ? `?ref=${encodeURIComponent(ref)}` : ''}`;
-    return reqGhSenti<any>(path, { headers: { Accept: 'application/json' } });
+  sbom: async (owner: string, repo: string, ref?: string) => {
+    const q = new URLSearchParams({ owner, repo });
+    if (ref) q.set('ref', ref);
+    // Prefer same-origin proxy (Vercel serverless) to avoid CORS in production
+    try {
+      return await reqDirect<any>(`/api/gh-sbom?${q.toString()}`, { headers: { Accept: 'application/json' }, timeoutMs: 50000 });
+    } catch (e1: any) {
+      // Fallback to direct upstream
+      try {
+        const path = `/sbom/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}${ref ? `?ref=${encodeURIComponent(ref)}` : ''}`;
+        return await reqGhSenti<any>(path, { headers: { Accept: 'application/json' }, timeoutMs: 50000, suppressErrorLog: false });
+      } catch (e2: any) {
+        const m1 = typeof e1?.message === 'string' ? e1.message : '';
+        const m2 = typeof e2?.message === 'string' ? e2.message : '';
+        const combined = [m1, m2].filter(Boolean).join(' | ');
+        throw new Error(combined || 'Failed to fetch SBOM from GitHub');
+      }
+    }
   },
 };
 

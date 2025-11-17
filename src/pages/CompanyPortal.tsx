@@ -1377,7 +1377,15 @@ const CompanyPortal = () => {
       const repo = parseGithubRepo(rawInput);
       if (repo) {
         const { owner, repo: repoName } = repo;
-        const sbom = await ghSentiApi.sbom(owner, repoName);
+        let sbom: any;
+        try {
+          sbom = await ghSentiApi.sbom(owner, repoName);
+        } catch (err: any) {
+          const msg = typeof err?.message === 'string' ? err.message : String(err);
+          const needsProxyHint = /CORS|Failed to fetch|Network|ERR_FAILED/i.test(msg) ? 'If this persists in production, the upstream may block CORS; retry after deploy (proxy enabled) or try again.' : '';
+          toast({ title: 'SBOM fetch failed', description: `${owner}/${repoName} • ${msg}${needsProxyHint ? ` — ${needsProxyHint}` : ''}`, variant: 'destructive' });
+          return;
+        }
         const jsonStr = JSON.stringify(sbom, null, 2);
         const fileName = `${owner}-${repoName}-sbom.json`;
         const file = new File([jsonStr], fileName, { type: 'application/json' });
@@ -1421,7 +1429,11 @@ const CompanyPortal = () => {
         }
       }
       if (!res || !res.ok) {
-        toast({ title: 'Fetch failed', description: `Could not fetch GitHub file (${res ? res.status : 'network error'})`, variant: 'destructive' });
+        const statusText = res ? `${res.status} ${res.statusText || ''}`.trim() : 'network error';
+        const hint = /^https?:\/\/github\.com\//i.test(rawInput)
+          ? 'Hint: paste as owner/repo to fetch SBOM via our proxy, or use the Raw file URL.'
+          : '';
+        toast({ title: 'Fetch failed', description: `Could not fetch GitHub file (${statusText}). ${hint}`.trim(), variant: 'destructive' });
         return;
       }
       const ct = res.headers.get('content-type') || '';
