@@ -5,7 +5,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { useEffect } from "react";
 import Header from "@/components/Header";
-import PaidGate from "@/components/PaidGate";
 import Index from "./pages/Index";
 import CompliPortalHome from "./pages/CompliPortalHome";
 import CompanyPortal from "./pages/CompanyPortal";
@@ -14,11 +13,20 @@ import PaySuccess from "./pages/PaySuccess";
 import PayCancel from "./pages/PayCancel";
 import NotFound from "./pages/NotFound";
 // Users page removed from navigation and routing
-import AuthGate from "@/components/AuthGate";
+// AuthGate intentionally not mounted when hiding auth
 import PrivySync from "@/components/PrivySync";
 import PrivyAuthGate from "@/components/PrivyAuthGate";
 
 const queryClient = new QueryClient();
+
+const HIDE_AUTH = ((): boolean => {
+  const v = String((import.meta as any)?.env?.VITE_HIDE_AUTH ?? '').trim().toLowerCase();
+  return v === '1' || v === 'true';
+})();
+const HIDE_PAYMENT = ((): boolean => {
+  const v = String((import.meta as any)?.env?.VITE_HIDE_PAYMENT ?? '').trim().toLowerCase();
+  return v === '1' || v === 'true';
+})();
 
 const GATrack = () => {
   const location = useLocation();
@@ -53,15 +61,13 @@ const App = () => (
         <BrowserRouter>
           <Header />
           <PrivySync />
-          <AuthGate />
+          {/* AuthGate hidden */}
           <GATrack />
           <Routes>
             <Route path="/" element={<CompliPortalHome />} />
             <Route path="/compli" element={<CompliPortalHome />} />
-            <Route path="/pay" element={<Pay />} />
-            <Route path="/pay/success" element={<PaySuccess />} />
-            <Route path="/pay/cancel" element={<PayCancel />} />
-            <Route path="/company" element={<PaidGate><CompanyPortal /></PaidGate>} />
+            {/* Payment routes hidden */}
+            <Route path="/company" element={<CompanyPortal />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

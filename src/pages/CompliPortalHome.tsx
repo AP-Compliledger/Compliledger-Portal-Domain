@@ -133,7 +133,7 @@ const CompliPortalHome = () => {
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex-1">
-                <p className="text-sm text-muted-foreground">Upload an SBOM (JSON/CycloneDX) or a smart contract (Solidity/bytecode).</p>
+                <p className="text-sm text-muted-foreground">Upload an SBOM (JSON/CycloneDX) or a Smart Contract.</p>
               </CardContent>
             </Card>
 
@@ -153,11 +153,11 @@ const CompliPortalHome = () => {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <CircleDollarSign className="h-5 w-5 text-amber-500" />
-                  Pay $1 to Start Analysis
+                  Free Trial — 7 Days
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex-1">
-                <p className="text-sm text-muted-foreground">Begin automated analysis and report generation.</p>
+                <p className="text-sm text-muted-foreground">Enjoy full access for 7 days. After your trial, choose a plan that fits your needs.</p>
               </CardContent>
             </Card>
 

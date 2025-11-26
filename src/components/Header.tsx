@@ -16,6 +16,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
+const HIDE_AUTH = ((): boolean => {
+  const v = String((import.meta as any)?.env?.VITE_HIDE_AUTH ?? '').trim().toLowerCase();
+  return v === '1' || v === 'true';
+})();
+
 const Header = () => {
   const { ready: pReady, authenticated: pAuthed, user: pUser, login: pLogin, logout: pLogout } = (usePrivy() as any);
   const [isDarkMode, setIsDarkMode] = useState(false); // Default to light mode
@@ -131,7 +136,7 @@ const Header = () => {
             {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
           </button>
           {/* User dropdown on mobile */}
-          {pAuthed && (
+          {!HIDE_AUTH && pAuthed && (
             <DropdownMenu>
               <DropdownMenuTrigger className="flex items-center gap-2 px-2 py-1 rounded-md hover:bg-muted/50">
                 <Avatar className="h-7 w-7">
@@ -155,7 +160,7 @@ const Header = () => {
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          {authUser && !pAuthed && (
+          {!HIDE_AUTH && authUser && !pAuthed && (
             <DropdownMenu>
               <DropdownMenuTrigger className="flex items-center gap-2 px-2 py-1 rounded-md hover:bg-muted/50">
                 <Avatar className="h-7 w-7">
@@ -269,7 +274,7 @@ const Header = () => {
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          {!pAuthed && !authUser && (
+          {!HIDE_AUTH && !pAuthed && !authUser && (
             <Button size="sm" onClick={() => pLogin?.()}>Sign in</Button>
           )}
         </div>

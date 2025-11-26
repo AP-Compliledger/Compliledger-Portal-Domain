@@ -18,6 +18,10 @@ function getAuth() {
 }
 
 const PaidGate: React.FC<React.PropsWithChildren> = ({ children }) => {
+  const HIDE_PAYMENT = ((): boolean => {
+    const v = String((import.meta as any)?.env?.VITE_HIDE_PAYMENT ?? '').trim().toLowerCase();
+    return v === '1' || v === 'true';
+  })();
   const nav = useNavigate();
   const loc = useLocation();
   const [loading, setLoading] = useState(true);
@@ -27,11 +31,12 @@ const PaidGate: React.FC<React.PropsWithChildren> = ({ children }) => {
   const auth = useMemo(() => getAuth(), [loc.key]);
 
   useEffect(() => {
+    if (HIDE_PAYMENT) { setAllowed(true); setLoading(false); return; }
     let mounted = true;
     (async () => {
       // Wait for Privy to initialize so we can prefer its identity
       if (!privyReady) return;
-      
+
       // CRITICAL: Require authentication - either Privy OR legacy localStorage
       const hasIdentity = authenticated || privyEmail || auth.email;
       if (!hasIdentity) {
@@ -40,7 +45,7 @@ const PaidGate: React.FC<React.PropsWithChildren> = ({ children }) => {
         setAllowed(false);
         return;
       }
-      
+
       try {
         const { data, error } = await supabase.functions.invoke('user-paid-status', {
           body: { user_email: privyEmail ?? auth.email, wallet_address: auth.wallet },
@@ -68,6 +73,7 @@ const PaidGate: React.FC<React.PropsWithChildren> = ({ children }) => {
     }
   }, [loading, allowed, loc.pathname, loc.search, nav]);
 
+  if (HIDE_PAYMENT) return <>{children}</>;
   if (!allowed) return null;
   return <>{children}</>;
 };

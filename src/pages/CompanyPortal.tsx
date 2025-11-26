@@ -1290,7 +1290,7 @@ const CompanyPortal = () => {
     try {
       const raw = pasteJson.trim();
       if (!raw) {
-        toast({ title: 'Empty input', description: 'Paste a valid SBOM JSON or Solidity (.sol) source', variant: 'destructive' });
+        toast({ title: 'Empty input', description: 'Paste a valid SBOM JSON or Smart Contract source', variant: 'destructive' });
         return;
       }
 
@@ -1311,7 +1311,7 @@ const CompanyPortal = () => {
           try { console.debug('[ui] paste detected as Solidity source'); } catch {}
           file = new File([raw], 'pasted-contract.sol', { type: 'text/plain' });
         } else {
-          toast({ title: 'Unsupported input', description: 'Paste valid SBOM JSON or Solidity (.sol) contract source', variant: 'destructive' });
+          toast({ title: 'Unsupported input', description: 'Paste valid SBOM JSON or Smart Contract contract source', variant: 'destructive' });
           return;
         }
       }
@@ -2177,7 +2177,7 @@ const CompanyPortal = () => {
             CompliPortal
           </h1>
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-            Verify Your SBOM or Smart Contract for FedRAMP Compliance in 5 Minutes for $1.
+            Verify Your SBOM or Smart Contract for FedRAMP Compliance in less then 10 Minutes.
           </p>
           <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
             <span>Network:</span>
@@ -2220,7 +2220,7 @@ const CompanyPortal = () => {
                         Drop your SBOM or Smart Contract or Oscal here, or click to browse
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        Supports: SBOM (JSON/CycloneDX), Smart Contract (Solidity/bytecode), Oscal (JSON)
+                        Supports: SBOM (JSON/CycloneDX), Smart Contract , Oscal (JSON)
                       </span>
                     </label>
                   </div>
@@ -2229,7 +2229,7 @@ const CompanyPortal = () => {
                 <TabsContent value="paste" className="mt-4">
                   <div className="space-y-3">
                     <Textarea
-                      placeholder="Paste SBOM (JSON) or Solidity (.sol) or Oscal (JSON) source here"
+                      placeholder="Paste SBOM (JSON) or Smart Contract or Oscal (JSON) source here"
                       value={pasteJson}
                       onChange={(e) => setPasteJson(e.target.value)}
                       className="min-h-[160px] sm:min-h-[200px] font-mono text-sm resize-y"

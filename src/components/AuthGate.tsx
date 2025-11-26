@@ -15,7 +15,10 @@ import { usePrivy } from '@privy-io/react-auth';
 // Lightweight "auth" persistence
 const STORAGE_KEY = 'auth_user_v1';
 // Temporary feature flag to disable the auth modal entirely
-const DISABLE_AUTH = false; // Re-enabled: Using hybrid Pera + Privy flow
+const DISABLE_AUTH = ((): boolean => {
+  const v = String((import.meta as any)?.env?.VITE_HIDE_AUTH ?? '').trim().toLowerCase();
+  return v === '1' || v === 'true';
+})();
 
 type AuthUser = {
   wallet_address: string;
@@ -478,7 +481,7 @@ const AuthGate: React.FC = () => {
     }
   };
 
-  
+
 
   const handleLoginContinue = async () => {
     setLoginMessage(null);
@@ -553,8 +556,8 @@ const AuthGate: React.FC = () => {
       if (!v && !isAuthed && !returning) return;
       setOpen(v);
     }}>
-      <DialogContent 
-        hideClose 
+      <DialogContent
+        hideClose
         className="app-dialog-content w-[92vw] max-w-sm sm:max-w-lg md:max-w-xl border border-border/60 bg-background shadow-2xl ring-1 ring-border/50 rounded-2xl p-0"
         style={(pendingSignup || pendingLogin) ? { pointerEvents: 'none' } : {}}
       >
