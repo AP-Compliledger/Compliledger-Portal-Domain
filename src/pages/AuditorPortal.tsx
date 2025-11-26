@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { createSupportMailto } from '@/lib/errors';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { BASE_URL } from '@/lib/api';
@@ -209,6 +210,7 @@ const AuditorPortal: React.FC = () => {
           };
           const results = pickResults(root);
           const findingsArr: any[] = Array.isArray(results?.findings) ? results.findings : [];
+
           const toNum = (v: any) => (typeof v === 'number' ? v : (typeof v === 'string' ? parseFloat(String(v).replace('%','')) : undefined));
           let score = toNum(results?.score ?? results?.overall?.score);
           let passed = toNum(results?.controls_passed ?? results?.overall?.passed);
@@ -411,7 +413,8 @@ const AuditorPortal: React.FC = () => {
         instance.getBlob((blob: Blob) => { if (!blob) { toast({ title: 'Export failed', description: 'No PDF blob generated', variant: 'destructive' }); return; } const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); pending.update({ title: 'PDF exported', description: filename } as any); setTimeout(() => URL.revokeObjectURL(url), 1000); });
       }
     } catch (e) {
-      toast({ title: 'Export failed', description: String(e), variant: 'destructive' });
+      try { console.error('[ui] auditor export failed', e); } catch {}
+      toast({ title: 'Export failed', description: 'We could not export the PDF. Please try again.', variant: 'destructive' });
     }
   };
   const viewPdf = async () => { await generatePdfFromVerified('open'); };
@@ -443,49 +446,19 @@ const AuditorPortal: React.FC = () => {
         fetch(`${BASE_URL}/api/v1/verification/auditor/dashboard/${hash}?prefer_gateway=${prefer}`, { headers: { accept: 'application/json' } }).then(async r => { dbg('dashboard status', r.status); return r.ok ? r.json() : null; }).catch((e) => { dbg('dashboard error', e); return null; }),
       ]);
       if (!sum && !dash) {
-        // fallback to realistic mock if both endpoints errored this cycle
-        const MOCK_DASHBOARD = {
-          artifact_hash: hash,
-          oscal_cids: { initial: 'QmUAHrH...', verified: 'QmaGPBj...', bundle: 'QmavJAMB...' },
-          links: {
-            directory_cid: 'QmavJAMB...'
-            , directory_url: 'https://gateway.pinata.cloud/ipfs/QmavJAMBL9vZ2zLwozHG8TTgQGkKjfgonK2URTeCa7ULSt',
-            component_definition: 'https://gateway.pinata.cloud/ipfs/QmavJAMBL9vZ2zLwozHG8TTgQGkKjfgonK2URTeCa7ULSt/component-definition.json',
-            assessment_plan: 'https://gateway.pinata.cloud/ipfs/QmavJAMBL9vZ2zLwozHG8TTgQGkKjfgonK2URTeCa7ULSt/assessment-plan.json',
-            assessment_results: 'https://gateway.pinata.cloud/ipfs/QmavJAMBL9vZ2zLwozHG8TTgQGkKjfgonK2URTeCa7ULSt/assessment-results.json',
-            poam: 'https://gateway.pinata.cloud/ipfs/QmavJAMBL9vZ2zLwozHG8TTgQGkKjfgonK2URTeCa7ULSt/poam.json'
-          },
-          framework_summary: {
-            overall: { total: 24, passed: 7, failed: 17, score: 29 },
-            by_framework: {
-              'NIST 800-218 SSDF': { total: 6, passed: 4, failed: 2, score: 67 },
-              'NIST 800-53': { total: 18, passed: 3, failed: 15, score: 17 },
-            },
-          },
-          totals: { total: 24, passed: 7, failed: 17, score: 29 },
-          poam: { count: 0, sample_remedies: [] },
-          provenance: { source_cid: 'QmcpDt35LL2FveuXxBzY3d6aGtEZjgxWsEr9XrAaHi2Lvf' },
-        } as any;
-        const MOCK_SUMMARY = {
-          artifact_hash: hash,
-          request_id: 'mock-request-id',
-          overall_status: 'running',
-          steps: [
-            { name: 'ai_analysis', status: 'done' },
-            { name: 'oscal_generation', status: 'done' },
-            { name: 'ipfs_pinning', status: 'done' },
-            { name: 'registry_update', status: 'pending' },
-            { name: 'oracle_submit', status: 'pending' },
-          ],
-          ai: { score: 85, controls_passed: 7, controls_failed: 17 },
-          oscal: {
-            bundle_url: 'https://gateway.pinata.cloud/ipfs/QmavJAMBL9vZ2zLwozHG8TTgQGkKjfgonK2URTeCa7ULSt',
-          },
-          chain: { registry_app_id: 744263858, oracle_app_id: 744263859 },
-          updated_at: new Date().toISOString(),
-        } as any;
-        setSummary(MOCK_SUMMARY);
-        setDashboard(MOCK_DASHBOARD);
+        // Do not mock; inform user and keep previous state
+        try {
+          const mailto = createSupportMailto('Auditor data', 'Auditor data unavailable', new Error('auditor summary/dashboard fetch failed'), { artifact_hash: hash });
+          toast({
+            title: 'Auditor data unavailable',
+            description: (
+              <span>
+                We could not load summary/dashboard yet. Please retry shortly. If this persists, <a className="underline" href={mailto} target="_blank" rel="noopener noreferrer">contact support</a>.
+              </span>
+            ),
+            variant: 'destructive',
+          });
+        } catch {}
       } else {
         setSummary(sum);
         setDashboard(dash);
@@ -513,23 +486,20 @@ const AuditorPortal: React.FC = () => {
           fetch(`${BASE_URL}/api/v1/verification/auditor/dashboard/${hash}?prefer_gateway=${prefer}`, { headers: { accept: 'application/json' } }).then(async r => { dbg('poll dashboard status', r.status); return r.ok ? r.json() : null; }).catch((e) => { dbg('poll dashboard error', e); return null; }),
         ]);
         if (artifactHash.trim() !== hash) return;
+        // Do not mock on repeated failure; leave state unchanged
         if (!sum && !dash) {
-          // apply mock once on complete failure of this poll cycle
-          setSummary((prev) => prev || {
-            artifact_hash: hash,
-            request_id: 'mock-request-id',
-            overall_status: 'running',
-            oscal: { bundle_url: 'https://gateway.pinata.cloud/ipfs/QmavJAMBL9vZ2zLwozHG8TTgQGkKjfgonK2URTeCa7ULSt' },
-            chain: { registry_app_id: 744263858, oracle_app_id: 744263859 },
-            updated_at: new Date().toISOString(),
-          } as any);
-          setDashboard((prev) => prev || {
-            links: {
-              directory_url: 'https://gateway.pinata.cloud/ipfs/QmavJAMBL9vZ2zLwozHG8TTgQGkKjfgonK2URTeCa7ULSt',
-              assessment_results: 'https://gateway.pinata.cloud/ipfs/QmavJAMBL9vZ2zLwozHG8TTgQGkKjfgonK2URTeCa7ULSt/assessment-results.json',
-            },
-            framework_summary: { overall: { total: 24, passed: 7, failed: 17, score: 29 } },
-          } as any);
+          try {
+            const mailto = createSupportMailto('Auditor data', 'Auditor data unavailable', new Error('auditor summary/dashboard fetch failed'), { artifact_hash: hash });
+            toast({
+              title: 'Auditor data unavailable',
+              description: (
+                <span>
+                  We could not load summary/dashboard yet. Please retry shortly. If this persists, <a className="underline" href={mailto} target="_blank" rel="noopener noreferrer">contact support</a>.
+                </span>
+              ),
+              variant: 'destructive',
+            });
+          } catch {}
         } else {
           if (sum) setSummary(sum);
           if (dash) setDashboard(dash);

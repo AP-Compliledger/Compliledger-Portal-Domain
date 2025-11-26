@@ -13,7 +13,7 @@ import PaySuccess from "./pages/PaySuccess";
 import PayCancel from "./pages/PayCancel";
 import NotFound from "./pages/NotFound";
 // Users page removed from navigation and routing
-// AuthGate intentionally not mounted when hiding auth
+// import AuthGate from "@/components/AuthGate";
 import PrivySync from "@/components/PrivySync";
 import PrivyAuthGate from "@/components/PrivyAuthGate";
 
@@ -25,6 +25,10 @@ const HIDE_AUTH = ((): boolean => {
 })();
 const HIDE_PAYMENT = ((): boolean => {
   const v = String((import.meta as any)?.env?.VITE_HIDE_PAYMENT ?? '').trim().toLowerCase();
+  return v === '1' || v === 'true';
+})();
+const AUTH_OPTIONAL = ((): boolean => {
+  const v = String((import.meta as any)?.env?.VITE_AUTH_OPTIONAL ?? '').trim().toLowerCase();
   return v === '1' || v === 'true';
 })();
 
@@ -61,7 +65,7 @@ const App = () => (
         <BrowserRouter>
           <Header />
           <PrivySync />
-          {/* AuthGate hidden */}
+          {/* {(!HIDE_AUTH || AUTH_OPTIONAL) && <AuthGate />} */}
           <GATrack />
           <Routes>
             <Route path="/" element={<CompliPortalHome />} />

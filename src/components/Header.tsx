@@ -20,6 +20,11 @@ const HIDE_AUTH = ((): boolean => {
   const v = String((import.meta as any)?.env?.VITE_HIDE_AUTH ?? '').trim().toLowerCase();
   return v === '1' || v === 'true';
 })();
+const AUTH_OPTIONAL = ((): boolean => {
+  const v = String((import.meta as any)?.env?.VITE_AUTH_OPTIONAL ?? '').trim().toLowerCase();
+  return v === '1' || v === 'true';
+})();
+const SHOW_AUTH_CTA = !HIDE_AUTH || AUTH_OPTIONAL;
 
 const Header = () => {
   const { ready: pReady, authenticated: pAuthed, user: pUser, login: pLogin, logout: pLogout } = (usePrivy() as any);
@@ -136,7 +141,7 @@ const Header = () => {
             {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
           </button>
           {/* User dropdown on mobile */}
-          {!HIDE_AUTH && pAuthed && (
+          {SHOW_AUTH_CTA && pAuthed && (
             <DropdownMenu>
               <DropdownMenuTrigger className="flex items-center gap-2 px-2 py-1 rounded-md hover:bg-muted/50">
                 <Avatar className="h-7 w-7">
@@ -160,7 +165,7 @@ const Header = () => {
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          {!HIDE_AUTH && authUser && !pAuthed && (
+          {SHOW_AUTH_CTA && authUser && !pAuthed && (
             <DropdownMenu>
               <DropdownMenuTrigger className="flex items-center gap-2 px-2 py-1 rounded-md hover:bg-muted/50">
                 <Avatar className="h-7 w-7">
@@ -274,7 +279,7 @@ const Header = () => {
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          {!HIDE_AUTH && !pAuthed && !authUser && (
+          {SHOW_AUTH_CTA && !pAuthed && !authUser && (
             <Button size="sm" onClick={() => pLogin?.()}>Sign in</Button>
           )}
         </div>

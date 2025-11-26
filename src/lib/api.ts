@@ -30,7 +30,35 @@ export const ghSentiApi = {
     if (ref) q.set('ref', ref);
     // Prefer same-origin proxy (Vercel serverless) to avoid CORS in production
     try {
-      return await reqDirect<any>(`/api/gh-sbom?${q.toString()}`, { headers: { Accept: 'application/json' }, timeoutMs: 50000 });
+      const first = await reqDirect<any>(`/api/gh-sbom?${q.toString()}`, { headers: { Accept: 'application/json' }, timeoutMs: 50000 });
+      const norm = (val: any) => {
+        if (val && typeof val === 'object') return val;
+        if (typeof val === 'string') { try { return JSON.parse(val); } catch { return val; } }
+        return val;
+      };
+      const looksSbom = (o: any) => {
+        try {
+          if (!o || typeof o !== 'object') return false;
+          if (Array.isArray((o as any).components) || Array.isArray((o as any).dependencies)) return true;
+          if (Array.isArray((o as any).packages) || typeof (o as any).package_count === 'number') return true;
+          if (typeof (o as any).bomFormat === 'string' || typeof (o as any).specVersion === 'string') return true;
+          if ((o as any).metadata && ((o as any).metadata.component || (o as any).metadata.tools)) return true;
+          return false;
+        } catch { return false; }
+      };
+      const firstNorm = norm(first);
+      if (looksSbom(firstNorm)) return firstNorm;
+      // If proxy returned non-SBOM (e.g., dev server JS), try upstream directly
+      try {
+        const path = `/sbom/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}${ref ? `?ref=${encodeURIComponent(ref)}` : ''}`;
+        const upstream = await reqGhSenti<any>(path, { headers: { Accept: 'application/json' }, timeoutMs: 50000, suppressErrorLog: false });
+        return norm(upstream);
+      } catch (e2: any) {
+        // Include a hint that proxy returned non-sbom
+        const m1 = typeof first === 'string' ? first.slice(0, 120) : '[non-sbom proxy payload]';
+        const m2 = typeof e2?.message === 'string' ? e2.message : '';
+        throw new Error([m1, m2].filter(Boolean).join(' | '));
+      }
     } catch (e1: any) {
       // Fallback to direct upstream
       try {
@@ -67,9 +95,21 @@ async function reqGhSenti<T>(path: string, init?: (RequestInit & { suppressError
       throw new Error(`${res.status} ${res.statusText}${text ? `: ${text}` : ''}`);
     }
     const ct = res.headers.get('content-type') || '';
-    const out = (ct.includes('application/json') ? (await res.json()) : (await res.text())) as T;
+    let out: any;
+    const looksJson = /application\/json|text\/json|text\/javascript/i.test(ct);
+    if (looksJson) {
+      try {
+        out = await res.json();
+      } catch {
+        const t = await res.text();
+        try { out = JSON.parse(t); } catch { out = t; }
+      }
+    } else {
+      const t = await res.text();
+      try { out = JSON.parse(t); } catch { out = t; }
+    }
     try { console.debug('[gh-senti] response ok', { method, path, status: res.status, ct }); } catch {}
-    return out;
+    return out as T;
   } finally {
     clearTimeout(id);
   }
@@ -224,11 +264,23 @@ async function reqDirect<T>(url: string, init?: (RequestInit & { suppressErrorLo
       throw new Error(`${res.status} ${res.statusText}${text ? `: ${text}` : ''}`);
     }
     const ct = res.headers.get('content-type') || '';
-    const out = (ct.includes('application/json') ? (await res.json()) : (await res.text())) as T;
+    let out: any;
+    const looksJson = /application\/json|text\/json|text\/javascript/i.test(ct);
+    if (looksJson) {
+      try {
+        out = await res.json();
+      } catch {
+        const t = await res.text();
+        try { out = JSON.parse(t); } catch { out = t; }
+      }
+    } else {
+      const t = await res.text();
+      try { out = JSON.parse(t); } catch { out = t; }
+    }
     try {
       console.debug('[api] response ok', { method, path: url, status: res.status, ct });
     } catch {}
-    return out;
+    return out as T;
   } finally {
     clearTimeout(id);
   }

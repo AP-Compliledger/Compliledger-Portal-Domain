@@ -14,10 +14,16 @@ import { usePrivy } from '@privy-io/react-auth';
 
 // Lightweight "auth" persistence
 const STORAGE_KEY = 'auth_user_v1';
-// Temporary feature flag to disable the auth modal entirely
+// Feature flags
+const AUTH_OPTIONAL = ((): boolean => {
+  const v = String((import.meta as any)?.env?.VITE_AUTH_OPTIONAL ?? '').trim().toLowerCase();
+  return v === '1' || v === 'true';
+})();
+// Only hide entirely if hide flag is set and optional is NOT set
 const DISABLE_AUTH = ((): boolean => {
   const v = String((import.meta as any)?.env?.VITE_HIDE_AUTH ?? '').trim().toLowerCase();
-  return v === '1' || v === 'true';
+  const hide = v === '1' || v === 'true';
+  return hide && !AUTH_OPTIONAL;
 })();
 
 type AuthUser = {
@@ -50,7 +56,7 @@ function saveAuth(user: AuthUser) {
 const AuthGate: React.FC = () => {
   const { ready: pReady, authenticated: pAuthed, login: pLogin, user: pUser } = (usePrivy() as any);
   const { isConnected, connect, disconnect, account } = usePeraWallet();
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(!AUTH_OPTIONAL);
   const [returning, setReturning] = useState(false);
   const [isAuthed, setIsAuthed] = useState<boolean>(!!loadAuth());
   const [tab, setTab] = useState<'login' | 'signup'>('login');
@@ -102,7 +108,7 @@ const AuthGate: React.FC = () => {
 
   // Toggle a body class while email verification is active (stable signal)
   useEffect(() => {
-    if (DISABLE_AUTH) return;
+    if (DISABLE_AUTH || AUTH_OPTIONAL) return;
     try {
       if (pendingSignup) document.body.classList.add('privy-open');
       else document.body.classList.remove('privy-open');
@@ -115,7 +121,7 @@ const AuthGate: React.FC = () => {
   // No DOM watcher required
 
   useEffect(() => {
-    if (DISABLE_AUTH) return;
+    if (DISABLE_AUTH || AUTH_OPTIONAL) return;
     try {
       if (open) {
         document.body.classList.add('app-locked');
@@ -155,7 +161,7 @@ const AuthGate: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (DISABLE_AUTH) return;
+    if (DISABLE_AUTH || AUTH_OPTIONAL) return;
     setOpen(!isAuthed);
   }, [isAuthed]);
 
@@ -552,8 +558,10 @@ const AuthGate: React.FC = () => {
 
   return (
     <Dialog open={gateOpen} modal={false} onOpenChange={(v) => {
-      // Block closing while user isn't authenticated/returning
-      if (!v && !isAuthed && !returning) return;
+      // In optional mode, allow closing freely and never force-open
+      if (!AUTH_OPTIONAL) {
+        if (!v && !isAuthed && !returning) return;
+      }
       setOpen(v);
     }}>
       <DialogContent

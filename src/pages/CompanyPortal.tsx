@@ -15,6 +15,7 @@ import { usePeraWallet } from '@/hooks/usePeraWallet';
 import { signChallengeTransaction } from '@/lib/walletAuth';
 import algosdk from 'algosdk';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { explainGhSentiError, explainGithubFileFetchError, explainEdgeInvokeError, explainSubmitError, describeFileSizeTip, explainPasteUnsupported, createSupportMailto } from '@/lib/errors';
 
 const CompanyPortal = () => {
   const { authenticated: privyAuthed, user: privyUser } = (usePrivy() as any);
@@ -65,6 +66,7 @@ const CompanyPortal = () => {
   const [showAdvanced, setShowAdvanced] = useState(false);
   // Explorer base URL (used for external links)
   const NETWORK_BASE = 'https://testnet.explorer.perawallet.app';
+  const FALLBACK_REGISTRY_TX_LIST = 'https://testnet.explorer.perawallet.app/transactions/?transaction_list_address=5IGW4MX4LXEXU6OX4QBUJ2TZ2AH6DWMADY5HPJ6NAI3D7RPTQNEDMOGR6A';
   // Summary polling ref
   const summaryRef = useRef<number | null>(null);
   // Slow mode for summary polling after we already have score + directory
@@ -152,8 +154,8 @@ const CompanyPortal = () => {
     } catch { return null; }
   };
 
-  // Parse owner/repo from input supporting full URLs and shorthand "owner/repo"
-  const parseGithubRepo = (raw: string): { owner: string; repo: string } | null => {
+  // Parse owner/repo from input supporting full URLs and shorthand "owner/repo" and optional ref as owner/repo@ref
+  const parseGithubRepo = (raw: string): { owner: string; repo: string; ref?: string } | null => {
     try {
       const s = (raw || '').trim().replace(/^git\+/, '');
       // If full URL
@@ -168,11 +170,14 @@ const CompanyPortal = () => {
         return owner && repo ? { owner, repo } : null;
       }
       // Shorthand: owner/repo
-      const parts = s.split('/').filter(Boolean);
+      const atIdx = s.indexOf('@');
+      const base = atIdx > 0 ? s.slice(0, atIdx) : s;
+      const ref = atIdx > 0 ? s.slice(atIdx + 1) : undefined;
+      const parts = base.split('/').filter(Boolean);
       if (parts.length === 2) {
         const owner = parts[0];
         let repo = parts[1].replace(/\.git$/i, '');
-        return owner && repo ? { owner, repo } : null;
+        return owner && repo ? { owner, repo, ref: (ref && ref.trim()) || undefined } : null;
       }
       return null;
     } catch { return null; }
@@ -498,7 +503,8 @@ const CompanyPortal = () => {
       }
     } catch (e) {
       setNftFlow('error');
-      toast({ title: 'NFT claim failed', description: String(e), variant: 'destructive' });
+      try { console.error('[ui] nft claim failed', e); } catch {}
+      toast({ title: 'NFT claim failed', description: 'We could not complete your NFT claim. Please retry. If it persists, reconnect your Pera Wallet.', variant: 'destructive' });
     }
   };
 
@@ -511,7 +517,8 @@ const CompanyPortal = () => {
       await nftApi.transfer(tokenId, jwt);
       startNftPolling(fid, jwt);
     } catch (e) {
-      toast({ title: 'Transfer failed', description: String(e), variant: 'destructive' });
+      try { console.error('[ui] nft transfer failed', e); } catch {}
+      toast({ title: 'Transfer failed', description: 'NFT transfer could not be completed. Please retry in a moment.', variant: 'destructive' });
     }
   };
 
@@ -588,7 +595,8 @@ const CompanyPortal = () => {
       if ((feedbackRating ?? 0) > 3) setFeedbackStep('consent');
       else { setFeedbackStep('done'); toast({ title: 'Feedback submitted', description: 'Thank you!' }); }
     } catch (e) {
-      toast({ title: 'Submit failed', description: String(e), variant: 'destructive' });
+      try { console.error('[ui] feedback submit failed', e); } catch {}
+      toast({ title: 'Submit failed', description: 'We could not submit your feedback. Please try again.', variant: 'destructive' });
     } finally {
       setFeedbackBusy(false);
     }
@@ -616,7 +624,8 @@ const CompanyPortal = () => {
       setFeedbackStep('done');
       toast({ title: 'Saved', description: consent ? 'Thanks for consenting.' : 'Saved.' });
     } catch (e) {
-      toast({ title: 'Consent failed', description: String(e), variant: 'destructive' });
+      try { console.error('[ui] consent save failed', e); } catch {}
+      toast({ title: 'Consent failed', description: 'We could not save your consent. Please try again.', variant: 'destructive' });
     } finally {
       setFeedbackBusy(false);
     }
@@ -629,7 +638,8 @@ const CompanyPortal = () => {
       await navigator.clipboard.writeText(value);
       toast({ title: 'Copied', description: `${label} copied to clipboard` });
     } catch (e) {
-      toast({ title: 'Copy failed', description: String(e), variant: 'destructive' });
+      try { console.error('[ui] copy failed', e); } catch {}
+      toast({ title: 'Copy failed', description: 'Could not copy to clipboard. Please try again.', variant: 'destructive' });
     }
   };
 
@@ -1021,6 +1031,17 @@ const CompanyPortal = () => {
           try { setIsAnalyzing(false); } catch {}
           stopProgressTicker();
           summaryRef.current = null;
+          try {
+            const mailto = createSupportMailto('Results discovery', 'Results unavailable', new Error('summary polling timed out without verified directory'), { artifact_hash: hash });
+            toast({
+              title: 'Results unavailable',
+              description: (
+                <span>
+                  We could not retrieve report links yet. Please try again shortly. If this persists, <a className="underline" href={mailto} target="_blank" rel="noopener noreferrer">contact support</a>.
+                </span>
+              ),
+            });
+          } catch {}
           return;
         }
       } catch {}
@@ -1075,7 +1096,8 @@ const CompanyPortal = () => {
         toast({ title: 'Download failed', description: `All downloads failed (${failures.join(', ')})`, variant: 'destructive' });
       }
     } catch (e) {
-      toast({ title: 'Download failed', description: String(e), variant: 'destructive' });
+      try { console.error('[ui] download failed', e); } catch {}
+      toast({ title: 'Download failed', description: 'We could not download the files. Please check your connection and try again.', variant: 'destructive' });
     }
   };
 
@@ -1245,6 +1267,7 @@ const CompanyPortal = () => {
     }
   };
 
+
   // Using local default profile list; backend profile/baseline endpoints are disabled in this environment.
   useEffect(() => {
     setProfiles(FALLBACK_PROFILES);
@@ -1260,6 +1283,10 @@ const CompanyPortal = () => {
     if (file) {
       setUploadedFile(file);
       setArtifactDetails(null);
+      try {
+        const tip = describeFileSizeTip(file);
+        if (tip) toast({ title: 'Heads up', description: tip });
+      } catch {}
       try {
         try { console.debug('[ui] file selected', { name: file.name, size: file.size, type: file.type }); } catch {}
         const res = await artifactsApi.upload(file);
@@ -1281,7 +1308,24 @@ const CompanyPortal = () => {
         toast({ title: 'Artifact parsed', description: `${res.filename} • ${res.type}` });
       } catch (e: any) {
         try { console.error('[ui] upload failed', e); } catch {}
-        toast({ title: 'Upload failed', description: String(e), variant: 'destructive' });
+        // Offer format guidance for common issues
+        const name = (file?.name || '').toLowerCase();
+        const looksJson = name.endsWith('.json') || file.type === 'application/json';
+        const looksSol = name.endsWith('.sol') || /solidity|text\/plain/i.test(file.type);
+        const guidance = looksJson || looksSol
+          ? undefined
+          : 'Supported formats: SBOM (JSON/CycloneDX) or Solidity smart contract source (.sol).';
+        const mailto = createSupportMailto('Artifact upload', 'Upload failed', e, { filename: file?.name, size: file?.size });
+        const text = guidance ? 'We could not upload your file. ' + guidance : 'We could not upload your file.';
+        toast({
+          title: 'Upload failed',
+          description: (
+            <span>
+              {text} If this persists, <a className="underline" href={mailto} target="_blank" rel="noopener noreferrer">contact support</a>.
+            </span>
+          ),
+          variant: 'destructive',
+        });
       }
     }
   };
@@ -1311,7 +1355,8 @@ const CompanyPortal = () => {
           try { console.debug('[ui] paste detected as Solidity source'); } catch {}
           file = new File([raw], 'pasted-contract.sol', { type: 'text/plain' });
         } else {
-          toast({ title: 'Unsupported input', description: 'Paste valid SBOM JSON or Smart Contract contract source', variant: 'destructive' });
+          const desc = explainPasteUnsupported(raw);
+          toast({ title: 'Unsupported input', description: desc, variant: 'destructive' });
           return;
         }
       }
@@ -1323,7 +1368,23 @@ const CompanyPortal = () => {
 
       setUploadedFile(file);
       setArtifactDetails(null);
-      const res = await artifactsApi.upload(file);
+      let res: any;
+      try {
+        res = await artifactsApi.upload(file);
+      } catch (e) {
+        try { console.error('[ui] paste upload->artifact upload failed', e); } catch {}
+        const mailto = createSupportMailto('Artifact upload', 'Upload failed (from paste)', e, {});
+        toast({
+          title: 'Upload failed',
+          description: (
+            <span>
+              We could not upload your pasted content. If this persists, <a className="underline" href={mailto} target="_blank" rel="noopener noreferrer">contact support</a>.
+            </span>
+          ),
+          variant: 'destructive',
+        });
+        return;
+      }
       setArtifactId(res.artifact_id);
       setArtifactHash(res.artifact_hash);
       // Fetch parsed artifact details for richer UI context
@@ -1341,7 +1402,7 @@ const CompanyPortal = () => {
       toast({ title: `Artifact parsed (pasted ${parsedAsJson ? 'JSON' : 'Solidity'})`, description: `${res.filename} • ${res.type}` });
     } catch (e: any) {
       try { console.error('[ui] paste upload failed', e); } catch {}
-      toast({ title: 'Paste upload failed', description: String(e), variant: 'destructive' });
+      toast({ title: 'Paste upload failed', description: 'We could not process the pasted content. Please ensure it is valid JSON or Solidity and try again.', variant: 'destructive' });
     }
   };
 
@@ -1376,14 +1437,47 @@ const CompanyPortal = () => {
       // First, try to treat input as a repo (owner/repo or full URL)
       const repo = parseGithubRepo(rawInput);
       if (repo) {
-        const { owner, repo: repoName } = repo;
+        const { owner, repo: repoName, ref } = repo;
         let sbom: any;
+        let t0 = Date.now();
+        try { console.debug('[ui] calling gh-senti sbom', { owner, repo: repoName }); } catch {}
         try {
-          sbom = await ghSentiApi.sbom(owner, repoName);
+          sbom = await ghSentiApi.sbom(owner, repoName, ref);
+          if (typeof sbom === 'string') {
+            try { sbom = JSON.parse(sbom); } catch {}
+          }
         } catch (err: any) {
-          const msg = typeof err?.message === 'string' ? err.message : String(err);
-          const needsProxyHint = /CORS|Failed to fetch|Network|ERR_FAILED/i.test(msg) ? 'If this persists in production, the upstream may block CORS; retry after deploy (proxy enabled) or try again.' : '';
-          toast({ title: 'SBOM fetch failed', description: `${owner}/${repoName} • ${msg}${needsProxyHint ? ` — ${needsProxyHint}` : ''}`, variant: 'destructive' });
+          const friendly = explainGhSentiError(`${owner}/${repoName}`, err);
+          const mailto = createSupportMailto('GitHub SBOM fetch', friendly.title, err, { repo: `${owner}/${repoName}` });
+          toast({
+            title: friendly.title,
+            description: (
+              <span>
+                {friendly.description} If this persists, <a className="underline" href={mailto} target="_blank" rel="noopener noreferrer">contact support</a>.
+              </span>
+            ),
+            variant: 'destructive',
+          });
+          return;
+        }
+        try {
+          console.debug('[ui] gh-senti sbom ok', { owner, repo: repoName, ms: Date.now() - t0, hasComponents: Array.isArray((sbom as any)?.components), hasDeps: Array.isArray((sbom as any)?.dependencies) });
+          console.debug('[ui] gh-senti sbom shape', { type: typeof sbom, keys: sbom && typeof sbom === 'object' ? Object.keys(sbom).slice(0, 8) : null, hasPackages: Array.isArray((sbom as any)?.packages), package_count: (sbom as any)?.package_count });
+        } catch {}
+        const isLikelySbom = (o: any) => {
+          try {
+            if (!o || typeof o !== 'object') return false;
+            if (Array.isArray((o as any).components) || Array.isArray((o as any).dependencies)) return true;
+            // Accept gh-senti style outputs
+            if (Array.isArray((o as any).packages) || typeof (o as any).package_count === 'number') return true;
+            if (typeof (o as any).bomFormat === 'string' || typeof (o as any).specVersion === 'string') return true;
+            if ((o as any).metadata && ((o as any).metadata.component || (o as any).metadata.tools)) return true;
+            return false;
+          } catch { return false; }
+        };
+        if (!isLikelySbom(sbom)) {
+          const friendly = explainGhSentiError(`${owner}/${repoName}`, new Error('No SBOM content detected'));
+          toast({ title: friendly.title, description: friendly.description, variant: 'destructive' });
           return;
         }
         const jsonStr = JSON.stringify(sbom, null, 2);
@@ -1392,7 +1486,23 @@ const CompanyPortal = () => {
 
         setUploadedFile(file);
         setArtifactDetails(null);
-        const up = await artifactsApi.upload(file);
+        let up: any;
+        try {
+          up = await artifactsApi.upload(file);
+        } catch (e) {
+          try { console.error('[ui] github upload->artifact upload failed', e); } catch {}
+          const mailto = createSupportMailto('Artifact upload', 'Upload failed (from GitHub)', e, { filename: fileName });
+          toast({
+            title: 'Upload failed',
+            description: (
+              <span>
+                We could not upload the fetched file. If this persists, <a className="underline" href={mailto} target="_blank" rel="noopener noreferrer">contact support</a>.
+              </span>
+            ),
+            variant: 'destructive',
+          });
+          return;
+        }
         setArtifactId(up.artifact_id);
         setArtifactHash(up.artifact_hash);
         try {
@@ -1429,11 +1539,8 @@ const CompanyPortal = () => {
         }
       }
       if (!res || !res.ok) {
-        const statusText = res ? `${res.status} ${res.statusText || ''}`.trim() : 'network error';
-        const hint = /^https?:\/\/github\.com\//i.test(rawInput)
-          ? 'Hint: paste as owner/repo to fetch SBOM via our proxy, or use the Raw file URL.'
-          : '';
-        toast({ title: 'Fetch failed', description: `Could not fetch GitHub file (${statusText}). ${hint}`.trim(), variant: 'destructive' });
+        const desc = explainGithubFileFetchError(res?.status ?? 0, res?.statusText || 'Network error', rawInput);
+        toast({ title: 'File fetch failed', description: desc, variant: 'destructive' });
         return;
       }
       const ct = res.headers.get('content-type') || '';
@@ -1466,7 +1573,23 @@ const CompanyPortal = () => {
 
       setUploadedFile(file);
       setArtifactDetails(null);
-      const up = await artifactsApi.upload(file);
+      let up: any;
+      try {
+        up = await artifactsApi.upload(file);
+      } catch (e) {
+        try { console.error('[ui] github direct file->artifact upload failed', e); } catch {}
+        const mailto = createSupportMailto('Artifact upload', 'Upload failed (from GitHub file)', e, { name });
+        toast({
+          title: 'Upload failed',
+          description: (
+            <span>
+              We could not upload the fetched file. If this persists, <a className="underline" href={mailto} target="_blank" rel="noopener noreferrer">contact support</a>.
+            </span>
+          ),
+          variant: 'destructive',
+        });
+        return;
+      }
       setArtifactId(up.artifact_id);
       setArtifactHash(up.artifact_hash);
       try {
@@ -1480,7 +1603,7 @@ const CompanyPortal = () => {
       toast({ title: 'Artifact parsed', description: `${up.filename} • ${up.type}` });
     } catch (e: any) {
       try { console.error('[ui] github upload failed', e); } catch {}
-      toast({ title: 'GitHub fetch/upload failed', description: String(e), variant: 'destructive' });
+      toast({ title: 'GitHub fetch/upload failed', description: 'We could not fetch or upload the file. Use the Raw URL for GitHub files or try again.', variant: 'destructive' });
     }
   };
 
@@ -1534,8 +1657,9 @@ const CompanyPortal = () => {
           });
           phase1Ok = (r1 as any)?.ok !== false;
         } catch (e: any) {
-          const msg = typeof e?.message === 'string' ? e.message : 'Phase 1 failed';
-          toast({ title: 'Initialization failed', description: msg, variant: 'destructive' });
+          const fe = explainEdgeInvokeError(e);
+          if (fe.critical) toast({ title: fe.title, description: fe.description, variant: 'destructive' });
+          else toast({ title: fe.title, description: fe.description });
         }
         if (!phase1Ok) {
           try {
@@ -1551,8 +1675,9 @@ const CompanyPortal = () => {
             const ok2 = (r2 as any)?.ok !== false;
             if (ok2) toast({ title: 'Verification initialized', description: 'Phase 1 recorded (provisional id)' });
           } catch (e2: any) {
-            const msg2 = typeof e2?.message === 'string' ? e2.message : 'Phase 1 provisional failed';
-            toast({ title: 'Initialization failed', description: msg2, variant: 'destructive' });
+            const fe2 = explainEdgeInvokeError(e2);
+            if (fe2.critical) toast({ title: fe2.title, description: fe2.description, variant: 'destructive' });
+            else toast({ title: fe2.title, description: fe2.description });
           }
         } else {
           toast({ title: 'Verification initialized', description: 'Phase 1 recorded in DB' });
@@ -1704,8 +1829,18 @@ const CompanyPortal = () => {
     } catch (e: any) {
       setIsAnalyzing(false);
       setVerificationStatus('failed');
-      try { console.error('[ui] startAnalysis failed (unexpected)', e); } catch {}
-      toast({ title: 'Verification failed', description: String(e), variant: 'destructive' });
+      try { console.error('[ui] startAnalysis failed', e); } catch {}
+      const friendly = explainSubmitError(e);
+      const mailto = createSupportMailto('Verification submission', friendly.title, e, { artifact_id: artifactId, profile: complianceStandard });
+      toast({
+        title: friendly.title,
+        description: (
+          <span>
+            {friendly.description} If this persists, <a className="underline" href={mailto} target="_blank" rel="noopener noreferrer">contact support</a>.
+          </span>
+        ),
+        variant: 'destructive',
+      });
     }
   };
 
@@ -1912,7 +2047,8 @@ const CompanyPortal = () => {
         toast({ title: 'Download failed', description: `All downloads failed (${failures.join(', ')})`, variant: 'destructive' });
       }
     } catch (e) {
-      toast({ title: 'Download failed', description: String(e), variant: 'destructive' });
+      try { console.error('[ui] download (batch) failed', e); } catch {}
+      toast({ title: 'Download failed', description: 'We could not download the files. Please check your connection and try again.', variant: 'destructive' });
     }
   };
 
@@ -2112,7 +2248,8 @@ const CompanyPortal = () => {
               setTimeout(() => URL.revokeObjectURL(url), 60000);
             });
           } catch (e) {
-            toast({ title: 'Export failed', description: String(e), variant: 'destructive' });
+            try { console.error('[ui] export(pdf blob) failed', e); } catch {}
+            toast({ title: 'Export failed', description: 'We could not export the PDF. Please try again.', variant: 'destructive' });
           }
         } else {
           try {
@@ -2122,7 +2259,8 @@ const CompanyPortal = () => {
               pendingToast.update({ title: 'PDF exported', description: filename } as any);
             });
           } catch (e) {
-            toast({ title: 'Export failed', description: String(e), variant: 'destructive' });
+            try { console.error('[ui] export(download) failed', e); } catch {}
+            toast({ title: 'Export failed', description: 'We could not export the PDF. Please try again.', variant: 'destructive' });
           }
         }
       } else {
@@ -2157,11 +2295,13 @@ const CompanyPortal = () => {
             pendingToast.update({ title: 'PDF exported', description: filename } as any);
           }
         } catch (e) {
-          toast({ title: 'Export failed', description: String(e), variant: 'destructive' });
+          try { console.error('[ui] export(open) failed', e); } catch {}
+          toast({ title: 'Export failed', description: 'We could not open the PDF. Please try again.', variant: 'destructive' });
         }
       }
     } catch (e) {
-      toast({ title: 'Export failed', description: String(e), variant: 'destructive' });
+      try { console.error('[ui] export failed', e); } catch {}
+      toast({ title: 'Export failed', description: 'We could not export the PDF. Please try again.', variant: 'destructive' });
     }
   };
 
@@ -2434,17 +2574,15 @@ const CompanyPortal = () => {
                       );
                     })()}
                   </div>
-                  {(statusData?.registry_tx_url || statusData?.registry_tx_id) && (
-                    <Button variant="ghost" size="sm" className="p-0 h-auto" asChild>
-                      <a
-                        href={statusData?.registry_tx_url || `${NETWORK_BASE}/tx/${statusData.registry_tx_id}`}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    </Button>
-                  )}
+                  <Button variant="ghost" size="sm" className="p-0 h-auto" asChild>
+                    <a
+                      href={statusData?.registry_tx_url || (statusData?.registry_tx_id ? `${NETWORK_BASE}/tx/${statusData.registry_tx_id}` : FALLBACK_REGISTRY_TX_LIST)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </Button>
                 </div>
               )}
 
@@ -2510,13 +2648,11 @@ const CompanyPortal = () => {
 
                   {/* Direct verification links */}
                   <div className="grid sm:grid-cols-2 gap-2">
-                    {(statusData?.registry_tx_url || statusData?.registry_tx_id) && (
-                      <Button asChild variant="outline" className="w-full">
-                        <a href={statusData?.registry_tx_url || `${NETWORK_BASE}/tx/${statusData.registry_tx_id}`} target="_blank" rel="noreferrer">
-                          View Registry Transaction <ExternalLink className="h-3 w-3 ml-2" />
-                        </a>
-                      </Button>
-                    )}
+                    <Button asChild variant="outline" className="w-full">
+                      <a href={statusData?.registry_tx_url || (statusData?.registry_tx_id ? `${NETWORK_BASE}/tx/${statusData.registry_tx_id}` : FALLBACK_REGISTRY_TX_LIST)} target="_blank" rel="noreferrer">
+                        View Registry Transaction <ExternalLink className="h-3 w-3 ml-2" />
+                      </a>
+                    </Button>
                     {(statusData?.oracle_tx_url || statusData?.oracle_tx_id) && (
                       <Button asChild variant="outline" className="w-full">
                         <a href={statusData?.oracle_tx_url || `${NETWORK_BASE}/tx/${statusData.oracle_tx_id}`} target="_blank" rel="noreferrer">
@@ -2804,7 +2940,7 @@ const CompanyPortal = () => {
           </Button>
 
           <Button asChild variant="outline" className="cosmic-glass text-center h-auto py-6">
-            <a href={(statusData?.registry_tx_url || (statusData?.registry_tx_id ? `${NETWORK_BASE}/tx/${statusData.registry_tx_id}` : '#'))} target={(statusData?.registry_tx_url || statusData?.registry_tx_id) ? '_blank' : undefined} rel="noreferrer">
+            <a href={(statusData?.registry_tx_url || (statusData?.registry_tx_id ? `${NETWORK_BASE}/tx/${statusData.registry_tx_id}` : FALLBACK_REGISTRY_TX_LIST))} target="_blank" rel="noreferrer">
               <CardContent className="pt-0">
                 <ExternalLink className="h-8 w-8 mx-auto mb-3 text-primary" />
                 <h3 className="font-semibold mb-2">Blockchain Verified</h3>

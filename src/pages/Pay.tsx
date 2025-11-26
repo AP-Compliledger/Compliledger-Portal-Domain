@@ -52,8 +52,8 @@ const Pay: React.FC = () => {
       if (!url) throw new Error('No checkout URL returned');
       window.location.href = url;
     } catch (e: any) {
-      const msg = String(e?.message || e || 'Checkout failed');
-      toast.error(msg);
+      try { console.error('[ui] checkout create failed', e); } catch {}
+      toast.error('We could not start checkout. Please try again.');
     } finally {
       setBusy(false);
     }

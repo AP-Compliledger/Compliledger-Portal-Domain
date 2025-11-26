@@ -48,8 +48,8 @@ const PaySuccess: React.FC = () => {
         }
         toast.error('Payment not verified yet. Please wait or contact support.');
       } catch (e: any) {
-        const msg = String(e?.message || e || 'Verification failed');
-        toast.error(msg);
+        try { console.error('[ui] checkout verify failed', e); } catch {}
+        toast.error('We could not verify your payment yet. Please refresh or try again shortly.');
       } finally {
         if (mounted) setVerifying(false);
       }
