@@ -1,0 +1,39 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/sar/0ffd8303-9a61-4374-b1af-5de3928ff72f/findings",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "1264",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 10:31:31 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "yKwqeRwUTSyFfHt2AQeqjw"
+    },
+    "method": "GET",
+    "params": {
+      "severity": "high"
+    },
+    "request_body": null,
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/sar/0ffd8303-9a61-4374-b1af-5de3928ff72f/findings"
+  },
+  "response": {
+    "assessment_id": "0ffd8303-9a61-4374-b1af-5de3928ff72f",
+    "findings": [
+      {
+        "control_id": "AU-2",
+        "description": "The software component fails to generate audit records for critical security events. Analysis shows logging is limited to application errors and does not cover user access events, changes to security configurations, or attempts to access sensitive information. This violates the requirement to provide a trail of security-relevant activities.",
+        "recommendation": "Modify the software to generate detailed audit logs for events specified in AU-2a, AU-2b, and AU-2d. Ensure logs include timestamp, source, event type, user identity, and outcome.",
+        "severity": "high"
+      },
+      {
+        "control_id": "SI-2",
+        "description": "The component definition provides no evidence of a process or capability for flaw remediation. There is no mechanism described for identifying, reporting, or correcting software flaws. This leaves the component vulnerable to exploitation once vulnerabilities are publicly disclosed.",
+        "recommendation": "Implement a formal flaw remediation process that includes vulnerability scanning, a central tracking system for identified flaws, and defined service-level agreements (SLAs) for patching based on vulnerability severity.",
+        "severity": "high"
+      }
+    ],
+    "total_findings": 2
+  }
+}

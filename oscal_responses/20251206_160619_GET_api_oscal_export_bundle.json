@@ -1,0 +1,35 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/export/bundle",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "145",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 10:36:19 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "QHAtZFS6RhWXg77WDcO5xA"
+    },
+    "method": "GET",
+    "params": {
+      "format": "json"
+    },
+    "request_body": null,
+    "status": 422,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/export/bundle"
+  },
+  "response": {
+    "detail": [
+      {
+        "input": null,
+        "loc": [
+          "query",
+          "artifacts"
+        ],
+        "msg": "Field required",
+        "type": "missing",
+        "url": "https://errors.pydantic.dev/2.5/v/missing"
+      }
+    ]
+  }
+}

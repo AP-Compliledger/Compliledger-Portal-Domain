@@ -1,0 +1,28 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/status",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "182",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 10:46:17 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "ON8vIDsBQeyaF5PGDcO5xA"
+    },
+    "method": "GET",
+    "params": null,
+    "request_body": null,
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/status"
+  },
+  "response": {
+    "database": "healthy",
+    "endpoints_count": 22,
+    "service": "OSCAL API",
+    "status": "online",
+    "tables": "tables_exist (artifacts: 37)",
+    "timestamp": "2025-12-06T10:46:18.460307",
+    "version": "1.0.0"
+  }
+}

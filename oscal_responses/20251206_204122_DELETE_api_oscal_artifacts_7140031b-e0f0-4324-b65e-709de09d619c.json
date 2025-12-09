@@ -1,0 +1,23 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/artifacts/7140031b-e0f0-4324-b65e-709de09d619c",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "58",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 15:11:21 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "eRRDLxy2SMKlwR720ubPiw"
+    },
+    "method": "DELETE",
+    "params": null,
+    "request_body": null,
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/artifacts/7140031b-e0f0-4324-b65e-709de09d619c"
+  },
+  "response": {
+    "message": "Artifact deleted successfully",
+    "success": true
+  }
+}

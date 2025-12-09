@@ -1,0 +1,27 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/assess",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "119",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 10:35:51 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "XTFMGRYcTIWPwpv7acI7Nw"
+    },
+    "method": "POST",
+    "params": null,
+    "request_body": {
+      "artifact_id": "ca38d3b1-d890-4398-9f4a-6cf97439bbcc",
+      "framework": "NIST-800-53"
+    },
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/assess"
+  },
+  "response": {
+    "assessment_id": "da87bc9f-e71b-45bf-93ff-768a81f8d901",
+    "message": "Assessment started successfully",
+    "status": "running"
+  }
+}

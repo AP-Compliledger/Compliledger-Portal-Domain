@@ -1,0 +1,49 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/sar/b0ae46d0-fe71-459e-ae46-23437971004c/findings",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "2151",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 15:11:16 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "tjVeNEhnSu-gFXp4AQeqjw"
+    },
+    "method": "GET",
+    "params": null,
+    "request_body": null,
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/sar/b0ae46d0-fe71-459e-ae46-23437971004c/findings"
+  },
+  "response": {
+    "assessment_id": "b0ae46d0-fe71-459e-ae46-23437971004c",
+    "findings": [
+      {
+        "control_id": "IA-2",
+        "description": "The component's implementation only describes single-factor authentication (username/password). It lacks any mechanism or support for multi-factor authentication (MFA), which is a critical requirement for protecting against unauthorized access.",
+        "recommendation": "Integrate support for multi-factor authentication (MFA) using industry-standard protocols such as TOTP, FIDO2, or PIV/CAC cards to strengthen user identification and authentication.",
+        "severity": "high"
+      },
+      {
+        "control_id": "RA-5",
+        "description": "The component definition provides no information or implementation details regarding vulnerability scanning. There is no stated capability or process for identifying, reporting, and remediating vulnerabilities within the software component.",
+        "recommendation": "Define and document a process for regular vulnerability scanning of the software component using an organizationally-approved tool. The implementation statement should be updated to describe this process.",
+        "severity": "high"
+      },
+      {
+        "control_id": "AU-2",
+        "description": "The control implementation for audit events is insufficient. It states that 'logs are generated' but fails to specify which security-relevant events are audited, such as successful/unsuccessful logon attempts, account management actions, and changes to security settings.",
+        "recommendation": "Update the component's implementation description to explicitly list the auditable events that are generated, ensuring they align with the requirements of AU-2a and organizational policy.",
+        "severity": "medium"
+      },
+      {
+        "control_id": "AC-2",
+        "description": "The component's implementation for account management does not specify a process for automatically disabling or removing inactive accounts after a defined period, increasing the risk of unauthorized access through dormant or orphaned accounts.",
+        "recommendation": "Implement a mechanism to automatically disable user accounts after a defined period of inactivity (e.g., 90 days) and update the implementation statement to reflect this capability.",
+        "severity": "medium"
+      }
+    ],
+    "total_findings": 4
+  }
+}

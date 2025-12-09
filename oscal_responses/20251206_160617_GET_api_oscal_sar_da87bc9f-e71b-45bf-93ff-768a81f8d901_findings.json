@@ -1,0 +1,39 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/sar/da87bc9f-e71b-45bf-93ff-768a81f8d901/findings",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "1135",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 10:36:16 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "IecSoSo0SROIMuFoDcO5xA"
+    },
+    "method": "GET",
+    "params": {
+      "severity": "high"
+    },
+    "request_body": null,
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/sar/da87bc9f-e71b-45bf-93ff-768a81f8d901/findings"
+  },
+  "response": {
+    "assessment_id": "da87bc9f-e71b-45bf-93ff-768a81f8d901",
+    "findings": [
+      {
+        "control_id": "AC-1",
+        "description": "The component definition lacks an `implemented-requirement` statement for AC-1. There is no documented policy or procedure for access control specific to this software component. It is unclear how access is governed, provisioned, or enforced.",
+        "recommendation": "Add an `implemented-requirement` for control AC-1. In the `prose` field, describe the component's access control policy and link to relevant organizational policies. Define how the component enforces the policy.",
+        "severity": "high"
+      },
+      {
+        "control_id": "AU-2",
+        "description": "The component definition does not specify which events are audited (AU-2). Without a defined set of auditable events, the component cannot provide effective logging for security monitoring, analysis, or incident response.",
+        "recommendation": "Implement and document the specific events logged by the software component that support security and operational requirements. This should be detailed in the `prose` for an `implemented-requirement` statement for AU-2.",
+        "severity": "high"
+      }
+    ],
+    "total_findings": 2
+  }
+}

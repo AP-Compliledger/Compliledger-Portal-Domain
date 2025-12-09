@@ -1,0 +1,29 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/poam/99e23b9b-1083-4a44-a1a3-34fec9c72382/history",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "168",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 10:46:14 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "7zkRDQJpQim2fCFHAQeqjw"
+    },
+    "method": "GET",
+    "params": null,
+    "request_body": null,
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/poam/99e23b9b-1083-4a44-a1a3-34fec9c72382/history"
+  },
+  "response": {
+    "history": [
+      {
+        "action": "created",
+        "details": "POA&M item created from finding",
+        "timestamp": "2025-12-06T10:46:12.863414"
+      }
+    ],
+    "poam_id": "99e23b9b-1083-4a44-a1a3-34fec9c72382"
+  }
+}

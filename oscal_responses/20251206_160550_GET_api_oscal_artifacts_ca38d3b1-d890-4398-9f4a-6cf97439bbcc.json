@@ -1,0 +1,49 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/artifacts/ca38d3b1-d890-4398-9f4a-6cf97439bbcc",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "596",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 10:35:49 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "quSPEwFlS5yCrcXA0ubPiw"
+    },
+    "method": "GET",
+    "params": null,
+    "request_body": null,
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/artifacts/ca38d3b1-d890-4398-9f4a-6cf97439bbcc"
+  },
+  "response": {
+    "blockchain_txid": null,
+    "content": {
+      "component-definition": {
+        "components": [
+          {
+            "description": "A test software component",
+            "title": "Test Component",
+            "type": "software",
+            "uuid": "comp-1"
+          }
+        ],
+        "metadata": {
+          "oscal-version": "1.0.0",
+          "title": "Test Component Definition",
+          "version": "1.0"
+        },
+        "uuid": "12345678-1234-1234-1234-123456789abc"
+      }
+    },
+    "created_at": "2025-12-06T10:35:48.850619",
+    "description": "Test component for demo",
+    "id": "ca38d3b1-d890-4398-9f4a-6cf97439bbcc",
+    "ipfs_cid": null,
+    "metadata": {},
+    "status": "imported",
+    "title": "My Component Definition",
+    "type": "component-definition",
+    "updated_at": "2025-12-06T10:35:48.850624"
+  }
+}

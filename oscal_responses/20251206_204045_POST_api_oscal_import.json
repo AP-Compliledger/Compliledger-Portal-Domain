@@ -1,0 +1,46 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/import",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "130",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 15:10:45 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "Ssozdv3ST7ygAnBeAQeqjw"
+    },
+    "method": "POST",
+    "params": null,
+    "request_body": {
+      "artifact_type": "component-definition",
+      "description": "Test component for demo",
+      "oscal_json": {
+        "component-definition": {
+          "components": [
+            {
+              "description": "A test software component",
+              "title": "Test Component",
+              "type": "software",
+              "uuid": "comp-1"
+            }
+          ],
+          "metadata": {
+            "oscal-version": "1.0.0",
+            "title": "Test Component Definition",
+            "version": "1.0"
+          },
+          "uuid": "12345678-1234-1234-1234-123456789abc"
+        }
+      },
+      "title": "My Component Definition"
+    },
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/import"
+  },
+  "response": {
+    "artifact_id": "c6c14550-9fe5-4cfb-91f3-4bdbe8830a50",
+    "message": "OSCAL component-definition imported successfully",
+    "success": true
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/poam",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "821",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 10:46:12 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "9P1eGnOhQHCzr54mDcO5xA"
+    },
+    "method": "GET",
+    "params": null,
+    "request_body": null,
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/poam"
+  },
+  "response": {
+    "items": [
+      {
+        "completion_percentage": 0,
+        "created_at": "2025-12-05T20:04:02.734608",
+        "due_date": null,
+        "id": "27f48ef0-9d62-4742-8fd9-a8312a730f74",
+        "severity": "high",
+        "status": "open",
+        "title": "Security Control Gap"
+      },
+      {
+        "completion_percentage": 0,
+        "created_at": "2025-12-05T20:24:44.638213",
+        "due_date": null,
+        "id": "9fa17fff-6c97-4df7-92e3-22c9a3b201d0",
+        "severity": "high",
+        "status": "open",
+        "title": "Security Control Gap"
+      },
+      {
+        "completion_percentage": 0,
+        "created_at": "2025-12-06T09:22:38.067575",
+        "due_date": null,
+        "id": "97f0e3ca-0f95-4d6b-bfd1-d64b10865b60",
+        "severity": "high",
+        "status": "open",
+        "title": "Security Control Gap"
+      },
+      {
+        "completion_percentage": 0,
+        "created_at": "2025-12-06T10:46:12.863808",
+        "due_date": null,
+        "id": "99e23b9b-1083-4a44-a1a3-34fec9c72382",
+        "severity": "high",
+        "status": "open",
+        "title": "Security Control Gap"
+      }
+    ],
+    "limit": 20,
+    "page": 1,
+    "total": 4
+  }
+}

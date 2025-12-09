@@ -1,0 +1,65 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/export/bundle",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "728",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 10:46:16 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "qAFpZj0kTd6RSE9N0ubPiw"
+    },
+    "method": "GET",
+    "params": {
+      "artifacts": "0cbf7e51-0d2d-41a6-85cf-fc4dbcbe164d,438942fb-1fa9-4517-8e2b-66d01567d1f7",
+      "format": "json"
+    },
+    "request_body": null,
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/export/bundle"
+  },
+  "response": {
+    "artifact_count": 2,
+    "bundle": {
+      "0cbf7e51-0d2d-41a6-85cf-fc4dbcbe164d": {
+        "content": {
+          "component-definition": {
+            "components": [
+              {
+                "description": "A test software component",
+                "title": "Test Component",
+                "type": "software",
+                "uuid": "comp-1"
+              }
+            ],
+            "metadata": {
+              "oscal-version": "1.0.0",
+              "title": "Test Component Definition",
+              "version": "1.0"
+            },
+            "uuid": "12345678-1234-1234-1234-123456789abc"
+          }
+        },
+        "title": "My Component Definition",
+        "type": "component-definition"
+      },
+      "438942fb-1fa9-4517-8e2b-66d01567d1f7": {
+        "content": {
+          "system-security-plan": {
+            "metadata": {
+              "oscal-version": "1.0.0",
+              "title": "Test System Security Plan",
+              "version": "1.0"
+            },
+            "uuid": "87654321-4321-4321-4321-cba987654321"
+          }
+        },
+        "title": "My SSP",
+        "type": "ssp"
+      }
+    },
+    "exported_at": "2025-12-06T10:46:16.608405",
+    "format": "json"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/poam/99e23b9b-1083-4a44-a1a3-34fec9c72382",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "60",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 10:46:13 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "NjdzxS7zSx21yLXhAQeqjw"
+    },
+    "method": "PATCH",
+    "params": null,
+    "request_body": {
+      "completion_percentage": 50,
+      "remediation_plan": "Implementing security controls",
+      "status": "in_progress"
+    },
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/poam/99e23b9b-1083-4a44-a1a3-34fec9c72382"
+  },
+  "response": {
+    "message": "POA&M item updated successfully",
+    "success": true
+  }
+}

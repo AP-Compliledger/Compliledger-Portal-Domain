@@ -1,0 +1,96 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/sar/6fb959a4-58f9-4463-80a4-12b5cddc06e0",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "3790",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 10:46:10 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "v_CeIIxNTd2qR5_kAQeqjw"
+    },
+    "method": "GET",
+    "params": null,
+    "request_body": null,
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/sar/6fb959a4-58f9-4463-80a4-12b5cddc06e0"
+  },
+  "response": {
+    "artifact_id": "0cbf7e51-0d2d-41a6-85cf-fc4dbcbe164d",
+    "assessment_id": "6fb959a4-58f9-4463-80a4-12b5cddc06e0",
+    "completed_at": "2025-12-06T10:46:10.400026",
+    "findings_count": 4,
+    "framework": "NIST-800-53",
+    "results": {
+      "compliance_status": {
+        "AC-1": "pass",
+        "AC-2": "fail",
+        "AU-2": "fail",
+        "IA-2": "pass",
+        "SC-28": "fail",
+        "SI-2": "fail"
+      },
+      "controls_failed": 4,
+      "controls_passed": 2,
+      "controls_total": 6,
+      "findings": [
+        {
+          "control_id": "AU-2",
+          "description": "The component-definition does not specify the implementation of comprehensive audit logging. Key security events such as failed login attempts, changes to permissions, and access to sensitive data are not being logged. This creates a significant visibility gap for security monitoring and incident investigation.",
+          "recommendation": "Update the component to generate detailed audit logs for all events specified in the organization's audit policy. Ensure logs are captured in a standardized format and include timestamp, source, event type, and outcome.",
+          "severity": "high"
+        },
+        {
+          "control_id": "SI-2",
+          "description": "The component lacks a defined process for flaw remediation. The implementation statement does not describe how vulnerabilities are identified, tracked, and patched within a specified timeframe, leaving the component susceptible to exploitation.",
+          "recommendation": "Define and implement a flaw remediation process. This should include subscribing to vulnerability feeds, performing regular scans, and applying patches according to a risk-based schedule (e.g., critical vulnerabilities patched within 15 days).",
+          "severity": "high"
+        },
+        {
+          "control_id": "SC-28",
+          "description": "The implementation statement for the protection of information at rest is missing. There is no evidence or description of cryptographic mechanisms being used to protect data stored by the software component, placing sensitive information at risk of unauthorized disclosure.",
+          "recommendation": "Implement FIPS 140-2 validated encryption modules to protect all sensitive data at rest. The component-definition must be updated to describe the encryption algorithms and key management processes used.",
+          "severity": "high"
+        },
+        {
+          "control_id": "AC-2",
+          "description": "The component's account management implementation is incomplete. While it supports account creation and modification, it does not include automated mechanisms for disabling accounts after a defined period of inactivity (e.g., 90 days) or for reviewing user access privileges periodically.",
+          "recommendation": "Enhance the component to automatically disable inactive user accounts. Implement a feature for periodic access reviews to ensure the principle of least privilege is maintained.",
+          "severity": "medium"
+        }
+      ],
+      "overall_score": 35,
+      "recommendations": [
+        "Implement a comprehensive audit logging mechanism that captures all security-relevant events as defined in NIST SP 800-53 AU-2.",
+        "Establish and document a formal vulnerability management and patching process with defined timelines for remediation based on severity.",
+        "Enforce encryption (e.g., AES-256) for all sensitive data stored by the component.",
+        "Automate user account lifecycle management, including the automatic disabling of accounts after a defined period of inactivity."
+      ],
+      "risk_assessment": [
+        {
+          "risk": "Inadequate audit logging capabilities, which severely limits incident response and forensic analysis.",
+          "severity": "high"
+        },
+        {
+          "risk": "Lack of a defined flaw remediation process, exposing the component to known vulnerabilities.",
+          "severity": "high"
+        },
+        {
+          "risk": "Insufficient protection of sensitive data at rest, increasing the risk of data compromise.",
+          "severity": "high"
+        },
+        {
+          "risk": "Weak account management practices could lead to unauthorized access from stale or improperly provisioned accounts.",
+          "severity": "medium"
+        }
+      ]
+    },
+    "severity_breakdown": {
+      "high": 3,
+      "low": 0,
+      "medium": 1
+    },
+    "status": "completed"
+  }
+}

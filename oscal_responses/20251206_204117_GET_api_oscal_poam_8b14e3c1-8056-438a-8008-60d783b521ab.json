@@ -1,0 +1,41 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/poam/8b14e3c1-8056-438a-8008-60d783b521ab",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "533",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 15:11:17 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "M8WkrNhTTrGkUjlvacI7Nw"
+    },
+    "method": "GET",
+    "params": null,
+    "request_body": null,
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/poam/8b14e3c1-8056-438a-8008-60d783b521ab"
+  },
+  "response": {
+    "artifact_id": "9151deb0-730c-44d2-8dfa-9bd9d61d514a",
+    "assigned_to": null,
+    "completion_percentage": 0,
+    "created_at": "2025-12-06T15:11:16.939804",
+    "description": "Missing security control implementation",
+    "due_date": null,
+    "finding_id": "finding-001",
+    "history": [
+      {
+        "action": "created",
+        "details": "POA&M item created from finding",
+        "timestamp": "2025-12-06T15:11:16.939338"
+      }
+    ],
+    "id": "8b14e3c1-8056-438a-8008-60d783b521ab",
+    "remediation_plan": null,
+    "severity": "high",
+    "status": "open",
+    "title": "Security Control Gap",
+    "updated_at": "2025-12-06T15:11:16.939806"
+  }
+}

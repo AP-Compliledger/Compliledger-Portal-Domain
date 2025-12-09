@@ -1,0 +1,44 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/export/c6c14550-9fe5-4cfb-91f3-4bdbe8830a50",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "403",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 15:11:18 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "-LBTOpSaQweDBPsTDcO5xA"
+    },
+    "method": "GET",
+    "params": {
+      "format": "json"
+    },
+    "request_body": null,
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/export/c6c14550-9fe5-4cfb-91f3-4bdbe8830a50"
+  },
+  "response": {
+    "artifact_id": "c6c14550-9fe5-4cfb-91f3-4bdbe8830a50",
+    "content": {
+      "component-definition": {
+        "components": [
+          {
+            "description": "A test software component",
+            "title": "Test Component",
+            "type": "software",
+            "uuid": "comp-1"
+          }
+        ],
+        "metadata": {
+          "oscal-version": "1.0.0",
+          "title": "Test Component Definition",
+          "version": "1.0"
+        },
+        "uuid": "12345678-1234-1234-1234-123456789abc"
+      }
+    },
+    "exported_at": "2025-12-06T15:11:19.352260",
+    "format": "json"
+  }
+}

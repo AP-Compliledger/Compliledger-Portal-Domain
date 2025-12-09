@@ -1,0 +1,30 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/history/c6c14550-9fe5-4cfb-91f3-4bdbe8830a50",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "198",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 15:11:20 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "gx8FmNMwQBGkKQBAAQeqjw"
+    },
+    "method": "GET",
+    "params": null,
+    "request_body": null,
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/history/c6c14550-9fe5-4cfb-91f3-4bdbe8830a50"
+  },
+  "response": {
+    "artifact_id": "c6c14550-9fe5-4cfb-91f3-4bdbe8830a50",
+    "history": [
+      {
+        "action": "created",
+        "details": "Artifact imported as component-definition",
+        "timestamp": "2025-12-06T15:10:45.758797",
+        "user": "system"
+      }
+    ]
+  }
+}

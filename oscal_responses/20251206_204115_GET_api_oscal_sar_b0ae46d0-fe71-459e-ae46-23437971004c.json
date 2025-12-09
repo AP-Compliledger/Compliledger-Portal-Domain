@@ -1,0 +1,92 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/sar/b0ae46d0-fe71-459e-ae46-23437971004c",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "3665",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 15:11:15 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "IC4nHyKxRxSpIoHPDcO5xA"
+    },
+    "method": "GET",
+    "params": null,
+    "request_body": null,
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/sar/b0ae46d0-fe71-459e-ae46-23437971004c"
+  },
+  "response": {
+    "artifact_id": "c6c14550-9fe5-4cfb-91f3-4bdbe8830a50",
+    "assessment_id": "b0ae46d0-fe71-459e-ae46-23437971004c",
+    "completed_at": "2025-12-06T15:11:15.156639",
+    "findings_count": 4,
+    "framework": "NIST-800-53",
+    "results": {
+      "compliance_status": {
+        "AC-2": "fail",
+        "AC-3": "pass",
+        "AU-2": "fail",
+        "IA-2": "fail",
+        "RA-5": "fail",
+        "SI-7": "pass"
+      },
+      "controls_failed": 4,
+      "controls_passed": 2,
+      "controls_total": 6,
+      "findings": [
+        {
+          "control_id": "IA-2",
+          "description": "The component's implementation only describes single-factor authentication (username/password). It lacks any mechanism or support for multi-factor authentication (MFA), which is a critical requirement for protecting against unauthorized access.",
+          "recommendation": "Integrate support for multi-factor authentication (MFA) using industry-standard protocols such as TOTP, FIDO2, or PIV/CAC cards to strengthen user identification and authentication.",
+          "severity": "high"
+        },
+        {
+          "control_id": "RA-5",
+          "description": "The component definition provides no information or implementation details regarding vulnerability scanning. There is no stated capability or process for identifying, reporting, and remediating vulnerabilities within the software component.",
+          "recommendation": "Define and document a process for regular vulnerability scanning of the software component using an organizationally-approved tool. The implementation statement should be updated to describe this process.",
+          "severity": "high"
+        },
+        {
+          "control_id": "AU-2",
+          "description": "The control implementation for audit events is insufficient. It states that 'logs are generated' but fails to specify which security-relevant events are audited, such as successful/unsuccessful logon attempts, account management actions, and changes to security settings.",
+          "recommendation": "Update the component's implementation description to explicitly list the auditable events that are generated, ensuring they align with the requirements of AU-2a and organizational policy.",
+          "severity": "medium"
+        },
+        {
+          "control_id": "AC-2",
+          "description": "The component's implementation for account management does not specify a process for automatically disabling or removing inactive accounts after a defined period, increasing the risk of unauthorized access through dormant or orphaned accounts.",
+          "recommendation": "Implement a mechanism to automatically disable user accounts after a defined period of inactivity (e.g., 90 days) and update the implementation statement to reflect this capability.",
+          "severity": "medium"
+        }
+      ],
+      "overall_score": 40,
+      "recommendations": [
+        "Prioritize the implementation of multi-factor authentication (MFA) to mitigate risks associated with credential theft.",
+        "Establish and document a formal vulnerability management process that includes regular, automated scanning of the software component.",
+        "Expand the audit logging functionality to capture a comprehensive set of security-relevant events as defined in NIST SP 800-53 control AU-2.",
+        "Update the control implementation for AC-2 to include procedures for reviewing and disabling inactive user accounts."
+      ],
+      "risk_assessment": [
+        {
+          "risk": "Absence of multi-factor authentication (MFA) capability exposes the system to significant risk of unauthorized access via compromised credentials.",
+          "severity": "high"
+        },
+        {
+          "risk": "The lack of a defined vulnerability scanning process means security flaws may remain undetected and unpatched, making the component an easy target for exploitation.",
+          "severity": "high"
+        },
+        {
+          "risk": "Insufficient audit logging capabilities impede effective incident response and forensic analysis, making it difficult to detect and investigate security breaches.",
+          "severity": "medium"
+        }
+      ]
+    },
+    "severity_breakdown": {
+      "high": 2,
+      "low": 0,
+      "medium": 2
+    },
+    "status": "completed"
+  }
+}

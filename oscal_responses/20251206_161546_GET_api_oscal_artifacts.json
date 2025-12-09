@@ -1,0 +1,219 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/artifacts",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "4839",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 10:45:46 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "MhN08jI-RcClsAO-V7rehQ"
+    },
+    "method": "GET",
+    "params": {
+      "search": "Component"
+    },
+    "request_body": null,
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/artifacts"
+  },
+  "response": {
+    "artifacts": [
+      {
+        "blockchain_txid": null,
+        "created_at": "2025-12-05T20:03:36.975353",
+        "id": "6806b4b2-f33e-45a5-8648-c5c89a343c6c",
+        "ipfs_cid": null,
+        "status": "imported",
+        "title": "Sanity Component",
+        "type": "component-definition",
+        "updated_at": "2025-12-05T20:03:36.975357"
+      },
+      {
+        "blockchain_txid": null,
+        "created_at": "2025-12-05T20:04:03.633268",
+        "id": "391f4fa4-aeb5-4fe2-b6e4-df42c33f8b6d",
+        "ipfs_cid": null,
+        "status": "imported",
+        "title": "Sanity Component 2",
+        "type": "component-definition",
+        "updated_at": "2025-12-05T20:04:03.633274"
+      },
+      {
+        "blockchain_txid": null,
+        "created_at": "2025-12-05T20:06:51.967889",
+        "id": "a89cc52f-a7e8-4a97-85a9-80506359231f",
+        "ipfs_cid": null,
+        "status": "imported",
+        "title": "Test Component Definition",
+        "type": "component-definition",
+        "updated_at": "2025-12-05T20:06:51.967894"
+      },
+      {
+        "blockchain_txid": null,
+        "created_at": "2025-12-05T20:24:20.611134",
+        "id": "73b3d6d3-5afe-48c9-b8eb-1ea99881dd82",
+        "ipfs_cid": null,
+        "status": "imported",
+        "title": "Audit Component 1",
+        "type": "component-definition",
+        "updated_at": "2025-12-05T20:24:20.611138"
+      },
+      {
+        "blockchain_txid": null,
+        "created_at": "2025-12-06T09:22:12.001453",
+        "id": "0998ac57-ceff-4f08-8e1a-93c3d9542df2",
+        "ipfs_cid": null,
+        "status": "imported",
+        "title": "Sanity Component",
+        "type": "component-definition",
+        "updated_at": "2025-12-06T09:22:12.001457"
+      },
+      {
+        "blockchain_txid": null,
+        "created_at": "2025-12-06T09:22:39.196287",
+        "id": "6110068d-b3db-48b4-a5e5-43fc4131e9e7",
+        "ipfs_cid": null,
+        "status": "imported",
+        "title": "Sanity Component 2",
+        "type": "component-definition",
+        "updated_at": "2025-12-06T09:22:39.196292"
+      },
+      {
+        "blockchain_txid": null,
+        "created_at": "2025-12-06T10:00:56.280688",
+        "id": "f1b3ded9-82ed-4d6d-89e0-fd6f80e167ce",
+        "ipfs_cid": null,
+        "status": "imported",
+        "title": "My Component Definition",
+        "type": "component-definition",
+        "updated_at": "2025-12-06T10:00:56.280693"
+      },
+      {
+        "blockchain_txid": null,
+        "created_at": "2025-12-06T10:01:45.474804",
+        "id": "b536da5c-8914-4e8b-9398-aafaf9228fd9",
+        "ipfs_cid": null,
+        "status": "imported",
+        "title": "My Component Definition",
+        "type": "component-definition",
+        "updated_at": "2025-12-06T10:01:45.474808"
+      },
+      {
+        "blockchain_txid": null,
+        "created_at": "2025-12-06T10:15:51.837094",
+        "id": "4c3fd369-f9c7-4405-9548-cafbbc11e6bc",
+        "ipfs_cid": null,
+        "status": "imported",
+        "title": "Test Component Definition",
+        "type": "component-definition",
+        "updated_at": "2025-12-06T10:15:51.837098"
+      },
+      {
+        "blockchain_txid": null,
+        "created_at": "2025-12-06T10:16:33.409124",
+        "id": "ac743c77-e586-42e5-afd7-c61f73b4b008",
+        "ipfs_cid": null,
+        "status": "imported",
+        "title": "My Component Definition",
+        "type": "component-definition",
+        "updated_at": "2025-12-06T10:16:33.409129"
+      },
+      {
+        "blockchain_txid": null,
+        "created_at": "2025-12-06T10:18:43.084566",
+        "id": "2d1a9609-46e3-4e37-a4b2-3b9da1f1eb14",
+        "ipfs_cid": null,
+        "status": "imported",
+        "title": "My Component Definition",
+        "type": "component-definition",
+        "updated_at": "2025-12-06T10:18:43.084570"
+      },
+      {
+        "blockchain_txid": null,
+        "created_at": "2025-12-06T10:22:57.628987",
+        "id": "e2e8b7aa-6faf-49a2-8af3-877b3a29fc59",
+        "ipfs_cid": null,
+        "status": "imported",
+        "title": "My Component Definition",
+        "type": "component-definition",
+        "updated_at": "2025-12-06T10:22:57.628990"
+      },
+      {
+        "blockchain_txid": null,
+        "created_at": "2025-12-06T10:25:00.930682",
+        "id": "007b2525-bae0-486a-bbee-b44946a90094",
+        "ipfs_cid": null,
+        "status": "imported",
+        "title": "My Component Definition",
+        "type": "component-definition",
+        "updated_at": "2025-12-06T10:25:00.930687"
+      },
+      {
+        "blockchain_txid": null,
+        "created_at": "2025-12-06T10:26:18.084749",
+        "id": "279af760-88cf-4da2-a396-c4b2bd5a47a3",
+        "ipfs_cid": null,
+        "status": "imported",
+        "title": "Test Component Definition",
+        "type": "component-definition",
+        "updated_at": "2025-12-06T10:26:18.084753"
+      },
+      {
+        "blockchain_txid": null,
+        "created_at": "2025-12-06T10:26:39.706544",
+        "id": "2c51a874-ab8e-4109-aaae-1c4bb3149b1c",
+        "ipfs_cid": null,
+        "status": "imported",
+        "title": "My Component Definition",
+        "type": "component-definition",
+        "updated_at": "2025-12-06T10:26:39.706546"
+      },
+      {
+        "blockchain_txid": null,
+        "created_at": "2025-12-06T10:27:22.760396",
+        "id": "096c2b76-3e01-404e-8888-cd4d59fe8830",
+        "ipfs_cid": null,
+        "status": "imported",
+        "title": "My Component Definition",
+        "type": "component-definition",
+        "updated_at": "2025-12-06T10:27:22.760401"
+      },
+      {
+        "blockchain_txid": null,
+        "created_at": "2025-12-06T10:31:05.765400",
+        "id": "de98d36e-15b1-461a-b58d-8c8c9f254a0b",
+        "ipfs_cid": null,
+        "status": "imported",
+        "title": "My Component Definition",
+        "type": "component-definition",
+        "updated_at": "2025-12-06T10:31:05.765405"
+      },
+      {
+        "blockchain_txid": null,
+        "created_at": "2025-12-06T10:35:48.850619",
+        "id": "ca38d3b1-d890-4398-9f4a-6cf97439bbcc",
+        "ipfs_cid": null,
+        "status": "imported",
+        "title": "My Component Definition",
+        "type": "component-definition",
+        "updated_at": "2025-12-06T10:35:48.850624"
+      },
+      {
+        "blockchain_txid": null,
+        "created_at": "2025-12-06T10:45:43.586774",
+        "id": "0cbf7e51-0d2d-41a6-85cf-fc4dbcbe164d",
+        "ipfs_cid": null,
+        "status": "imported",
+        "title": "My Component Definition",
+        "type": "component-definition",
+        "updated_at": "2025-12-06T10:45:43.586778"
+      }
+    ],
+    "limit": 20,
+    "page": 1,
+    "pages": 1,
+    "total": 19
+  }
+}

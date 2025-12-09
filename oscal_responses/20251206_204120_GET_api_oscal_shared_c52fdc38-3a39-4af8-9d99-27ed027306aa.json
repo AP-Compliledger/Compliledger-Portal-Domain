@@ -1,0 +1,22 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/shared/c52fdc38-3a39-4af8-9d99-27ed027306aa",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "22",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 15:11:19 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "F7Y6WZPrRFWTd-MJacI7Nw"
+    },
+    "method": "GET",
+    "params": null,
+    "request_body": null,
+    "status": 404,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/shared/c52fdc38-3a39-4af8-9d99-27ed027306aa"
+  },
+  "response": {
+    "detail": "Not Found"
+  }
+}

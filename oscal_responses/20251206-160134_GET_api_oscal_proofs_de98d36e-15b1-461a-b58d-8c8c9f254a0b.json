@@ -1,0 +1,22 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/proofs/de98d36e-15b1-461a-b58d-8c8c9f254a0b",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "48",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 10:31:33 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "IIFM9ld6RzaOzjpDAQeqjw"
+    },
+    "method": "GET",
+    "params": null,
+    "request_body": null,
+    "status": 404,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/proofs/de98d36e-15b1-461a-b58d-8c8c9f254a0b"
+  },
+  "response": {
+    "detail": "Artifact not anchored to blockchain"
+  }
+}

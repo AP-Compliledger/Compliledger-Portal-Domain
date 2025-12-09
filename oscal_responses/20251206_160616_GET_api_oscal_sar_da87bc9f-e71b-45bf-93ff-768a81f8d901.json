@@ -1,0 +1,97 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/sar/da87bc9f-e71b-45bf-93ff-768a81f8d901",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "3953",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 10:36:16 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "PV7aBBZQTP2SmCcfV7rehQ"
+    },
+    "method": "GET",
+    "params": null,
+    "request_body": null,
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/sar/da87bc9f-e71b-45bf-93ff-768a81f8d901"
+  },
+  "response": {
+    "artifact_id": "ca38d3b1-d890-4398-9f4a-6cf97439bbcc",
+    "assessment_id": "da87bc9f-e71b-45bf-93ff-768a81f8d901",
+    "completed_at": "2025-12-06T10:36:16.070800",
+    "findings_count": 4,
+    "framework": "NIST-800-53",
+    "results": {
+      "compliance_status": {
+        "AC-1": "fail",
+        "AC-2": "fail",
+        "AU-1": "fail",
+        "AU-2": "fail",
+        "CM-6": "fail",
+        "RA-5": "fail",
+        "SI-7": "fail"
+      },
+      "controls_failed": 7,
+      "controls_passed": 0,
+      "controls_total": 7,
+      "findings": [
+        {
+          "control_id": "AC-1",
+          "description": "The component definition lacks an `implemented-requirement` statement for AC-1. There is no documented policy or procedure for access control specific to this software component. It is unclear how access is governed, provisioned, or enforced.",
+          "recommendation": "Add an `implemented-requirement` for control AC-1. In the `prose` field, describe the component's access control policy and link to relevant organizational policies. Define how the component enforces the policy.",
+          "severity": "high"
+        },
+        {
+          "control_id": "AU-2",
+          "description": "The component definition does not specify which events are audited (AU-2). Without a defined set of auditable events, the component cannot provide effective logging for security monitoring, analysis, or incident response.",
+          "recommendation": "Implement and document the specific events logged by the software component that support security and operational requirements. This should be detailed in the `prose` for an `implemented-requirement` statement for AU-2.",
+          "severity": "high"
+        },
+        {
+          "control_id": "RA-5",
+          "description": "No implementation details are provided for vulnerability scanning (RA-5). The definition does not state how the software component is scanned for vulnerabilities, at what frequency, or how findings are remediated.",
+          "recommendation": "Define the component's vulnerability management strategy. Add an `implemented-requirement` for RA-5 that describes the tools, frequency, and process for scanning the software and its dependencies for vulnerabilities.",
+          "severity": "medium"
+        },
+        {
+          "control_id": "SI-7",
+          "description": "The component definition fails to address Software, Firmware, and Information Integrity (SI-7). There is no information on how the component protects itself and the data it processes from unauthorized modification.",
+          "recommendation": "Implement integrity verification mechanisms (e.g., cryptographic hashes, digital signatures) for the software component. Document these mechanisms in an `implemented-requirement` statement for SI-7.",
+          "severity": "medium"
+        }
+      ],
+      "overall_score": 25,
+      "recommendations": [
+        "Complete the component definition by providing `implemented-requirement` statements for all applicable NIST 800-53 controls.",
+        "Prioritize the implementation and documentation of foundational controls, including Access Control (AC), Audit and Accountability (AU), and Risk Assessment (RA) families.",
+        "Develop a detailed `prose` description for each implemented control, explaining how the software component satisfies the control's requirements.",
+        "Integrate a vulnerability management process (RA-5) and an information integrity mechanism (SI-7) into the component's lifecycle and document them in the OSCAL file."
+      ],
+      "risk_assessment": [
+        {
+          "risk": "Lack of defined access control policies and implementation details presents a high risk of unauthorized access to sensitive functions and data within the software component.",
+          "severity": "high"
+        },
+        {
+          "risk": "Absence of specified audit and logging mechanisms prevents the detection of, and response to, security incidents, creating a significant accountability and forensics gap.",
+          "severity": "high"
+        },
+        {
+          "risk": "No defined process for vulnerability scanning and remediation exposes the component to known exploits, increasing the likelihood of a system compromise.",
+          "severity": "medium"
+        },
+        {
+          "risk": "The component definition does not address system and information integrity, leaving it vulnerable to unauthorized modification or tampering.",
+          "severity": "medium"
+        }
+      ]
+    },
+    "severity_breakdown": {
+      "high": 2,
+      "low": 0,
+      "medium": 2
+    },
+    "status": "completed"
+  }
+}

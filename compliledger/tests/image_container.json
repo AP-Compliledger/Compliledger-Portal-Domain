@@ -1,0 +1,172 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.4",
+  "serialNumber": "urn:uuid:33333333-3333-4333-8333-333333333333",
+  "version": 5,
+  "metadata": {
+    "timestamp": "2025-03-05T14:45:00Z",
+    "tools": [
+      {
+        "vendor": "OSS Tools",
+        "name": "container-sbom-generator",
+        "version": "1.0.0"
+      }
+    ],
+    "component": {
+      "type": "container",
+      "name": "compliledger-sbom-validator",
+      "version": "0.9.0",
+      "bom-ref": "container:compliledger-sbom-validator@0.9.0",
+      "supplier": {
+        "name": "Compliledger"
+      },
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:docker/compliledger/sbom-validator@0.9.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "cyclonedx-python-lib",
+      "version": "4.3.0",
+      "bom-ref": "pkg:pypi/cyclonedx-python-lib@4.3.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/cyclonedx-python-lib@4.3.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:role",
+          "value": "sbom-processing"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "fastapi",
+      "version": "0.111.0",
+      "bom-ref": "pkg:pypi/fastapi@0.111.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/fastapi@0.111.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2222222222222222222222222222222222222222222222222222222222222222"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "uvicorn",
+      "version": "0.30.0",
+      "bom-ref": "pkg:pypi/uvicorn@0.30.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/uvicorn@0.30.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3333333333333333333333333333333333333333333333333333333333333333"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pydantic",
+      "version": "2.8.0",
+      "bom-ref": "pkg:pypi/pydantic@2.8.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/pydantic@2.8.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4444444444444444444444444444444444444444444444444444444444444444"
+        }
+      ]
+    },
+    {
+      "type": "operating-system",
+      "name": "debian",
+      "version": "12",
+      "bom-ref": "pkg:deb/debian/base@12",
+      "purl": "pkg:deb/debian/base@12",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5555555555555555555555555555555555555555555555555555555555555555"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "container:compliledger-sbom-validator@0.9.0",
+      "dependsOn": [
+        "pkg:pypi/cyclonedx-python-lib@4.3.0",
+        "pkg:pypi/fastapi@0.111.0",
+        "pkg:pypi/uvicorn@0.30.0",
+        "pkg:pypi/pydantic@2.8.0",
+        "pkg:deb/debian/base@12"
+      ]
+    },
+    {
+      "ref": "pkg:pypi/cyclonedx-python-lib@4.3.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:pypi/fastapi@0.111.0",
+      "dependsOn": [
+        "pkg:pypi/pydantic@2.8.0"
+      ]
+    },
+    {
+      "ref": "pkg:pypi/uvicorn@0.30.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:pypi/pydantic@2.8.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:deb/debian/base@12",
+      "dependsOn": []
+    }
+  ]
+}

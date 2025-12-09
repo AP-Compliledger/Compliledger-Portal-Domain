@@ -1,0 +1,49 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/sar/6fb959a4-58f9-4463-80a4-12b5cddc06e0/findings",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "2356",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 10:46:11 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "pXzSvwmnRbOupTHODcO5xA"
+    },
+    "method": "GET",
+    "params": null,
+    "request_body": null,
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/sar/6fb959a4-58f9-4463-80a4-12b5cddc06e0/findings"
+  },
+  "response": {
+    "assessment_id": "6fb959a4-58f9-4463-80a4-12b5cddc06e0",
+    "findings": [
+      {
+        "control_id": "AU-2",
+        "description": "The component-definition does not specify the implementation of comprehensive audit logging. Key security events such as failed login attempts, changes to permissions, and access to sensitive data are not being logged. This creates a significant visibility gap for security monitoring and incident investigation.",
+        "recommendation": "Update the component to generate detailed audit logs for all events specified in the organization's audit policy. Ensure logs are captured in a standardized format and include timestamp, source, event type, and outcome.",
+        "severity": "high"
+      },
+      {
+        "control_id": "SI-2",
+        "description": "The component lacks a defined process for flaw remediation. The implementation statement does not describe how vulnerabilities are identified, tracked, and patched within a specified timeframe, leaving the component susceptible to exploitation.",
+        "recommendation": "Define and implement a flaw remediation process. This should include subscribing to vulnerability feeds, performing regular scans, and applying patches according to a risk-based schedule (e.g., critical vulnerabilities patched within 15 days).",
+        "severity": "high"
+      },
+      {
+        "control_id": "SC-28",
+        "description": "The implementation statement for the protection of information at rest is missing. There is no evidence or description of cryptographic mechanisms being used to protect data stored by the software component, placing sensitive information at risk of unauthorized disclosure.",
+        "recommendation": "Implement FIPS 140-2 validated encryption modules to protect all sensitive data at rest. The component-definition must be updated to describe the encryption algorithms and key management processes used.",
+        "severity": "high"
+      },
+      {
+        "control_id": "AC-2",
+        "description": "The component's account management implementation is incomplete. While it supports account creation and modification, it does not include automated mechanisms for disabling accounts after a defined period of inactivity (e.g., 90 days) or for reviewing user access privileges periodically.",
+        "recommendation": "Enhance the component to automatically disable inactive user accounts. Implement a feature for periodic access reviews to ensure the principle of least privilege is maintained.",
+        "severity": "medium"
+      }
+    ],
+    "total_findings": 4
+  }
+}

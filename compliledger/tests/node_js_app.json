@@ -1,0 +1,163 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.4",
+  "serialNumber": "urn:uuid:11111111-1111-4111-8111-111111111111",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2025-01-15T10:00:00Z",
+    "lifecycles": [
+      {
+        "phase": "build"
+      }
+    ],
+    "tools": [
+      {
+        "vendor": "ExampleCorp",
+        "name": "Example SBOM Generator",
+        "version": "2.3.0"
+      }
+    ],
+    "authors": [
+      {
+        "name": "Satyam",
+        "email": "satyam@example.com"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "name": "compliledger-sbom-demo-app",
+      "version": "1.0.0",
+      "bom-ref": "app:compliledger-sbom-demo-app@1.0.0",
+      "supplier": {
+        "name": "Compliledger"
+      },
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "purl": "pkg:generic/compliledger-sbom-demo-app@1.0.0"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "express",
+      "version": "4.18.2",
+      "bom-ref": "pkg:npm/express@4.18.2",
+      "supplier": {
+        "name": "OpenJS Foundation"
+      },
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/express@4.18.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0f1f9a4c96ca2c891a2aa1730cb2c5a8a96259c80e48b3b8aee5b1f52d5f123"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://expressjs.com/"
+        },
+        {
+          "type": "distribution",
+          "url": "https://www.npmjs.com/package/express"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "mongoose",
+      "version": "7.6.0",
+      "bom-ref": "pkg:npm/mongoose@7.6.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/mongoose@7.6.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4f3195c5e34ceccaf0a8ff7e3f8b8543088f4f1f0c0a3fc12ebf8e8e46470f4a"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://mongoosejs.com/"
+        },
+        {
+          "type": "distribution",
+          "url": "https://www.npmjs.com/package/mongoose"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "jsonwebtoken",
+      "version": "9.0.2",
+      "bom-ref": "pkg:npm/jsonwebtoken@9.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:npm/jsonwebtoken@9.0.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ce6a0f2bfb6c6b1ea7dd106032f4861a71fce5e8db1c5e36825e0b5a3a0d0c91"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://www.npmjs.com/package/jsonwebtoken"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "app:compliledger-sbom-demo-app@1.0.0",
+      "dependsOn": [
+        "pkg:npm/express@4.18.2",
+        "pkg:npm/mongoose@7.6.0",
+        "pkg:npm/jsonwebtoken@9.0.2"
+      ]
+    },
+    {
+      "ref": "pkg:npm/express@4.18.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/mongoose@7.6.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/jsonwebtoken@9.0.2",
+      "dependsOn": []
+    }
+  ]
+}

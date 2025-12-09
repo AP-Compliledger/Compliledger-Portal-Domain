@@ -8,6 +8,11 @@ export const FEEDBACK_BASE_URL =
   (import.meta.env.VITE_FEEDBACK_BASE_URL && import.meta.env.VITE_FEEDBACK_BASE_URL.trim()) ||
   'https://compli-feedback-production.up.railway.app';
 
+// OSCAL service base
+export const OSCAL_BASE_URL =
+  (import.meta.env.VITE_OSCAL_BASE_URL && import.meta.env.VITE_OSCAL_BASE_URL.trim()) ||
+  'https://pocoscal-production.up.railway.app';
+
 // GitHub SBOM service (gh-senti)
 export const GH_SENTI_BASE_URL =
   (import.meta.env.VITE_GH_SENTI_BASE_URL && import.meta.env.VITE_GH_SENTI_BASE_URL.trim()) ||
@@ -20,6 +25,62 @@ export const BASEURL = BASE_URL;
 // Types (from backend docs)
 // --------------------
 export interface ApiError { detail: string | { msg: string; type: string; loc?: (string|number)[] }[] }
+
+// Direct request to OSCAL_BASE_URL
+async function reqOscal<T>(path: string, init?: (RequestInit & { suppressErrorLog?: boolean; timeoutMs?: number })): Promise<T> {
+  const controller = new AbortController();
+  const timeoutMs = init?.timeoutMs ?? 300000;
+  const id = setTimeout(() => controller.abort(), timeoutMs);
+  const url = `${OSCAL_BASE_URL}${path}`;
+  const method = (init?.method || 'GET').toUpperCase();
+
+  try {
+    const bodyPreview = init?.body ? (typeof init.body === 'string' ? `${init.body.length}b` : 'body') : '—';
+    // eslint-disable-next-line no-console
+    console.debug('[oscal-api] request', { method, path, url, body: bodyPreview });
+
+    const hdrs: Record<string, string> = { ...(init?.headers as Record<string, string> | undefined) };
+    if (method !== 'GET' || init?.body) {
+      hdrs['Content-Type'] = hdrs['Content-Type'] || 'application/json';
+    }
+
+    const res = await fetch(url, {
+      headers: hdrs,
+      signal: controller.signal,
+      ...init,
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      // eslint-disable-next-line no-console
+      if (!init?.suppressErrorLog) {
+        console.error('[oscal-api] response error', { method, path, status: res.status, statusText: res.statusText, body: text.slice(0, 500) });
+      }
+      throw new Error(`${res.status} ${res.statusText}${text ? `: ${text}` : ''}`);
+    }
+    const ct = res.headers.get('content-type') || '';
+    const out = (ct.includes('application/json') ? (await res.json()) : (await res.text())) as T;
+    // eslint-disable-next-line no-console
+    console.debug('[oscal-api] response ok', { method, path, status: res.status, ct });
+    return out;
+  } catch (err: any) {
+    // Enhanced error logging for network/timeout issues
+    if (err?.name === 'AbortError') {
+      console.error('[oscal-api] request timeout', { method, path, url, timeoutMs });
+      throw new Error(`Request timeout after ${timeoutMs}ms: ${method} ${path}`);
+    }
+    if (err?.message?.includes('Failed to fetch') || err?.message?.includes('NetworkError')) {
+      console.error('[oscal-api] network error', { method, path, url, error: err?.message });
+      throw new Error(`Network error: ${err?.message || 'Failed to fetch'}`);
+    }
+    // Re-throw with context if not already enhanced
+    if (!err?.message?.includes(path)) {
+      console.error('[oscal-api] request failed', { method, path, url, error: err?.message, stack: err?.stack });
+    }
+    throw err;
+  } finally {
+    clearTimeout(id);
+  }
+}
 
 // --------------------
 // gh-senti endpoints
@@ -36,6 +97,7 @@ export const ghSentiApi = {
         if (typeof val === 'string') { try { return JSON.parse(val); } catch { return val; } }
         return val;
       };
+
       const looksSbom = (o: any) => {
         try {
           if (!o || typeof o !== 'object') return false;
@@ -74,6 +136,385 @@ export const ghSentiApi = {
   },
 };
 
+// --------------------
+// OSCAL Types
+// --------------------
+
+// Artifact types
+export type OscalArtifactType = 'component-definition' | 'ssp' | 'sar' | 'poam';
+export type OscalArtifactStatus = 'imported' | 'draft' | 'validated' | 'assessed';
+
+export interface OscalArtifactListItem {
+  id: string;
+  type: OscalArtifactType;
+  title: string;
+  status: OscalArtifactStatus;
+  ipfs_cid: string | null;
+  blockchain_txid: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OscalArtifactDetail extends OscalArtifactListItem {
+  description?: string;
+  content: Record<string, any>;
+  metadata?: Record<string, any>;
+}
+
+export interface OscalArtifactsListResponse {
+  total: number;
+  page: number;
+  limit: number;
+  pages: number;
+  artifacts: OscalArtifactListItem[];
+}
+
+export interface OscalImportRequest {
+  oscal_json: Record<string, any>;
+  artifact_type: OscalArtifactType;
+  title?: string;
+  description?: string;
+}
+
+export interface OscalImportResponse {
+  success: boolean;
+  artifact_id: string;
+  message: string;
+}
+
+export interface OscalValidateRequest {
+  oscal_json: Record<string, any>;
+  model_type: OscalArtifactType;
+}
+
+export interface OscalValidateResponse {
+  valid: boolean;
+  model_type: string;
+  errors: unknown[] | null;
+  message: string;
+}
+
+// Assessment types
+export interface OscalAssessRequest {
+  artifact_id: string;
+  framework: 'NIST-800-53' | 'FedRAMP' | string;
+}
+
+export interface OscalAssessResponse {
+  assessment_id: string;
+  status: 'pending' | 'running' | 'completed' | 'failed';
+  message: string;
+}
+
+export interface OscalAssessmentStatusResponse {
+  assessment_id: string;
+  status: 'pending' | 'running' | 'completed' | 'failed';
+  progress: number;
+  findings_count: number;
+  started_at?: string;
+  completed_at?: string;
+}
+
+// SAR types
+export interface OscalSarRiskItem {
+  risk: string;
+  severity: 'high' | 'medium' | 'low';
+}
+
+export interface OscalSarResponse {
+  assessment_id: string;
+  artifact_id: string;
+  framework: string;
+  status: string;
+  results: {
+    risk_assessment: OscalSarRiskItem[];
+    compliance_status: Record<string, 'pass' | 'fail'>;
+    recommendations: string[];
+  };
+}
+
+export interface OscalFinding {
+  control_id: string;
+  severity: 'high' | 'medium' | 'low';
+  description: string;
+  recommendation: string;
+}
+
+export interface OscalSarFindingsResponse {
+  assessment_id: string;
+  total_findings: number;
+  findings: OscalFinding[];
+}
+
+// POA&M types
+export interface OscalPoamCreateRequest {
+  artifact_id: string;
+  finding_id: string;
+  title: string;
+  description: string;
+  risk_level: 'high' | 'medium' | 'low';
+  severity: 'high' | 'medium' | 'low';
+}
+
+export interface OscalPoamCreateResponse {
+  success: boolean;
+  poam_id: string;
+  message: string;
+}
+
+export interface OscalPoamListItem {
+  id: string;
+  title: string;
+  severity: 'high' | 'medium' | 'low';
+  status: 'open' | 'in_progress' | 'closed';
+  completion_percentage: number;
+  due_date: string | null;
+  created_at: string;
+  artifact_id?: string;
+  finding_id?: string;
+}
+
+export interface OscalPoamListResponse {
+  total: number;
+  page: number;
+  limit: number;
+  items: OscalPoamListItem[];
+}
+
+export interface OscalPoamHistoryItem {
+  action: string;
+  timestamp: string;
+  details: string;
+}
+
+export interface OscalPoamDetail extends OscalPoamListItem {
+  finding_id: string;
+  artifact_id: string;
+  description: string;
+  remediation_plan: string | null;
+  assigned_to: string | null;
+  updated_at: string;
+  history: OscalPoamHistoryItem[];
+}
+
+export interface OscalPoamUpdateRequest {
+  status?: 'open' | 'in_progress' | 'closed';
+  completion_percentage?: number;
+  remediation_plan?: string;
+  due_date?: string;
+  assigned_to?: string;
+}
+
+export interface OscalPoamHistoryResponse {
+  poam_id: string;
+  history: OscalPoamHistoryItem[];
+}
+
+// Blockchain proof types
+export interface OscalProofResponse {
+  artifact_id: string;
+  blockchain?: string;
+  transaction_id?: string;
+  anchored_at?: string;
+}
+
+export interface OscalVerifyProofRequest {
+  transaction_id: string;
+}
+
+export interface OscalVerifyProofResponse {
+  artifact_id: string;
+  transaction_id: string;
+  verified: boolean;
+  message: string;
+}
+
+// Export types
+export interface OscalExportResponse {
+  artifact_id: string;
+  format: string;
+  content: Record<string, any>;
+  exported_at: string;
+}
+
+export interface OscalExportBundleResponse {
+  artifact_count: number;
+  format: string;
+  bundle: Record<string, { type: string; title: string; content: Record<string, any> }>;
+  exported_at: string;
+}
+
+// Share types
+export interface OscalShareRequest {
+  expiration_days?: number;
+  permissions?: 'read' | 'read_write';
+}
+
+export interface OscalShareResponse {
+  artifact_id: string;
+  share_token: string;
+  share_url: string;
+  access_level: string;
+  expires_at: string;
+}
+
+// Diff types
+export interface OscalDiffResponse {
+  artifact1_id: string;
+  artifact2_id: string;
+  identical: boolean;
+  differences_count: number;
+  differences: unknown[] | null;
+}
+
+// History types
+export interface OscalHistoryItem {
+  timestamp: string;
+  action: string;
+  user: string;
+  details: string;
+}
+
+export interface OscalHistoryResponse {
+  artifact_id: string;
+  history: OscalHistoryItem[];
+}
+
+// Status types
+export interface OscalStatusResponse {
+  status: 'online' | 'offline';
+  service: string;
+  version: string;
+  database: string;
+  tables: string;
+  endpoints_count: number;
+  timestamp: string;
+}
+
+// --------------------
+// OSCAL endpoints (poc-production)
+// --------------------
+export const oscalApi = {
+  // Health & Status
+  status: () => reqOscal<OscalStatusResponse>(`/api/oscal/status`),
+
+  // Validation
+  validate: (body: OscalValidateRequest) =>
+    reqOscal<OscalValidateResponse>(`/api/oscal/validate`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  // Import
+  import: (body: OscalImportRequest) =>
+    reqOscal<OscalImportResponse>(`/api/oscal/import`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  // Artifacts CRUD
+  artifacts: (params?: { type?: string; search?: string; page?: number; limit?: number }) => {
+    const q = new URLSearchParams();
+    if (params?.type) q.set('type', params.type);
+    if (params?.search) q.set('search', params.search);
+    if (params?.page != null) q.set('page', String(params.page));
+    if (params?.limit != null) q.set('limit', String(params.limit));
+    const qs = q.toString();
+    return reqOscal<OscalArtifactsListResponse>(`/api/oscal/artifacts${qs ? `?${qs}` : ''}`);
+  },
+
+  artifact: (artifact_id: string) =>
+    reqOscal<OscalArtifactDetail>(`/api/oscal/artifacts/${artifact_id}`),
+
+  deleteArtifact: (artifact_id: string) =>
+    reqOscal<{ success: boolean; message: string }>(`/api/oscal/artifacts/${artifact_id}`, {
+      method: 'DELETE',
+    }),
+
+  // Assessment
+  assess: (body: OscalAssessRequest) =>
+    reqOscal<OscalAssessResponse>(`/api/oscal/assess`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  assessmentStatus: (assessment_id: string) =>
+    reqOscal<OscalAssessmentStatusResponse>(`/api/oscal/assessment/${assessment_id}/status`),
+
+  // SAR (Security Assessment Results)
+  sar: (assessment_id: string) =>
+    reqOscal<OscalSarResponse>(`/api/oscal/sar/${assessment_id}`),
+
+  sarFindings: (assessment_id: string, params?: { severity?: 'high' | 'medium' | 'low' }) => {
+    const q = new URLSearchParams();
+    if (params?.severity) q.set('severity', params.severity);
+    const qs = q.toString();
+    return reqOscal<OscalSarFindingsResponse>(`/api/oscal/sar/${assessment_id}/findings${qs ? `?${qs}` : ''}`);
+  },
+
+  // POA&M (Plan of Action & Milestones)
+  createPoam: (body: OscalPoamCreateRequest) =>
+    reqOscal<OscalPoamCreateResponse>(`/api/oscal/poam/from-finding`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  listPoam: (params?: { page?: number; limit?: number; artifact_id?: string }) => {
+    const q = new URLSearchParams();
+    if (params?.page != null) q.set('page', String(params.page));
+    if (params?.limit != null) q.set('limit', String(params.limit));
+    if (params?.artifact_id) q.set('artifact_id', params.artifact_id);
+    const qs = q.toString();
+    return reqOscal<OscalPoamListResponse>(`/api/oscal/poam${qs ? `?${qs}` : ''}`);
+  },
+
+  getPoam: (poam_id: string) =>
+    reqOscal<OscalPoamDetail>(`/api/oscal/poam/${poam_id}`),
+
+  updatePoam: (poam_id: string, body: OscalPoamUpdateRequest) =>
+    reqOscal<{ success: boolean; message: string }>(`/api/oscal/poam/${poam_id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+
+  poamHistory: (poam_id: string) =>
+    reqOscal<OscalPoamHistoryResponse>(`/api/oscal/poam/${poam_id}/history`),
+
+  // Blockchain Proofs
+  proofs: (artifact_id: string) =>
+    reqOscal<OscalProofResponse>(`/api/oscal/proofs/${artifact_id}`, { suppressErrorLog: true }),
+
+  verifyProof: (artifact_id: string, body: OscalVerifyProofRequest) =>
+    reqOscal<OscalVerifyProofResponse>(`/api/oscal/proofs/${artifact_id}/verify`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  // Export
+  exportArtifact: (artifact_id: string, format: 'json' | 'xml' | 'yaml' = 'json') =>
+    reqOscal<OscalExportResponse>(`/api/oscal/export/${artifact_id}?format=${encodeURIComponent(format)}`),
+
+  exportBundle: (artifact_ids: string[], format: 'json' | 'xml' | 'yaml' = 'json') => {
+    const q = new URLSearchParams();
+    q.set('format', format);
+    q.set('artifacts', artifact_ids.join(','));
+    return reqOscal<OscalExportBundleResponse>(`/api/oscal/export/bundle?${q.toString()}`);
+  },
+
+  // Sharing
+  share: (artifact_id: string, body?: OscalShareRequest) =>
+    reqOscal<OscalShareResponse>(`/api/oscal/share/${artifact_id}`, {
+      method: 'POST',
+      body: JSON.stringify(body || { expiration_days: 7, permissions: 'read' }),
+    }),
+
+  // Diff & History
+  diff: (artifact_id_1: string, artifact_id_2: string) =>
+    reqOscal<OscalDiffResponse>(`/api/oscal/diff/${artifact_id_1}/${artifact_id_2}`),
+
+  history: (artifact_id: string) =>
+    reqOscal<OscalHistoryResponse>(`/api/oscal/history/${artifact_id}`),
+};
 // Minimal request helper for gh-senti base
 async function reqGhSenti<T>(path: string, init?: (RequestInit & { suppressErrorLog?: boolean; timeoutMs?: number })): Promise<T> {
   const controller = new AbortController();
@@ -580,7 +1021,7 @@ async function req<T>(path: string, init?: (RequestInit & { suppressErrorLog?: b
 
 async function reqForm<T>(path: string, form: FormData, init?: RequestInit): Promise<T> {
   const controller = new AbortController();
-  const id = setTimeout(() => controller.abort(), 30000);
+  const id = setTimeout(() => controller.abort(), 300000);
   try {
     const url = `${BASE_URL}${path}`;
     try {

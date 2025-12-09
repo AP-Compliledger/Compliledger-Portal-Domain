@@ -1,0 +1,22 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/sar/1fb0b110-ae35-49c8-b223-59f3c88e6a1a",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "33",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 10:36:16 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "em4gqkKESs254JY00ubPiw"
+    },
+    "method": "GET",
+    "params": null,
+    "request_body": null,
+    "status": 404,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/sar/1fb0b110-ae35-49c8-b223-59f3c88e6a1a"
+  },
+  "response": {
+    "detail": "Assessment not found"
+  }
+}

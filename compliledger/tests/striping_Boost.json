@@ -1,0 +1,170 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.4",
+  "serialNumber": "urn:uuid:22222222-2222-4222-8222-222222222222",
+  "version": 3,
+  "metadata": {
+    "timestamp": "2025-02-10T09:30:00Z",
+    "tools": [
+      {
+        "vendor": "Acme Security",
+        "name": "acme-sbom-cli",
+        "version": "5.1.0"
+      }
+    ],
+    "authors": [
+      {
+        "name": "DevOps Team",
+        "email": "devops@example.com"
+      }
+    ],
+    "properties": [
+      {
+        "name": "cdx:compliledger:profile",
+        "value": "fedramp-high-demo"
+      },
+      {
+        "name": "cdx:compliledger:environment",
+        "value": "staging"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "name": "compliledger-ledger-api",
+      "version": "2.4.1",
+      "bom-ref": "app:compliledger-ledger-api@2.4.1",
+      "supplier": {
+        "name": "Compliledger"
+      },
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:maven/com.compliledger/ledger-api@2.4.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "framework",
+      "name": "spring-boot-starter-web",
+      "version": "3.2.0",
+      "bom-ref": "pkg:maven/org.springframework.boot/spring-boot-starter-web@3.2.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:maven/org.springframework.boot/spring-boot-starter-web@3.2.0"
+    },
+    {
+      "type": "library",
+      "name": "spring-boot-starter-security",
+      "version": "3.2.0",
+      "bom-ref": "pkg:maven/org.springframework.boot/spring-boot-starter-security@3.2.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:maven/org.springframework.boot/spring-boot-starter-security@3.2.0"
+    },
+    {
+      "type": "library",
+      "name": "postgresql",
+      "version": "42.7.0",
+      "bom-ref": "pkg:maven/org.postgresql/postgresql@42.7.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "PostgreSQL"
+          }
+        }
+      ],
+      "purl": "pkg:maven/org.postgresql/postgresql@42.7.0"
+    },
+    {
+      "type": "library",
+      "name": "logback-classic",
+      "version": "1.4.14",
+      "bom-ref": "pkg:maven/ch.qos.logback/logback-classic@1.4.14",
+      "licenses": [
+        {
+          "license": {
+            "id": "EPL-1.0"
+          }
+        }
+      ],
+      "purl": "pkg:maven/ch.qos.logback/logback-classic@1.4.14"
+    },
+    {
+      "type": "operating-system",
+      "name": "alpine",
+      "version": "3.19.0",
+      "bom-ref": "pkg:apk/alpine/alpine-base@3.19.0",
+      "purl": "pkg:apk/alpine/alpine-base@3.19.0"
+    }
+  ],
+  "services": [
+    {
+      "bom-ref": "svc:compliledger-ledger-api-http",
+      "name": "compliledger-ledger-api-http",
+      "endpoints": [
+        {
+          "address": "https://api.staging.compliledger.com",
+          "protocol": "HTTPS"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://api-docs.staging.compliledger.com"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "app:compliledger-ledger-api@2.4.1",
+      "dependsOn": [
+        "pkg:maven/org.springframework.boot/spring-boot-starter-web@3.2.0",
+        "pkg:maven/org.springframework.boot/spring-boot-starter-security@3.2.0",
+        "pkg:maven/org.postgresql/postgresql@42.7.0",
+        "pkg:maven/ch.qos.logback/logback-classic@1.4.14",
+        "pkg:apk/alpine/alpine-base@3.19.0"
+      ]
+    },
+    {
+      "ref": "pkg:maven/org.springframework.boot/spring-boot-starter-web@3.2.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:maven/org.springframework.boot/spring-boot-starter-security@3.2.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:maven/org.postgresql/postgresql@42.7.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:maven/ch.qos.logback/logback-classic@1.4.14",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:apk/alpine/alpine-base@3.19.0",
+      "dependsOn": []
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/poam/from-finding",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "109",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 10:46:12 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "1wei4XYUTqOtawG1V7rehQ"
+    },
+    "method": "POST",
+    "params": null,
+    "request_body": {
+      "artifact_id": "d8c745b9-0543-4d66-a1c2-55f8d3735380",
+      "description": "Missing security control implementation",
+      "finding_id": "finding-001",
+      "risk_level": "high",
+      "severity": "high",
+      "title": "Security Control Gap"
+    },
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/poam/from-finding"
+  },
+  "response": {
+    "message": "POA&M item created successfully",
+    "poam_id": "99e23b9b-1083-4a44-a1a3-34fec9c72382",
+    "success": true
+  }
+}

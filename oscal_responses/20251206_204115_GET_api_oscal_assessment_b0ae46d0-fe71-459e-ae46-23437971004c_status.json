@@ -1,0 +1,27 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/assessment/b0ae46d0-fe71-459e-ae46-23437971004c/status",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "199",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 15:11:15 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "NV5qFe4RQVK8eONG0ubPiw"
+    },
+    "method": "GET",
+    "params": null,
+    "request_body": null,
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/assessment/b0ae46d0-fe71-459e-ae46-23437971004c/status"
+  },
+  "response": {
+    "assessment_id": "b0ae46d0-fe71-459e-ae46-23437971004c",
+    "completed_at": "2025-12-06T15:11:15.156639",
+    "findings_count": 4,
+    "progress": 100.0,
+    "started_at": "2025-12-06T15:10:48.645724",
+    "status": "completed"
+  }
+}

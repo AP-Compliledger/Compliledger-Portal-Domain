@@ -1,0 +1,45 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/validate",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "94",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 10:31:07 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "gyQz8_yzTCKQloCmacI7Nw"
+    },
+    "method": "POST",
+    "params": null,
+    "request_body": {
+      "model_type": "component-definition",
+      "oscal_json": {
+        "component-definition": {
+          "components": [
+            {
+              "description": "A test software component",
+              "title": "Test Component",
+              "type": "software",
+              "uuid": "comp-1"
+            }
+          ],
+          "metadata": {
+            "oscal-version": "1.0.0",
+            "title": "Test Component Definition",
+            "version": "1.0"
+          },
+          "uuid": "12345678-1234-1234-1234-123456789abc"
+        }
+      }
+    },
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/validate"
+  },
+  "response": {
+    "errors": null,
+    "message": "Validation passed",
+    "model_type": "component-definition",
+    "valid": true
+  }
+}

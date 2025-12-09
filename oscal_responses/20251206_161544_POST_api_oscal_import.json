@@ -1,0 +1,39 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/import",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "113",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 10:45:44 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "gfRrDd4ETXyy-dJ8acI7Nw"
+    },
+    "method": "POST",
+    "params": null,
+    "request_body": {
+      "artifact_type": "sar",
+      "description": "Test assessment results",
+      "oscal_json": {
+        "assessment-results": {
+          "metadata": {
+            "oscal-version": "1.0.0",
+            "title": "Test Assessment Results",
+            "version": "1.0"
+          },
+          "results": [],
+          "uuid": "aaaabbbb-cccc-dddd-eeee-ffffaaaabbbb"
+        }
+      },
+      "title": "My SAR"
+    },
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/import"
+  },
+  "response": {
+    "artifact_id": "d8c745b9-0543-4d66-a1c2-55f8d3735380",
+    "message": "OSCAL sar imported successfully",
+    "success": true
+  }
+}

@@ -100,12 +100,12 @@ export function describeFileSizeTip(file: File): string | null {
 
 export function explainPasteUnsupported(raw: string, jsonErr?: any): string {
   const parts: string[] = [];
-  parts.push('Paste a valid SBOM (JSON/CycloneDX) or Solidity smart contract source.');
+  parts.push('Paste a valid SBOM (JSON/CycloneDX) or smart contract source.');
   if (jsonErr) {
     const msg = normalizeErrorMessage(jsonErr);
     parts.push(`JSON parse error: ${msg}`);
   } else {
-    parts.push('Tips: For JSON, ensure it starts with { or [ and is valid. For Solidity, include a pragma line like "pragma solidity ^0.8.0;".');
+    parts.push('Tips: For JSON, ensure it starts with { or [ and is valid. For smart contracts, paste the source code or upload a text file.');
   }
   return parts.join(' ');
 }

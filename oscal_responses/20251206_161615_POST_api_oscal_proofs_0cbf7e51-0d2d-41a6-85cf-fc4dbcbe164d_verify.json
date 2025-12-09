@@ -1,0 +1,27 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/proofs/0cbf7e51-0d2d-41a6-85cf-fc4dbcbe164d/verify",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "177",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 10:46:15 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "tU_PAMr2QGCbfwQXAQeqjw"
+    },
+    "method": "POST",
+    "params": null,
+    "request_body": {
+      "transaction_id": "test-txn-123"
+    },
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/proofs/0cbf7e51-0d2d-41a6-85cf-fc4dbcbe164d/verify"
+  },
+  "response": {
+    "artifact_id": "0cbf7e51-0d2d-41a6-85cf-fc4dbcbe164d",
+    "message": "Verification failed: Transaction not found on blockchain: 400",
+    "transaction_id": "test-txn-123",
+    "verified": false
+  }
+}

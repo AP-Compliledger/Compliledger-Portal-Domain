@@ -1,0 +1,96 @@
+{
+  "_meta": {
+    "endpoint": "/api/oscal/sar/0ffd8303-9a61-4374-b1af-5de3928ff72f",
+    "headers": {
+      "Connection": "close",
+      "Content-Length": "4262",
+      "Content-Type": "application/json",
+      "Date": "Sat, 06 Dec 2025 10:31:31 GMT",
+      "Server": "railway-edge",
+      "X-Railway-Edge": "railway/asia-southeast1-eqsg3a",
+      "X-Railway-Request-Id": "qi6RFZ-5R_W4XSyOAQeqjw"
+    },
+    "method": "GET",
+    "params": null,
+    "request_body": null,
+    "status": 200,
+    "url": "https://pocoscal-production.up.railway.app/api/oscal/sar/0ffd8303-9a61-4374-b1af-5de3928ff72f"
+  },
+  "response": {
+    "artifact_id": "de98d36e-15b1-461a-b58d-8c8c9f254a0b",
+    "assessment_id": "0ffd8303-9a61-4374-b1af-5de3928ff72f",
+    "completed_at": "2025-12-06T10:31:31.556233",
+    "findings_count": 4,
+    "framework": "NIST-800-53",
+    "results": {
+      "compliance_status": {
+        "AC-1": "pass",
+        "AC-2": "fail",
+        "AU-2": "fail",
+        "CM-6": "fail",
+        "IA-2": "pass",
+        "SI-2": "fail"
+      },
+      "controls_failed": 4,
+      "controls_passed": 2,
+      "controls_total": 6,
+      "findings": [
+        {
+          "control_id": "AU-2",
+          "description": "The software component fails to generate audit records for critical security events. Analysis shows logging is limited to application errors and does not cover user access events, changes to security configurations, or attempts to access sensitive information. This violates the requirement to provide a trail of security-relevant activities.",
+          "recommendation": "Modify the software to generate detailed audit logs for events specified in AU-2a, AU-2b, and AU-2d. Ensure logs include timestamp, source, event type, user identity, and outcome.",
+          "severity": "high"
+        },
+        {
+          "control_id": "SI-2",
+          "description": "The component definition provides no evidence of a process or capability for flaw remediation. There is no mechanism described for identifying, reporting, or correcting software flaws. This leaves the component vulnerable to exploitation once vulnerabilities are publicly disclosed.",
+          "recommendation": "Implement a formal flaw remediation process that includes vulnerability scanning, a central tracking system for identified flaws, and defined service-level agreements (SLAs) for patching based on vulnerability severity.",
+          "severity": "high"
+        },
+        {
+          "control_id": "AC-2",
+          "description": "The component lacks automated mechanisms for managing the user account lifecycle. Specifically, it does not support periodic account reviews or automatic disabling of inactive accounts. This could lead to an accumulation of stale accounts that pose a security risk.",
+          "recommendation": "Introduce features to automatically disable accounts after 90 days of inactivity and generate reports for administrators to conduct annual account reviews.",
+          "severity": "medium"
+        },
+        {
+          "control_id": "CM-6",
+          "description": "The software component does not enforce a secure configuration baseline. Administrators can modify security settings without restriction, and there is no functionality to monitor for or prevent unauthorized changes from a defined secure state.",
+          "recommendation": "Implement functionality to establish a read-only secure baseline configuration. Provide features to monitor the configuration for deviations and alert personnel of any unauthorized changes.",
+          "severity": "medium"
+        }
+      ],
+      "overall_score": 45,
+      "recommendations": [
+        "Implement a comprehensive logging mechanism to generate audit records for all security-relevant events as defined in NIST SP 800-53 control AU-2, including successful/unsuccessful logins, permission changes, and access to sensitive data.",
+        "Establish and document a formal vulnerability management and flaw remediation process (SI-2). This should include procedures for identifying, reporting, tracking, and correcting flaws within a defined timeframe.",
+        "Develop automated capabilities within the software to enforce secure baseline configurations and alert administrators to any unauthorized changes (CM-6).",
+        "Enhance the component's identity and access management features to include periodic review of user accounts and automatic disabling of accounts after a defined period of inactivity (AC-2)."
+      ],
+      "risk_assessment": [
+        {
+          "risk": "Inadequate audit logging capabilities prevent effective monitoring, incident detection, and forensic analysis, leaving the system blind to malicious activity.",
+          "severity": "high"
+        },
+        {
+          "risk": "Lack of a formal flaw remediation process exposes the software to known vulnerabilities, which could be exploited to compromise the system.",
+          "severity": "high"
+        },
+        {
+          "risk": "Poor account management practices, specifically the absence of regular reviews and inactivity monitoring, increase the risk of unauthorized access through stale or compromised accounts.",
+          "severity": "medium"
+        },
+        {
+          "risk": "The inability to enforce and monitor a secure configuration baseline allows for security drift, potentially introducing new vulnerabilities over time.",
+          "severity": "medium"
+        }
+      ]
+    },
+    "severity_breakdown": {
+      "high": 2,
+      "low": 0,
+      "medium": 2
+    },
+    "status": "completed"
+  }
+}

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Upload, Shield, FileCheck, Download, ExternalLink, Copy, Star } from 'lucide-react';
+import { Upload, Shield, FileCheck, Download, ExternalLink, Copy, Star, Microscope } from 'lucide-react';
+import { OscalAssessmentPanel } from '@/components/oscal/OscalAssessmentPanel';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
@@ -8,7 +9,7 @@ import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { artifactsApi, verificationApi, BASE_URL, feedbackApi, walletAuthApi, nftApi, nftLogApi, ghSentiApi } from '@/lib/api';
+import { artifactsApi, verificationApi, BASE_URL, feedbackApi, walletAuthApi, nftApi, nftLogApi, ghSentiApi, oscalApi } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import { usePrivy } from '@privy-io/react-auth';
 import { usePeraWallet } from '@/hooks/usePeraWallet';
@@ -45,6 +46,110 @@ const CompanyPortal = () => {
   const [githubUrl, setGithubUrl] = useState<string>('');
   const [githubBusy, setGithubBusy] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'file' | 'paste' | 'github'>('file');
+  // Artifact type selection and detection
+  const [artifactKind, setArtifactKind] = useState<'sbom' | 'oscal' | 'smart_contract'>('sbom');
+  const [detectedKind, setDetectedKind] = useState<'sbom' | 'oscal' | 'smart_contract' | null>(null);
+  const [detectedHint, setDetectedHint] = useState<string | null>(null);
+  const [oscalModel, setOscalModel] = useState<'component-definition' | 'ssp' | 'sar' | 'poam'>('component-definition');
+
+  const detectArtifactKind = (input: { text?: string | null; obj?: any; filename?: string | null }): 'sbom' | 'oscal' | 'smart_contract' | null => {
+    try {
+      const { text, obj, filename } = input || {};
+      const lowerName = String(filename || '').toLowerCase();
+      // Smart contract sniff first (plain text)
+      if (text && (/pragma\s+solidity\b/i.test(text) || /\bcontract\s+[A-Za-z_][A-Za-z0-9_]*/.test(text))) {
+        setDetectedKind('smart_contract'); setDetectedHint('Smart Contract'); return 'smart_contract';
+      }
+      // Quick XML sniff for CycloneDX
+      if (text && /<\s*bom\b/i.test(text)) { setDetectedKind('sbom'); setDetectedHint('CycloneDX (XML)'); return 'sbom'; }
+      let o = obj;
+      if (!o && text && /\{/.test(text.trim().slice(0, 1))) {
+        try { o = JSON.parse(text); } catch {}
+      }
+      if (o && typeof o === 'object') {
+        // SBOM signals: CycloneDX/SPDX/gh-senti packages
+        const isCyclone = (typeof o.bomFormat === 'string' && /cyclonedx/i.test(o.bomFormat)) || Array.isArray((o as any).components) || typeof (o as any).specVersion === 'string';
+        const isSpdx = typeof (o as any).spdxVersion === 'string' || typeof (o as any).SPDXID === 'string' || Array.isArray((o as any).documentDescribes);
+        const isPkg = Array.isArray((o as any).packages) || typeof (o as any).package_count === 'number';
+        if (isCyclone || isSpdx || isPkg) {
+          setDetectedKind('sbom');
+          setDetectedHint(isCyclone ? 'CycloneDX' : (isSpdx ? 'SPDX' : 'Packages'));
+          return 'sbom';
+        }
+        // OSCAL signals (top-level documents)
+        const oscalKeys = ['component-definition', 'system-security-plan', 'assessment-plan', 'assessment-results', 'plan-of-action-and-milestones'];
+        const foundOscalKey = oscalKeys.find((k) => Object.prototype.hasOwnProperty.call(o, k));
+        if (foundOscalKey || typeof (o as any)['oscal-version'] === 'string') {
+          setDetectedKind('oscal');
+          setDetectedHint(foundOscalKey ? foundOscalKey : 'OSCAL JSON');
+          try {
+            if (foundOscalKey === 'system-security-plan') setOscalModel('ssp');
+            else if (foundOscalKey === 'assessment-results') setOscalModel('sar');
+            else if (foundOscalKey === 'plan-of-action-and-milestones') setOscalModel('poam');
+            else if (foundOscalKey === 'component-definition') setOscalModel('component-definition');
+          } catch {}
+          return 'oscal';
+        }
+      }
+      // Fallback by extension
+      if (lowerName.endsWith('.xml')) { setDetectedKind('sbom'); setDetectedHint('XML'); return 'sbom'; }
+      if (lowerName.endsWith('.sol')) { setDetectedKind('smart_contract'); setDetectedHint('Smart Contract'); return 'smart_contract'; }
+    } catch {}
+    setDetectedKind(null); setDetectedHint(null);
+    return null;
+  };
+
+  const inferOscalModelType = (o: any): string => {
+    try {
+      if (o && typeof o === 'object') {
+        if (Object.prototype.hasOwnProperty.call(o, 'component-definition')) return 'component-definition';
+        if (Object.prototype.hasOwnProperty.call(o, 'system-security-plan')) return 'ssp';
+        if (Object.prototype.hasOwnProperty.call(o, 'assessment-results')) return 'sar';
+        if (Object.prototype.hasOwnProperty.call(o, 'plan-of-action-and-milestones')) return 'poam';
+      }
+    } catch {}
+    return 'component-definition';
+  };
+  const extractOscalTitle = (o: any): string => {
+    try {
+      const cd = o['component-definition'];
+      const ssp = o['system-security-plan'];
+      const sar = o['assessment-results'];
+      const poam = o['plan-of-action-and-milestones'];
+      const anyDoc = cd || ssp || sar || poam || o;
+      const meta = (anyDoc && (anyDoc.metadata ?? (anyDoc as any)['metadata'])) || null;
+      const t = meta ? (meta.title ?? (meta as any)['title'] ?? null) : null;
+      if (typeof t === 'string' && t.trim()) return t.trim();
+    } catch {}
+    return 'OSCAL Artifact';
+  };
+
+  const showKindMismatchToast = (det: 'sbom' | 'oscal' | 'smart_contract' | null) => {
+    if (!det || det === artifactKind) return;
+    const selected = artifactKind.toUpperCase();
+    const detected = det.toUpperCase();
+    const t = toast({ title: 'Format check', description: '' as any });
+    t.update({
+      id: t.id,
+      description: (
+        <span>
+          This file looks like {detected}, but you chose {selected}.{' '}
+          <button
+            className="underline"
+            onClick={() => { setArtifactKind(det); t.dismiss(); }}
+          >
+            Use {detected} flow
+          </button>
+          <button
+            className="underline ml-3"
+            onClick={() => { t.dismiss(); }}
+          >
+            Keep {selected}
+          </button>
+        </span>
+      )
+    });
+  };
   // Findings state
   const [findings, setFindings] = useState<any[]>([]);
   const [controlsPassed, setControlsPassed] = useState<number | null>(null);
@@ -62,6 +167,9 @@ const CompanyPortal = () => {
     assessment_results?: string;
     poam?: string;
   }>(null);
+  // OSCAL Advanced Assessment state - tracks whether to show the new assessment panel
+  const [showOscalAssessmentPanel, setShowOscalAssessmentPanel] = useState(false);
+  const [oscalAssessmentId, setOscalAssessmentId] = useState<string | null>(null);
   // Removed unused: reportsReady/retry, advanced toggle, network constants, and request-scoped ids
   const [showAdvanced, setShowAdvanced] = useState(false);
   // Explorer base URL (used for external links)
@@ -1287,11 +1395,51 @@ const CompanyPortal = () => {
         const tip = describeFileSizeTip(file);
         if (tip) toast({ title: 'Heads up', description: tip });
       } catch {}
+      // Silent detection and gentle correction (non-blocking)
       try {
+        const extJson = /\.json$/i.test(file.name) || /json/i.test(file.type);
+        const extXml = /\.xml$/i.test(file.name);
+        if (extJson || extXml) {
+          const text = await file.text();
+          const det = detectArtifactKind({ text, filename: file.name });
+          showKindMismatchToast(det);
+        }
+      } catch {}
+      try {
+        if (artifactKind === 'oscal') {
+          const raw = await file.text();
+          let obj: any;
+          try { obj = JSON.parse(raw); } catch {
+            toast({ title: 'Invalid OSCAL JSON', description: 'Please upload a valid OSCAL JSON document.', variant: 'destructive' });
+            return;
+          }
+          const modelType = oscalModel || inferOscalModelType(obj);
+          const title = extractOscalTitle(obj);
+          let imp: any;
+          try {
+            imp = await oscalApi.import({ oscal_json: obj, artifact_type: modelType, title, description: '' } as any);
+          } catch (ie: any) {
+            toast({ title: 'Import failed', description: 'We could not import the OSCAL document.', variant: 'destructive' });
+            return;
+          }
+          const aid = (imp as any)?.artifact_id || (imp as any)?.id || null;
+          if (!aid) { toast({ title: 'Import failed', description: 'No artifact id returned.', variant: 'destructive' }); return; }
+          setArtifactId(aid);
+          setUploadedFile(file);
+          try {
+            const det = await oscalApi.artifact(aid);
+            setArtifactDetails(det);
+          } catch {}
+          toast({ title: 'OSCAL imported', description: `${title}` });
+          return;
+        }
         try { console.debug('[ui] file selected', { name: file.name, size: file.size, type: file.type }); } catch {}
         const res = await artifactsApi.upload(file);
         setArtifactId(res.artifact_id);
         setArtifactHash(res.artifact_hash);
+        // Reset OSCAL assessment panel state for new artifact
+        setShowOscalAssessmentPanel(false);
+        setOscalAssessmentId(null);
         // Fetch parsed artifact details for richer UI context
         try {
           const det = await artifactsApi.details(res.artifact_id);
@@ -1311,10 +1459,10 @@ const CompanyPortal = () => {
         // Offer format guidance for common issues
         const name = (file?.name || '').toLowerCase();
         const looksJson = name.endsWith('.json') || file.type === 'application/json';
-        const looksSol = name.endsWith('.sol') || /solidity|text\/plain/i.test(file.type);
-        const guidance = looksJson || looksSol
+        const looksText = /^text\//i.test(file.type);
+        const guidance = looksJson || looksText
           ? undefined
-          : 'Supported formats: SBOM (JSON/CycloneDX) or Solidity smart contract source (.sol).';
+          : 'Supported formats: SBOM (JSON/CycloneDX) or Smart Contract source.';
         const mailto = createSupportMailto('Artifact upload', 'Upload failed', e, { filename: file?.name, size: file?.size });
         const text = guidance ? 'We could not upload your file. ' + guidance : 'We could not upload your file.';
         toast({
@@ -1337,7 +1485,40 @@ const CompanyPortal = () => {
         toast({ title: 'Empty input', description: 'Paste a valid SBOM JSON or Smart Contract source', variant: 'destructive' });
         return;
       }
-
+      if (artifactKind === 'oscal') {
+        let obj: any;
+        try { obj = JSON.parse(raw); } catch {
+          toast({ title: 'Invalid OSCAL JSON', description: 'Please paste a valid OSCAL JSON document.', variant: 'destructive' });
+          return;
+        }
+        const modelType = oscalModel || inferOscalModelType(obj);
+        const title = extractOscalTitle(obj);
+        let imp: any;
+        try {
+          imp = await oscalApi.import({ oscal_json: obj, artifact_type: modelType, title, description: '' } as any);
+        } catch {
+          toast({ title: 'Import failed', description: 'We could not import the OSCAL document.', variant: 'destructive' });
+          return;
+        }
+        const aid = (imp as any)?.artifact_id || (imp as any)?.id || null;
+        if (!aid) { toast({ title: 'Import failed', description: 'No artifact id returned.', variant: 'destructive' }); return; }
+        setArtifactId(aid);
+        // Use specific filename based on OSCAL model type
+        const oscalFilenames: Record<string, string> = {
+          'component-definition': 'pasted-component-definition.json',
+          'ssp': 'pasted-system-security-plan.json',
+          'sar': 'pasted-assessment-results.json',
+          'poam': 'pasted-plan-of-action.json',
+        };
+        const oscalFilename = oscalFilenames[modelType] || `pasted-${modelType}.json`;
+        setUploadedFile(new File([raw], oscalFilename, { type: 'application/json' }));
+        try {
+          const det = await oscalApi.artifact(aid);
+          setArtifactDetails(det);
+        } catch {}
+        toast({ title: 'OSCAL imported', description: `${title}` });
+        return;
+      }
       let file: File | null = null;
       let parsedAsJson = false;
 
@@ -1349,11 +1530,11 @@ const CompanyPortal = () => {
         const jsonStr = JSON.stringify(obj);
         file = new File([jsonStr], 'pasted-sbom.json', { type: 'application/json' });
       } catch {
-        // If not JSON, try to detect Solidity source
-        const looksLikeSolidity = /pragma\s+solidity\b/i.test(raw) || /\bcontract\s+[A-Za-z_][A-Za-z0-9_]*/.test(raw);
-        if (looksLikeSolidity) {
-          try { console.debug('[ui] paste detected as Solidity source'); } catch {}
-          file = new File([raw], 'pasted-contract.sol', { type: 'text/plain' });
+        // If not JSON, try to detect smart contract source
+        const looksLikeContract = /pragma\s+solidity\b/i.test(raw) || /\bcontract\s+[A-Za-z_][A-Za-z0-9_]*/.test(raw);
+        if (looksLikeContract) {
+          try { console.debug('[ui] paste detected as smart contract source'); } catch {}
+          file = new File([raw], 'pasted-smart-contract.txt', { type: 'text/plain' });
         } else {
           const desc = explainPasteUnsupported(raw);
           toast({ title: 'Unsupported input', description: desc, variant: 'destructive' });
@@ -1387,6 +1568,9 @@ const CompanyPortal = () => {
       }
       setArtifactId(res.artifact_id);
       setArtifactHash(res.artifact_hash);
+      // Reset OSCAL assessment panel state for new artifact
+      setShowOscalAssessmentPanel(false);
+      setOscalAssessmentId(null);
       // Fetch parsed artifact details for richer UI context
       try {
         const det = await artifactsApi.details(res.artifact_id);
@@ -1399,10 +1583,10 @@ const CompanyPortal = () => {
         try { console.warn('[ui] artifact details fetch failed (paste)', e); } catch {}
       }
       try { console.debug('[ui] paste upload success', { artifact_id: res.artifact_id, artifact_hash: res.artifact_hash }); } catch {}
-      toast({ title: `Artifact parsed (pasted ${parsedAsJson ? 'JSON' : 'Solidity'})`, description: `${res.filename} • ${res.type}` });
+      toast({ title: `Artifact parsed (pasted ${parsedAsJson ? 'JSON' : 'Smart Contract'})`, description: `${res.filename} • ${res.type}` });
     } catch (e: any) {
       try { console.error('[ui] paste upload failed', e); } catch {}
-      toast({ title: 'Paste upload failed', description: 'We could not process the pasted content. Please ensure it is valid JSON or Solidity and try again.', variant: 'destructive' });
+      toast({ title: 'Paste upload failed', description: 'We could not process the pasted content. Please ensure it is valid JSON or smart contract source and try again.', variant: 'destructive' });
     }
   };
 
@@ -1463,6 +1647,8 @@ const CompanyPortal = () => {
         try {
           console.debug('[ui] gh-senti sbom ok', { owner, repo: repoName, ms: Date.now() - t0, hasComponents: Array.isArray((sbom as any)?.components), hasDeps: Array.isArray((sbom as any)?.dependencies) });
           console.debug('[ui] gh-senti sbom shape', { type: typeof sbom, keys: sbom && typeof sbom === 'object' ? Object.keys(sbom).slice(0, 8) : null, hasPackages: Array.isArray((sbom as any)?.packages), package_count: (sbom as any)?.package_count });
+          const detK = detectArtifactKind({ obj: sbom });
+          showKindMismatchToast(detK);
         } catch {}
         const isLikelySbom = (o: any) => {
           try {
@@ -1553,20 +1739,15 @@ const CompanyPortal = () => {
       try {
         if (ct.includes('application/json') || (/^\s*[{\[]/.test(text))) {
           const jsonObj = JSON.parse(text);
+          // Silent detection for GitHub direct JSON
+          try { const detK = detectArtifactKind({ obj: jsonObj, text }); showKindMismatchToast(detK); } catch {}
           const jsonStr = JSON.stringify(jsonObj);
           file = new File([jsonStr], name.endsWith('.json') ? name : `${name}.json`, { type: 'application/json' });
         } else {
-          const looksLikeSolidity = /pragma\s+solidity\b/i.test(text) || /\bcontract\s+[A-Za-z_][A-Za-z0-9_]*/.test(text);
-          if (looksLikeSolidity || name.endsWith('.sol')) {
-            file = new File([text], name.endsWith('.sol') ? name : `${name}.sol`, { type: 'text/plain' });
-          } else {
-            file = new File([text], name, { type: 'text/plain' });
-          }
+          file = new File([text], name, { type: 'text/plain' });
         }
       } catch (e) {
-        const looksLikeSolidity = /pragma\s+solidity\b/i.test(text) || /\bcontract\s+[A-Za-z_][A-Za-z0-9_]*/.test(text);
-        if (looksLikeSolidity || name.endsWith('.sol')) file = new File([text], name.endsWith('.sol') ? name : `${name}.sol`, { type: 'text/plain' });
-        else file = new File([text], name, { type: 'text/plain' });
+        file = new File([text], name, { type: 'text/plain' });
       }
 
       if (!file) { toast({ title: 'Prepare failed', description: 'Could not prepare file from GitHub content', variant: 'destructive' }); return; }
@@ -1683,6 +1864,63 @@ const CompanyPortal = () => {
           toast({ title: 'Verification initialized', description: 'Phase 1 recorded in DB' });
         }
       }
+    }
+
+    if (artifactKind === 'oscal') {
+      try {
+        console.debug('[oscal] Starting assessment with:', { artifact_id: artifactId, framework: 'NIST-800-53' });
+        const r = await oscalApi.assess({ artifact_id: artifactId, framework: 'NIST-800-53' });
+        console.debug('[oscal] Assessment response:', r);
+        const assessId = (r as any)?.assessment_id || (r as any)?.id || null;
+        if (!assessId) { throw new Error('No assessment id'); }
+        const poll = async () => {
+          try {
+            const st = await oscalApi.assessmentStatus(assessId);
+            const prog = typeof (st as any)?.progress === 'number' ? (st as any).progress : undefined;
+            if (typeof prog === 'number' && Number.isFinite(prog)) setAnalysisProgress(Math.max(0, Math.min(100, prog)));
+            const s = String((st as any)?.status || '').toLowerCase();
+            if (s === 'completed' || s === 'failed' || s === 'error') {
+              setVerificationStatus(s === 'completed' ? 'verified' : 'failed');
+              try {
+                const sar = await oscalApi.sar(assessId);
+                let findingsArr: any[] = [];
+                try {
+                  const f = await oscalApi.sarFindings(assessId);
+                  findingsArr = Array.isArray((f as any)?.findings) ? (f as any).findings : (Array.isArray((f as any)?.items) ? (f as any).items : (Array.isArray(f) ? f : []));
+                } catch {}
+                setFindings(findingsArr);
+                const root: any = (sar as any)?.results || sar || {};
+                const toNum = (v: any) => (typeof v === 'number' ? v : (typeof v === 'string' ? parseFloat(String(v).replace('%','')) : null));
+                const toInt = (v: any) => (typeof v === 'number' ? v : (typeof v === 'string' ? parseInt(v, 10) : null));
+                const score = toNum(root?.score ?? root?.overall?.score);
+                const passed = toInt(root?.controls_passed ?? root?.overall?.passed);
+                const failed = toInt(root?.controls_failed ?? root?.overall?.failed);
+                if (score !== null && !Number.isNaN(score)) setComplianceScore(score);
+                if (passed !== null && !Number.isNaN(passed)) setControlsPassed(passed);
+                if (failed !== null && !Number.isNaN(failed)) setControlsFailed(failed);
+              } catch {}
+              setIsAnalyzing(false);
+              toast({ title: s === 'completed' ? 'Assessment completed' : 'Assessment finished', description: s === 'completed' ? 'Results are ready.' : 'Assessment ended with failure; report data is shown if available.', ...(s === 'completed' ? {} : { variant: 'destructive' }) } as any);
+              return;
+            }
+          } catch {}
+          window.setTimeout(poll, 2500);
+        };
+        setVerificationStatus('pending');
+        window.setTimeout(poll, 0);
+      } catch (e: any) {
+        setIsAnalyzing(false);
+        setVerificationStatus('failed');
+        // Log detailed error for debugging
+        console.error('[oscal] Assessment start failed:', e);
+        const errorMsg = e?.message || String(e) || 'Unknown error';
+        toast({
+          title: 'Assessment start failed',
+          description: `Error: ${errorMsg.slice(0, 200)}`,
+          variant: 'destructive'
+        });
+      }
+      return;
     }
 
     try {
@@ -2335,12 +2573,72 @@ const CompanyPortal = () => {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-6">
-              <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'file' | 'paste')}>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="text-sm font-medium">What are you uploading?</div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setArtifactKind('sbom')}
+                    className={`text-left rounded-md border p-3 transition ${artifactKind === 'sbom' ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-foreground/30'}`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="text-sm font-semibold">SBOM</div>
+                      <div className={`w-2 h-2 rounded-full ${artifactKind === 'sbom' ? 'bg-primary' : 'bg-muted-foreground/40'}`} />
+                    </div>
+                    <div className="text-xs text-muted-foreground mt-1">CycloneDX / SPDX software bill of materials</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setArtifactKind('oscal')}
+                    className={`text-left rounded-md border p-3 transition ${artifactKind === 'oscal' ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-foreground/30'}`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="text-sm font-semibold">OSCAL</div>
+                      <div className={`w-2 h-2 rounded-full ${artifactKind === 'oscal' ? 'bg-primary' : 'bg-muted-foreground/40'}`} />
+                    </div>
+                    <div className="text-xs text-muted-foreground mt-1">NIST OSCAL docs (Component, SSP, SAR, POA&M…)</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setArtifactKind('smart_contract')}
+                    className={`text-left rounded-md border p-3 transition ${artifactKind === 'smart_contract' ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-foreground/30'}`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="text-sm font-semibold">Smart Contract</div>
+                      <div className={`w-2 h-2 rounded-full ${artifactKind === 'smart_contract' ? 'bg-primary' : 'bg-muted-foreground/40'}`} />
+                    </div>
+                    <div className="text-xs text-muted-foreground mt-1">Smart contract source</div>
+                  </button>
+                </div>
+              </div>
+
+              <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'file' | 'paste' | 'github')}>
                 <TabsList className="inline-flex w-full gap-2">
                   <TabsTrigger value="file" className="flex-1 rounded-md px-2 py-2 text-sm">Upload File</TabsTrigger>
                   <TabsTrigger value="paste" className="flex-1 rounded-md px-2 py-2 text-sm">Paste Your Artical here</TabsTrigger>
-                  <TabsTrigger value="github" className="flex-1 rounded-md px-2 py-2 text-sm">GitHub Link</TabsTrigger>
+                  {artifactKind === 'sbom' && (
+                    <TabsTrigger value="github" className="flex-1 rounded-md px-2 py-2 text-sm">GitHub Link</TabsTrigger>
+                  )}
                 </TabsList>
+
+                {artifactKind === 'oscal' && (
+                  <div className="mt-3 space-y-2">
+                    <div className="text-xs text-muted-foreground">OSCAL model type</div>
+                    <Select value={oscalModel} onValueChange={(v) => setOscalModel(v as any)}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select OSCAL model" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="component-definition">Component Definition</SelectItem>
+                        <SelectItem value="ssp">SSP</SelectItem>
+                        <SelectItem value="sar">SAR</SelectItem>
+                        <SelectItem value="poam">POA&M</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
 
                 <TabsContent value="file" className="mt-4">
                   <div className="border-2 border-dashed border-border rounded-lg p-6 sm:p-8 text-center flex items-center justify-center min-h-[140px]">
@@ -2349,7 +2647,7 @@ const CompanyPortal = () => {
                       id="file-upload"
                       className="hidden"
                       onChange={handleFileUpload}
-                      accept=".json,.sol,.js,.ts,.py"
+                      accept={artifactKind === 'sbom' ? '.json,.xml' : (artifactKind === 'oscal' ? '.json' : '')}
                     />
                     <label
                       htmlFor="file-upload"
@@ -2357,34 +2655,53 @@ const CompanyPortal = () => {
                     >
                       <Upload className="h-12 w-12 text-muted-foreground" />
                       <span className="text-sm text-muted-foreground">
-                        Drop your SBOM or Smart Contract or Oscal here, or click to browse
+                        {artifactKind === 'sbom' ? 'Drop your SBOM (CycloneDX/SPDX JSON or XML) here, or click to browse' : artifactKind === 'oscal' ? 'Drop your OSCAL JSON (component-definition, SSP, SAR, POA&M) here, or click to browse' : 'Drop your smart contract source here, or click to browse'}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        Supports: SBOM (JSON/CycloneDX), Smart Contract , Oscal (JSON)
+                        We’ll auto-detect and validate the format to help catch mistakes.
                       </span>
                     </label>
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-2">
+                    {detectedKind ? (
+                      <span>
+                        Format check: <span className="text-foreground">✔ {detectedKind.toUpperCase()}</span>{detectedHint ? ` detected (${detectedHint})` : ''}
+                      </span>
+                    ) : (
+                      <span> </span>
+                    )}
                   </div>
                 </TabsContent>
 
                 <TabsContent value="paste" className="mt-4">
                   <div className="space-y-3">
                     <Textarea
-                      placeholder="Paste SBOM (JSON) or Smart Contract or Oscal (JSON) source here"
+                      placeholder={artifactKind === 'sbom' ? 'Paste SBOM JSON (CycloneDX/SPDX) here' : artifactKind === 'oscal' ? 'Paste OSCAL JSON (component-definition, SSP, SAR, POA&M) here' : 'Paste smart contract source here'}
                       value={pasteJson}
                       onChange={(e) => setPasteJson(e.target.value)}
                       className="min-h-[160px] sm:min-h-[200px] font-mono text-sm resize-y"
                     />
                     <div className="flex justify-end">
-                      <Button onClick={handlePasteUpload} variant="secondary" className="w-full sm:w-auto">Validate & Upload</Button>
+                      <Button onClick={handlePasteUpload} variant="secondary" className="w-full sm:w-auto">Upload</Button>
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {detectedKind ? (
+                        <span>
+                          Format check: <span className="text-foreground">✔ {detectedKind.toUpperCase()}</span>{detectedHint ? ` detected (${detectedHint})` : ''}
+                        </span>
+                      ) : (
+                        <span>We’ll auto-detect and validate the format to help catch mistakes.</span>
+                      )}
                     </div>
                   </div>
                 </TabsContent>
 
+                {artifactKind === 'sbom' && (
                 <TabsContent value="github" className="mt-4">
                   <div className="space-y-3">
                     <input
                       type="text"
-                      placeholder="Paste GitHub repo or file URL (e.g. owner/repo or https://github.com/owner/repo)"
+                      placeholder={artifactKind === 'sbom' ? 'owner/repo or GitHub file URL (Raw)' : 'Paste GitHub Raw URL to an OSCAL JSON (component-definition, SSP, SAR, POA&M)'}
                       value={githubUrl}
                       onChange={(e) => setGithubUrl(e.target.value)}
                       className="w-full rounded-md border p-3 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-primary"
@@ -2401,9 +2718,21 @@ const CompanyPortal = () => {
                         {githubBusy ? 'Fetching…' : 'Fetch & Upload'}
                       </Button>
                     </div>
-                    <div className="text-xs text-muted-foreground">Tip: use a GitHub raw URL or paste a normal GitHub file URL (will be converted to SBOM).</div>
+                    <div className="text-xs text-muted-foreground">
+                      {artifactKind === 'sbom' ? 'Tip: use a GitHub repo (owner/repo) to generate SBOM, or paste a Raw file URL.' : 'Tip: paste a GitHub Raw URL to an OSCAL JSON (component-definition, SSP, SAR, POA&M).'}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {detectedKind ? (
+                        <span>
+                          Format check: <span className="text-foreground">✔ {detectedKind.toUpperCase()}</span>{detectedHint ? ` detected (${detectedHint})` : ''}
+                        </span>
+                      ) : (
+                        <span>We’ll auto-detect and validate the format to help catch mistakes.</span>
+                      )}
+                    </div>
                   </div>
                 </TabsContent>
+                )}
               </Tabs>
 
               {uploadedFile && (
@@ -2418,78 +2747,138 @@ const CompanyPortal = () => {
                 </div>
               )}
 
-              {artifactDetails && (
-                <div className="p-3 border border-border rounded-lg text-xs space-y-1">
-                  <div className="font-medium text-sm">Parsed Artifact</div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <div className="opacity-70">Type</div>
-                    <div>{String(artifactDetails.type || '—')}</div>
+              {artifactDetails && (() => {
+                // Determine if this is an OSCAL artifact
+                const isOscal = artifactKind === 'oscal' ||
+                  ['component-definition', 'ssp', 'sar', 'poam', 'system-security-plan', 'assessment-results', 'plan-of-action-and-milestones'].includes(String(artifactDetails.type || '').toLowerCase());
 
-                    <div className="opacity-70">Language</div>
-                    <div>{String(artifactDetails.language || '—')}</div>
+                // Format OSCAL type for display
+                const formatOscalType = (type: string) => {
+                  const typeMap: Record<string, string> = {
+                    'component-definition': 'Component Definition',
+                    'ssp': 'System Security Plan',
+                    'system-security-plan': 'System Security Plan',
+                    'sar': 'Assessment Results',
+                    'assessment-results': 'Assessment Results',
+                    'poam': 'Plan of Action & Milestones',
+                    'plan-of-action-and-milestones': 'Plan of Action & Milestones',
+                  };
+                  return typeMap[type.toLowerCase()] || type;
+                };
 
-                    <div className="opacity-70">Format</div>
-                    <div>{String(artifactDetails.format || '—')}</div>
+                // Get display name - prefer title from metadata for OSCAL
+                const displayName = isOscal
+                  ? (artifactDetails.metadata?.title || artifactDetails.name || artifactDetails.metadata?.name || 'Untitled OSCAL Document')
+                  : (artifactDetails.name || artifactDetails.metadata?.name || uploadedFile?.name || '—');
 
-                    <div className="opacity-70">Name</div>
-                    <div>{String(artifactDetails.name || artifactDetails.metadata?.name || uploadedFile?.name || '—')}</div>
+                return (
+                  <div className="p-3 border border-border rounded-lg text-xs space-y-1">
+                    <div className="font-medium text-sm">Parsed Artifact</div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="opacity-70">Type</div>
+                      <div>{isOscal ? formatOscalType(String(artifactDetails.type || oscalModel || 'oscal')) : String(artifactDetails.type || '—')}</div>
 
-                    {artifactDetails.version && (
-                      <>
-                        <div className="opacity-70">Version</div>
-                        <div>{String(artifactDetails.version)}</div>
-                      </>
+                      {/* OSCAL-specific fields */}
+                      {isOscal ? (
+                        <>
+                          <div className="opacity-70">Title</div>
+                          <div className="truncate">{displayName}</div>
+
+                          {artifactDetails.metadata?.version && (
+                            <>
+                              <div className="opacity-70">Version</div>
+                              <div>{String(artifactDetails.metadata.version)}</div>
+                            </>
+                          )}
+
+                          <div className="opacity-70">ID</div>
+                          <div className="truncate font-mono text-[10px]">{String(artifactDetails.id || '—')}</div>
+
+                          {(artifactDetails.components?.length > 0 || artifactDetails.metadata?.components?.length > 0) && (
+                            <>
+                              <div className="opacity-70">Components</div>
+                              <div>{artifactDetails.components?.length || artifactDetails.metadata?.components?.length || 0}</div>
+                            </>
+                          )}
+
+                          {artifactDetails.metadata?.['oscal-version'] && (
+                            <>
+                              <div className="opacity-70">OSCAL Version</div>
+                              <div>{String(artifactDetails.metadata['oscal-version'])}</div>
+                            </>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          {/* Non-OSCAL fields (SBOM, Smart Contract) */}
+                          <div className="opacity-70">Language</div>
+                          <div>{String(artifactDetails.language || '—')}</div>
+
+                          <div className="opacity-70">Format</div>
+                          <div>{String(artifactDetails.format || '—')}</div>
+
+                          <div className="opacity-70">Name</div>
+                          <div>{displayName}</div>
+
+                          {artifactDetails.version && (
+                            <>
+                              <div className="opacity-70">Version</div>
+                              <div>{String(artifactDetails.version)}</div>
+                            </>
+                          )}
+
+                          <div className="opacity-70">Filename</div>
+                          <div className="truncate">{String(artifactDetails.filename || uploadedFile?.name || '—')}</div>
+
+                          <div className="opacity-70">Code Size</div>
+                          <div>{typeof artifactDetails.code_size === 'number' ? `${artifactDetails.code_size} bytes` : '—'}</div>
+
+                          <div className="opacity-70">ID</div>
+                          <div className="truncate">{String(artifactDetails.id || '—')}</div>
+
+                          <div className="opacity-70">Hash</div>
+                          <div className="truncate">{String(artifactDetails.hash || '—')}</div>
+
+                          <div className="opacity-70">Components</div>
+                          <div>{Array.isArray(artifactDetails.components) ? artifactDetails.components.length : (Array.isArray(artifactDetails.dependencies) ? artifactDetails.dependencies.length : 0)}</div>
+
+                          <div className="opacity-70">Functions</div>
+                          <div>{Array.isArray(artifactDetails.functions) ? artifactDetails.functions.length : '—'}</div>
+
+                          <div className="opacity-70">Imports</div>
+                          <div className="truncate max-w-[320px]">
+                            {Array.isArray(artifactDetails.imports) && artifactDetails.imports.length > 0
+                              ? (() => {
+                                  const imps = artifactDetails.imports as any[];
+                                  const first = imps.slice(0, 3).join(', ');
+                                  const more = imps.length - 3;
+                                  return `${first}${more > 0 ? ` (+${more} more)` : ''}`;
+                                })()
+                              : '—'}
+                          </div>
+
+                          <div className="opacity-70">Dependencies</div>
+                          <div className="truncate max-w-[320px]">
+                            {Array.isArray(artifactDetails.dependencies) && artifactDetails.dependencies.length > 0
+                              ? (() => {
+                                  const deps = artifactDetails.dependencies as any[];
+                                  const first = String(deps[0]?.name || deps[0]?.id || '1');
+                                  const more = deps.length - 1;
+                                  return `${deps.length} • ${first}${more > 0 ? ` (+${more} more)` : ''}`;
+                                })()
+                              : (Array.isArray(artifactDetails.dependencies) ? '0' : '—')}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                    {artifactDetails.description && (
+                      <div className="mt-1 col-span-2 text-muted-foreground">
+                        {String(artifactDetails.description)}
+                      </div>
                     )}
-
-                    <div className="opacity-70">Filename</div>
-                    <div className="truncate">{String(artifactDetails.filename || uploadedFile?.name || '—')}</div>
-
-                    <div className="opacity-70">Code Size</div>
-                    <div>{typeof artifactDetails.code_size === 'number' ? `${artifactDetails.code_size} bytes` : '—'}</div>
-
-                    <div className="opacity-70">ID</div>
-                    <div className="truncate">{String(artifactDetails.id || '—')}</div>
-
-                    <div className="opacity-70">Hash</div>
-                    <div className="truncate">{String(artifactDetails.hash || '—')}</div>
-
-                    <div className="opacity-70">Components</div>
-                    <div>{Array.isArray(artifactDetails.components) ? artifactDetails.components.length : (Array.isArray(artifactDetails.dependencies) ? artifactDetails.dependencies.length : 0)}</div>
-
-                    <div className="opacity-70">Functions</div>
-                    <div>{Array.isArray(artifactDetails.functions) ? artifactDetails.functions.length : '—'}</div>
-
-                    <div className="opacity-70">Imports</div>
-                    <div className="truncate max-w-[320px]">
-                      {Array.isArray(artifactDetails.imports) && artifactDetails.imports.length > 0
-                        ? (() => {
-                            const imps = artifactDetails.imports as any[];
-                            const first = imps.slice(0, 3).join(', ');
-                            const more = imps.length - 3;
-                            return `${first}${more > 0 ? ` (+${more} more)` : ''}`;
-                          })()
-                        : '—'}
-                    </div>
-
-                    <div className="opacity-70">Dependencies</div>
-                    <div className="truncate max-w-[320px]">
-                      {Array.isArray(artifactDetails.dependencies) && artifactDetails.dependencies.length > 0
-                        ? (() => {
-                            const deps = artifactDetails.dependencies as any[];
-                            const first = String(deps[0]?.name || deps[0]?.id || '1');
-                            const more = deps.length - 1;
-                            return `${deps.length} • ${first}${more > 0 ? ` (+${more} more)` : ''}`;
-                          })()
-                        : (Array.isArray(artifactDetails.dependencies) ? '0' : '—')}
-                    </div>
                   </div>
-                  {artifactDetails.description && (
-                    <div className="mt-1 col-span-2 text-muted-foreground">
-                      {String(artifactDetails.description)}
-                    </div>
-                  )}
-                </div>
-              )}
+                );
+              })()}
 
               <div className="space-y-2">
                 <label className="text-sm font-medium">Compliance Standard {profiles.find((p) => p.id === complianceStandard)?.name || complianceStandard}</label>
@@ -2525,7 +2914,7 @@ const CompanyPortal = () => {
 
               <Button
                 onClick={startAnalysis}
-                disabled={!artifactId || !artifactHash || !complianceStandard || isAnalyzing || !aiDisclaimerAccepted}
+                disabled={(!artifactId || !complianceStandard || isAnalyzing || !aiDisclaimerAccepted) || (artifactKind !== 'oscal' && !artifactHash)}
                 className="w-full"
               >
                 {isAnalyzing ? 'Processing...' : 'Start Verification'}
@@ -2628,7 +3017,90 @@ const CompanyPortal = () => {
                 </div>
               )}
 
-              {(complianceScore !== null || verificationStatus) && (
+              {/* OSCAL Advanced Security Assessment Panel */}
+              {artifactKind === 'oscal' && artifactId && verificationStatus === 'verified' && !showOscalAssessmentPanel && (
+                <Card className="border-2 border-dashed border-primary/30 bg-gradient-to-br from-primary/5 to-primary/10">
+                  <CardContent className="p-6 space-y-4">
+                    <div className="flex items-start gap-3">
+                      <div className="p-2 rounded-lg bg-primary/10">
+                        <Microscope className="h-6 w-6 text-primary" />
+                      </div>
+                      <div className="flex-1">
+                        <h3 className="font-semibold text-lg">Advanced Security Assessment</h3>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          Run a comprehensive AI-powered assessment against NIST 800-53 security controls
+                          to identify gaps and generate detailed remediation guidance.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 text-sm text-muted-foreground">
+                      <p className="font-medium text-foreground">Assessment includes:</p>
+                      <ul className="space-y-1 ml-4">
+                        <li className="flex items-center gap-2">
+                          <Shield className="h-3 w-3 text-green-500" />
+                          Risk analysis across all security controls
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <Shield className="h-3 w-3 text-green-500" />
+                          Detailed findings with severity ratings
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <Shield className="h-3 w-3 text-green-500" />
+                          Specific implementation recommendations
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <Shield className="h-3 w-3 text-green-500" />
+                          Auto-generated Plan of Action & Milestones
+                        </li>
+                      </ul>
+                    </div>
+
+                    <Button
+                      onClick={() => setShowOscalAssessmentPanel(true)}
+                      className="w-full"
+                      size="lg"
+                    >
+                      <Microscope className="h-4 w-4 mr-2" />
+                      Run Security Assessment
+                    </Button>
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* OSCAL Assessment Panel (Full Dashboard) */}
+              {artifactKind === 'oscal' && artifactId && showOscalAssessmentPanel && (
+                <OscalAssessmentPanel
+                  artifactId={artifactId}
+                  artifactHash={artifactHash}
+                  artifactTitle={artifactDetails?.title || artifactDetails?.name || uploadedFile?.name}
+                  onAssessmentComplete={(id, results) => {
+                    setOscalAssessmentId(id);
+                    // Update compliance metrics from SAR results
+                    const compStatus = results?.results?.compliance_status || {};
+                    const passed = Object.values(compStatus).filter((v) => v === 'pass').length;
+                    const failed = Object.values(compStatus).filter((v) => v === 'fail').length;
+                    const total = passed + failed;
+                    if (total > 0) {
+                      setComplianceScore(Math.round((passed / total) * 100));
+                      setControlsPassed(passed);
+                      setControlsFailed(failed);
+                    }
+                    // Update findings
+                    const riskItems = results?.results?.risk_assessment || [];
+                    if (riskItems.length > 0) {
+                      setFindings(riskItems.map((r: any) => ({
+                        title: r.risk,
+                        severity: r.severity,
+                        description: r.risk,
+                      })));
+                    }
+                  }}
+                />
+              )}
+
+              {/* Hide these buttons for OSCAL - they have their own export/share in the panel */}
+              {(complianceScore !== null || verificationStatus) && artifactKind !== 'oscal' && (
                 <div className="space-y-4">
                   {/* Primary actions with clear labels (no hashes required) */}
                   <div className="grid grid-cols-2 gap-2">
@@ -2871,8 +3343,8 @@ const CompanyPortal = () => {
                 </div>
               )}
 
-              {/* Findings Panel */}
-              {findings && findings.length > 0 && (
+              {/* Findings Panel - hide for OSCAL since it has its own findings tab */}
+              {findings && findings.length > 0 && artifactKind !== 'oscal' && (
                 <div className="space-y-3">
                   <div className="text-sm font-semibold">Findings</div>
                   <div className="space-y-2 max-h-64 overflow-auto pr-1">
