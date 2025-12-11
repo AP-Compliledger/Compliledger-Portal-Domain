@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-const PROD_FALLBACK = 'https://speedrun-lockin-production.up.railway.app';
+const PROD_FALLBACK = 'https://pocoscal-production.up.railway.app';
 export const BASE_URL =
   (import.meta.env.VITE_API_BASE_URL && import.meta.env.VITE_API_BASE_URL.trim()) ||
   PROD_FALLBACK;
