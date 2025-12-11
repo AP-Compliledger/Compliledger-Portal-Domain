@@ -166,6 +166,7 @@ const CompanyPortal = () => {
     assessment_plan?: string;
     assessment_results?: string;
     poam?: string;
+    system_security_plan?: string;
   }>(null);
   // OSCAL Advanced Assessment state - tracks whether to show the new assessment panel
   const [showOscalAssessmentPanel, setShowOscalAssessmentPanel] = useState(false);
@@ -838,6 +839,7 @@ const CompanyPortal = () => {
           assessment_plan: resolveUrl('assessment-plan.json', baseDir),
           assessment_results: resolveUrl('assessment-results.json', baseDir),
           poam: resolveUrl('poam.json', baseDir),
+          system_security_plan: resolveUrl('system-security-plan.json', baseDir),
         });
         setReportsUnavailable(null);
         if (findingsLoadedForRef.current !== hash && !findingsLoadingRef.current) {
@@ -973,6 +975,7 @@ const CompanyPortal = () => {
             assessment_plan: resolveUrl('assessment-plan.json', baseDir),
             assessment_results: resolveUrl('assessment-results.json', baseDir),
             poam: resolveUrl('poam.json', baseDir),
+            system_security_plan: resolveUrl('system-security-plan.json', baseDir),
           });
           setReportsUnavailable(null);
           // If summary is completed and we have a directory URL, reflect Verified state visually
@@ -1014,6 +1017,7 @@ const CompanyPortal = () => {
                   assessment_plan: (dirUrl ? resolveUrl('assessment-plan.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.assessment_plan) || null,
                   assessment_results: (dirUrl ? resolveUrl('assessment-results.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.assessment_results) || null,
                   poam: (dirUrl ? resolveUrl('poam.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.poam) || null,
+                  system_security_plan: (dirUrl ? resolveUrl('system-security-plan.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.system_security_plan) || null,
                 },
                 chain: {
                   registry_tx_url: (s as any)?.chain?.registry_tx_url ?? statusData?.registry_tx_url ?? null,
@@ -1049,6 +1053,7 @@ const CompanyPortal = () => {
                   assessment_plan: (dirUrl ? resolveUrl('assessment-plan.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.assessment_plan) || null,
                   assessment_results: (dirUrl ? resolveUrl('assessment-results.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.assessment_results) || null,
                   poam: (dirUrl ? resolveUrl('poam.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.poam) || null,
+                  system_security_plan: (dirUrl ? resolveUrl('system-security-plan.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.system_security_plan) || null,
                 },
                 chain: {
                   registry_tx_url: (s as any)?.chain?.registry_tx_url ?? statusData?.registry_tx_url ?? null,
@@ -1092,6 +1097,7 @@ const CompanyPortal = () => {
                   assessment_plan: (dirUrl ? resolveUrl('assessment-plan.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.assessment_plan) || null,
                   assessment_results: (dirUrl ? resolveUrl('assessment-results.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.assessment_results) || null,
                   poam: (dirUrl ? resolveUrl('poam.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.poam) || null,
+                  system_security_plan: (dirUrl ? resolveUrl('system-security-plan.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.system_security_plan) || null,
                 },
                 chain: {
                   registry_tx_url: (s as any)?.chain?.registry_tx_url ?? statusData?.registry_tx_url ?? null,
@@ -3199,6 +3205,14 @@ const CompanyPortal = () => {
                           </div>
                         </a>
                       )}
+                      {oscalLinks.system_security_plan && (
+                        <a className="block rounded-md border border-border p-3 hover:bg-muted/40" href={oscalLinks.system_security_plan} target="_blank" rel="noreferrer">
+                          <div className="flex items-center justify-between text-xs font-medium">
+                            <span>System Security Plan</span>
+                            <ExternalLink className="h-3 w-3 opacity-70" />
+                          </div>
+                        </a>
+                      )}
                     </div>
                   ) : (
                     <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
@@ -3206,6 +3220,7 @@ const CompanyPortal = () => {
                       <span>• Assessment Plan</span>
                       <span>• Assessment Results</span>
                       <span>• POA&M</span>
+                      <span>• System Security Plan</span>
                     </div>
                   )}
 
