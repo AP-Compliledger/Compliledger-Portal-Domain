@@ -578,8 +578,17 @@ const AuditorPortal: React.FC = () => {
     return Object.entries(by || {}).map(([name, v]: any) => ({ name, ...(v as any) }));
   }, [dashboard, derivedFramework]);
 
-  const links = dashboard?.links || {};
-  const hasAnyReportLink = !!(links?.component_definition || links?.assessment_plan || links?.assessment_results || links?.poam || links?.directory_url);
+  const rawLinks = dashboard?.links || {};
+  // Derive system_security_plan URL from directory_url if not present
+  const links = useMemo(() => {
+    const base = { ...rawLinks };
+    if (!base.system_security_plan && base.directory_url) {
+      const dir = base.directory_url.endsWith('/') ? base.directory_url : `${base.directory_url}/`;
+      base.system_security_plan = `${dir}system-security-plan.json`;
+    }
+    return base;
+  }, [rawLinks]);
+  const hasAnyReportLink = !!(links?.component_definition || links?.assessment_plan || links?.assessment_results || links?.poam || links?.system_security_plan || links?.directory_url);
   const hasSummary = !!summary;
   const hasOverall = !!overall && typeof score === 'number';
   const hasFramework = frameworkRows.length > 0;
@@ -843,6 +852,10 @@ const AuditorPortal: React.FC = () => {
                   <div className="flex items-center justify-between rounded-md border bg-muted/40 px-3 py-3">
                     <div className="text-sm font-medium text-foreground/90">Plan of Action & Milestones (POAM)</div>
                     <button className="text-primary text-sm hover:underline" onClick={() => openUrl(links.poam)} disabled={!links.poam}>View File</button>
+                  </div>
+                  <div className="flex items-center justify-between rounded-md border bg-muted/40 px-3 py-3">
+                    <div className="text-sm font-medium text-foreground/90">System Security Plan</div>
+                    <button className="text-primary text-sm hover:underline" onClick={() => openUrl(links.system_security_plan)} disabled={!links.system_security_plan}>View File</button>
                   </div>
                 </div>
                 <div className="mt-4 flex flex-col sm:flex-row gap-3 sm:justify-center">
