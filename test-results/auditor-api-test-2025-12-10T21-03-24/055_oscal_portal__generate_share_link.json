@@ -1,0 +1,16 @@
+{
+  "test_number": 55,
+  "test_name": "OSCAL Portal: Generate share link",
+  "endpoint": "/api/oscal/share/5b8704dc-8238-447e-a908-141042906503?expiry_hours=24",
+  "method": "POST",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:06:17.699Z",
+  "response": {
+    "artifact_id": "5b8704dc-8238-447e-a908-141042906503",
+    "share_token": "01c76ff2-39cd-4b28-a5ed-5af152beb8d4",
+    "share_url": "/api/oscal/shared/01c76ff2-39cd-4b28-a5ed-5af152beb8d4",
+    "access_level": "read_only",
+    "expires_at": "2025-12-11T21:06:17.661125"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "test_number": 67,
+  "test_name": "Health check endpoint",
+  "endpoint": "/",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:06:19.019Z",
+  "response": {
+    "status": "online",
+    "service": "CompliLedger API",
+    "version": "0.1.0"
+  }
+}

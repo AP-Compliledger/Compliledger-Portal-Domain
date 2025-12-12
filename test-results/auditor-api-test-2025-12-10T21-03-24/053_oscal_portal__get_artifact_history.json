@@ -1,0 +1,20 @@
+{
+  "test_number": 53,
+  "test_name": "OSCAL Portal: Get artifact history",
+  "endpoint": "/api/oscal/history/5b8704dc-8238-447e-a908-141042906503",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:06:17.458Z",
+  "response": {
+    "artifact_id": "5b8704dc-8238-447e-a908-141042906503",
+    "history": [
+      {
+        "timestamp": "2025-12-10T21:03:25.073188",
+        "action": "created",
+        "user": "system",
+        "details": "Artifact imported as smart-contract"
+      }
+    ]
+  }
+}

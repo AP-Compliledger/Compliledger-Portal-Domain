@@ -1,0 +1,30 @@
+{
+  "test_number": 23,
+  "test_name": "Auditor: Access OSCAL documents",
+  "endpoint": "/api/v1/auditor/oscal/c2d73df9-63b1-4b82-a4b7-715e123958ab",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:05:25.895Z",
+  "response": {
+    "verification_id": "c2d73df9-63b1-4b82-a4b7-715e123958ab",
+    "oscal_documents": {
+      "component_definition": {
+        "cid": "mock-ipfs-cid-for-c2d73df9-63b1-4b82-a4b7-715e123958ab/component-definition.json",
+        "url": "https://ipfs.io/ipfs/mock-ipfs-cid-for-c2d73df9-63b1-4b82-a4b7-715e123958ab/component-definition.json"
+      },
+      "assessment_plan": {
+        "cid": "mock-ipfs-cid-for-c2d73df9-63b1-4b82-a4b7-715e123958ab/assessment-plan.json",
+        "url": "https://ipfs.io/ipfs/mock-ipfs-cid-for-c2d73df9-63b1-4b82-a4b7-715e123958ab/assessment-plan.json"
+      },
+      "assessment_results": {
+        "cid": "mock-ipfs-cid-for-c2d73df9-63b1-4b82-a4b7-715e123958ab/assessment-results.json",
+        "url": "https://ipfs.io/ipfs/mock-ipfs-cid-for-c2d73df9-63b1-4b82-a4b7-715e123958ab/assessment-results.json"
+      },
+      "poam": {
+        "cid": "mock-ipfs-cid-for-c2d73df9-63b1-4b82-a4b7-715e123958ab/poam.json",
+        "url": "https://ipfs.io/ipfs/mock-ipfs-cid-for-c2d73df9-63b1-4b82-a4b7-715e123958ab/poam.json"
+      }
+    }
+  }
+}

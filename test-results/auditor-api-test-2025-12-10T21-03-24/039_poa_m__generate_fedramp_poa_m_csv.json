@@ -1,0 +1,16 @@
+{
+  "test_number": 39,
+  "test_name": "POA&M: Generate FedRAMP POA&M CSV",
+  "endpoint": "/api/v1/verification/poam/fedramp",
+  "method": "POST",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:05:50.879Z",
+  "response": {
+    "artifact_hash": "cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+    "poam_cid": "QmYdPTAKGJpzHWZ5t8sQxfYyGwTVMshe13XAZL6CWuk6nJ",
+    "poam_url": "https://gateway.pinata.cloud/ipfs/QmYdPTAKGJpzHWZ5t8sQxfYyGwTVMshe13XAZL6CWuk6nJ",
+    "filename": "poam-fedramp-cca284c6.csv",
+    "rows": 1
+  }
+}

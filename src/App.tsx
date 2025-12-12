@@ -8,6 +8,7 @@ import Header from "@/components/Header";
 import Index from "./pages/Index";
 import CompliPortalHome from "./pages/CompliPortalHome";
 import CompanyPortal from "./pages/CompanyPortal";
+import AuditorPortal from "./pages/AuditorPortal";
 import Pay from "./pages/Pay";
 import PaySuccess from "./pages/PaySuccess";
 import PayCancel from "./pages/PayCancel";
@@ -43,6 +44,7 @@ const GATrack = () => {
           '/': 'Home',
           '/compli': 'Home',
           '/company': 'Company Portal',
+          '/auditor': 'Auditor Portal',
         };
         const page_title = titles[location.pathname] || document.title || 'CompliLedger';
         g('event', 'page_view', {
@@ -72,6 +74,7 @@ const App = () => (
             <Route path="/compli" element={<CompliPortalHome />} />
             {/* Payment routes hidden */}
             <Route path="/company" element={<CompanyPortal />} />
+            <Route path="/auditor" element={<AuditorPortal />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

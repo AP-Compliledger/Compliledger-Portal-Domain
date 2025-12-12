@@ -1,0 +1,61 @@
+{
+  "test_number": 46,
+  "test_name": "OSCAL Portal: Get artifact by ID",
+  "endpoint": "/api/oscal/artifacts/5b8704dc-8238-447e-a908-141042906503",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:06:16.674Z",
+  "response": {
+    "id": "5b8704dc-8238-447e-a908-141042906503",
+    "type": "smart-contract",
+    "title": "TestContract.sol",
+    "description": "Test smart contract for auditor API testing",
+    "content": {
+      "type": "smart_contract",
+      "language": "solidity",
+      "name": "for",
+      "code_size": 2532,
+      "functions": [],
+      "imports": [
+        "@openzeppelin/contracts/access/Ownable.sol",
+        "@openzeppelin/contracts/security/Pausable.sol",
+        "@openzeppelin/contracts/security/ReentrancyGuard.sol"
+      ],
+      "id": "5b8704dc-8238-447e-a908-141042906503",
+      "hash": "cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+      "filename": "TestContract.sol",
+      "description": "Test smart contract for auditor API testing",
+      "dependencies": [
+        {
+          "name": "@openzeppelin/contracts/access/Ownable.sol",
+          "version": "latest",
+          "type": "import",
+          "source": "code"
+        },
+        {
+          "name": "@openzeppelin/contracts/security/Pausable.sol",
+          "version": "latest",
+          "type": "import",
+          "source": "code"
+        },
+        {
+          "name": "@openzeppelin/contracts/security/ReentrancyGuard.sol",
+          "version": "latest",
+          "type": "import",
+          "source": "code"
+        }
+      ]
+    },
+    "status": "uploaded",
+    "ipfs_cid": null,
+    "blockchain_txid": null,
+    "created_at": "2025-12-10T21:03:25.073188",
+    "updated_at": "2025-12-10T21:03:25.073192",
+    "metadata": {
+      "hash": "cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+      "filename": "TestContract.sol",
+      "dependencies_count": 3
+    }
+  }
+}

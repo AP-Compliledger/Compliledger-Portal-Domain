@@ -1,0 +1,18 @@
+{
+  "test_number": 44,
+  "test_name": "OSCAL Portal: Health check",
+  "endpoint": "/api/oscal/status",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:06:16.467Z",
+  "response": {
+    "status": "online",
+    "service": "OSCAL API",
+    "version": "1.0.0",
+    "database": "healthy",
+    "tables": "tables_exist (artifacts: 5)",
+    "endpoints_count": 22,
+    "timestamp": "2025-12-10T21:06:16.440549"
+  }
+}

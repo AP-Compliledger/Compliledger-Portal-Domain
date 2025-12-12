@@ -1,0 +1,98 @@
+{
+  "test_number": 35,
+  "test_name": "Controls: Get catalog stats",
+  "endpoint": "/api/v1/controls/stats",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:05:48.779Z",
+  "response": {
+    "total": 1214,
+    "families": [
+      {
+        "key": "AC",
+        "count": 147
+      },
+      {
+        "key": "AT",
+        "count": 17
+      },
+      {
+        "key": "AU",
+        "count": 69
+      },
+      {
+        "key": "CA",
+        "count": 32
+      },
+      {
+        "key": "CM",
+        "count": 66
+      },
+      {
+        "key": "CP",
+        "count": 56
+      },
+      {
+        "key": "IA",
+        "count": 74
+      },
+      {
+        "key": "IR",
+        "count": 42
+      },
+      {
+        "key": "MA",
+        "count": 30
+      },
+      {
+        "key": "MP",
+        "count": 30
+      },
+      {
+        "key": "OTHER",
+        "count": 21
+      },
+      {
+        "key": "PE",
+        "count": 59
+      },
+      {
+        "key": "PL",
+        "count": 17
+      },
+      {
+        "key": "PM",
+        "count": 37
+      },
+      {
+        "key": "PS",
+        "count": 18
+      },
+      {
+        "key": "PT",
+        "count": 21
+      },
+      {
+        "key": "RA",
+        "count": 26
+      },
+      {
+        "key": "SA",
+        "count": 145
+      },
+      {
+        "key": "SC",
+        "count": 162
+      },
+      {
+        "key": "SI",
+        "count": 118
+      },
+      {
+        "key": "SR",
+        "count": 27
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "test_number": 47,
+  "test_name": "OSCAL Portal: Import artifact",
+  "endpoint": "/api/oscal/import",
+  "method": "POST",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:06:16.803Z",
+  "response": {
+    "success": true,
+    "artifact_id": "a6d8a15d-0e2e-4483-8a19-88ad298bb843",
+    "message": "OSCAL component-definition imported successfully"
+  }
+}

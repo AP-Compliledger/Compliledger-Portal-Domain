@@ -1,0 +1,5 @@
+# This directory stores API test results
+# Each test run creates a timestamped subdirectory with:
+# - 000_SUMMARY.json - Quick overview of test results
+# - 000_COMPLETE_REPORT.json - Full report with all responses
+# - Individual response files for each API endpoint tested

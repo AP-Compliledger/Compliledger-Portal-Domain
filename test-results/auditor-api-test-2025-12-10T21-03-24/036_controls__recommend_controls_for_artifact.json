@@ -1,0 +1,49 @@
+{
+  "test_number": 36,
+  "test_name": "Controls: Recommend controls for artifact",
+  "endpoint": "/api/v1/controls/recommend",
+  "method": "POST",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:05:48.903Z",
+  "response": {
+    "items": [
+      {
+        "id": "ac-3.7",
+        "title": "Role-based Access Control",
+        "category": "Security",
+        "criticality": "medium",
+        "relevance_score": 22
+      },
+      {
+        "id": "ac-3.3",
+        "title": "Mandatory Access Control",
+        "category": "Security",
+        "criticality": "medium",
+        "relevance_score": 14
+      },
+      {
+        "id": "ac-3.4",
+        "title": "Discretionary Access Control",
+        "category": "Security",
+        "criticality": "medium",
+        "relevance_score": 14
+      },
+      {
+        "id": "ac-3.10",
+        "title": "Audited Override of Access Control Mechanisms",
+        "category": "Security",
+        "criticality": "medium",
+        "relevance_score": 14
+      },
+      {
+        "id": "ac-3.13",
+        "title": "Attribute-based Access Control",
+        "category": "Security",
+        "criticality": "medium",
+        "relevance_score": 14
+      }
+    ],
+    "total": 5
+  }
+}

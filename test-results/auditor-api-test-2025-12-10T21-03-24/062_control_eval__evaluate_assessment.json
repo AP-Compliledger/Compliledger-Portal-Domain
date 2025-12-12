@@ -1,0 +1,12 @@
+{
+  "test_number": 62,
+  "test_name": "Control Eval: Evaluate assessment",
+  "endpoint": "/api/controls/evaluate/c2d73df9-63b1-4b82-a4b7-715e123958ab?baseline=MODERATE",
+  "method": "POST",
+  "status": 500,
+  "success": false,
+  "timestamp": "2025-12-10T21:06:18.467Z",
+  "response": {
+    "detail": "404: Assessment not found"
+  }
+}

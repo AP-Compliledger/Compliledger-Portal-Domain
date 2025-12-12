@@ -1,0 +1,12 @@
+{
+  "test_number": 54,
+  "test_name": "OSCAL Portal: Get blockchain proof",
+  "endpoint": "/api/oscal/proofs/5b8704dc-8238-447e-a908-141042906503",
+  "method": "GET",
+  "status": 404,
+  "success": false,
+  "timestamp": "2025-12-10T21:06:17.566Z",
+  "response": {
+    "detail": "Artifact not anchored to blockchain"
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "test_number": 61,
+  "test_name": "Control Eval: Get control families",
+  "endpoint": "/api/controls/families",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:06:18.369Z",
+  "response": {
+    "families": [
+      {
+        "code": "AC",
+        "name": "AC"
+      },
+      {
+        "code": "AT",
+        "name": "AT"
+      },
+      {
+        "code": "AU",
+        "name": "AU"
+      },
+      {
+        "code": "CA",
+        "name": "CA"
+      },
+      {
+        "code": "CM",
+        "name": "CM"
+      },
+      {
+        "code": "CP",
+        "name": "CP"
+      },
+      {
+        "code": "IA",
+        "name": "IA"
+      },
+      {
+        "code": "IR",
+        "name": "IR"
+      },
+      {
+        "code": "MA",
+        "name": "MA"
+      },
+      {
+        "code": "MP",
+        "name": "MP"
+      },
+      {
+        "code": "PE",
+        "name": "PE"
+      },
+      {
+        "code": "PL",
+        "name": "PL"
+      },
+      {
+        "code": "PM",
+        "name": "PM"
+      },
+      {
+        "code": "PS",
+        "name": "PS"
+      },
+      {
+        "code": "PT",
+        "name": "PT"
+      },
+      {
+        "code": "RA",
+        "name": "RA"
+      },
+      {
+        "code": "SA",
+        "name": "SA"
+      },
+      {
+        "code": "SC",
+        "name": "SC"
+      },
+      {
+        "code": "SI",
+        "name": "SI"
+      },
+      {
+        "code": "SR",
+        "name": "SR"
+      }
+    ],
+    "total": 20
+  }
+}

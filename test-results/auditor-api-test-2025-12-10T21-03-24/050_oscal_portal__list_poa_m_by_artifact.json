@@ -1,0 +1,15 @@
+{
+  "test_number": 50,
+  "test_name": "OSCAL Portal: List POA&M by artifact",
+  "endpoint": "/api/oscal/poam?artifact_id=5b8704dc-8238-447e-a908-141042906503",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:06:17.122Z",
+  "response": {
+    "total": 0,
+    "page": 1,
+    "limit": 20,
+    "items": []
+  }
+}

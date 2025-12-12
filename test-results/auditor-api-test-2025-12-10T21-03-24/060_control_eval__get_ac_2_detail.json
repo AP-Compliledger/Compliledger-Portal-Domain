@@ -1,0 +1,22 @@
+{
+  "test_number": 60,
+  "test_name": "Control Eval: Get AC-2 detail",
+  "endpoint": "/api/controls/catalog/AC-2",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:06:18.232Z",
+  "response": {
+    "control_id": "AC-2",
+    "name": "Account Management",
+    "family": "AC",
+    "title": "Account Management",
+    "description": "Manage system accounts including identification, selection, and authentication. Implement MFA.",
+    "guidance": "Define account types, establish conditions, monitor usage, disable inactive accounts.",
+    "criticality": 9,
+    "fedramp_low": true,
+    "fedramp_moderate": true,
+    "fedramp_high": true,
+    "nist_rev": "5"
+  }
+}

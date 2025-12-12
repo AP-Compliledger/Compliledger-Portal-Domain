@@ -1,0 +1,93 @@
+{
+  "test_number": 58,
+  "test_name": "Control Eval: Get AC family controls",
+  "endpoint": "/api/controls/catalog?family=AC",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:06:18.019Z",
+  "response": {
+    "baseline": "MODERATE",
+    "family": "AC",
+    "total": 7,
+    "controls": [
+      {
+        "control_id": "AC-1",
+        "name": "Policy and Procedures",
+        "family": "AC",
+        "title": "Access Control Policy and Procedures",
+        "description": "Develop, document, and disseminate access control policy and procedures.",
+        "criticality": 8,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "AC-2",
+        "name": "Account Management",
+        "family": "AC",
+        "title": "Account Management",
+        "description": "Manage system accounts including identification, selection, and authentication. Implement MFA.",
+        "criticality": 9,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "AC-3",
+        "name": "Access Enforcement",
+        "family": "AC",
+        "title": "Access Enforcement",
+        "description": "Enforce approved authorizations for logical access to information and system resources.",
+        "criticality": 9,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "AC-4",
+        "name": "Information Flow Enforcement",
+        "family": "AC",
+        "title": "Information Flow Enforcement",
+        "description": "Enforce approved authorizations for controlling information flow.",
+        "criticality": 8,
+        "fedramp_low": false,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "AC-6",
+        "name": "Least Privilege",
+        "family": "AC",
+        "title": "Least Privilege",
+        "description": "Employ the principle of least privilege for specific security functions and privileged accounts.",
+        "criticality": 9,
+        "fedramp_low": false,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "AC-7",
+        "name": "Unsuccessful Logon Attempts",
+        "family": "AC",
+        "title": "Unsuccessful Logon Attempts",
+        "description": "Enforce limit of consecutive invalid logon attempts. Lock account after threshold.",
+        "criticality": 7,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "AC-17",
+        "name": "Remote Access",
+        "family": "AC",
+        "title": "Remote Access",
+        "description": "Establish usage restrictions and implementation guidance for remote access.",
+        "criticality": 8,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      }
+    ]
+  }
+}

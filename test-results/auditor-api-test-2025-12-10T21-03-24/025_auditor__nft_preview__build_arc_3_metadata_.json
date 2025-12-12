@@ -1,0 +1,26 @@
+{
+  "test_number": 25,
+  "test_name": "Auditor: NFT preview (build ARC-3 metadata)",
+  "endpoint": "/api/v1/auditor/nft/preview",
+  "method": "POST",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:05:47.202Z",
+  "response": {
+    "metadata_cid": "Qmb42Uz471rXBpKy3c49XdR9NLFjY3579Tutj4gaFGBrSd",
+    "metadata_url": "https://gateway.pinata.cloud/ipfs/Qmb42Uz471rXBpKy3c49XdR9NLFjY3579Tutj4gaFGBrSd",
+    "asset_name": "CompliLedger Cert cca284c6",
+    "unit_name": "CLCERT",
+    "url": "ipfs://Qmb42Uz471rXBpKy3c49XdR9NLFjY3579Tutj4gaFGBrSd#arc3",
+    "metadata_sha256_hex": "399d98d1de03bf924fdf7404c1e93f2851fe906cc837e03729cbb9d80cbd4088",
+    "summary": {
+      "totals": {
+        "total": 26,
+        "passed": 8,
+        "failed": 18,
+        "score": 31
+      },
+      "bundle_url": "https://gateway.pinata.cloud/ipfs/QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz"
+    }
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "test_number": 15,
+  "test_name": "Get auditor dashboard",
+  "endpoint": "/api/v1/verification/auditor/dashboard/cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087?prefer_gateway=https://gateway.pinata.cloud",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:05:04.505Z",
+  "response": {
+    "artifact_hash": "cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+    "oscal_cids": {
+      "initial": "QmchRo1KJJ6PiQss1H8eY2HwrNAJcY6yZbfVkoZXmMEW3J",
+      "verified": "QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD",
+      "bundle": "QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz"
+    },
+    "links": {
+      "directory_cid": "QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz",
+      "directory_url": "https://gateway.pinata.cloud/ipfs/QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz",
+      "component_definition": "https://gateway.pinata.cloud/ipfs/QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz/component-definition.json",
+      "system_security_plan": "https://gateway.pinata.cloud/ipfs/QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz/system-security-plan.json",
+      "assessment_plan": "https://gateway.pinata.cloud/ipfs/QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz/assessment-plan.json",
+      "assessment_results": "https://gateway.pinata.cloud/ipfs/QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz/assessment-results.json",
+      "poam": "https://gateway.pinata.cloud/ipfs/QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz/poam.json"
+    },
+    "framework_summary": {
+      "overall": {
+        "total": 26,
+        "passed": 8,
+        "failed": 18,
+        "score": 31
+      },
+      "by_framework": {
+        "NIST 800-218 SSDF": {
+          "total": 6,
+          "passed": 5,
+          "failed": 1,
+          "score": 83
+        },
+        "NIST 800-53": {
+          "total": 20,
+          "passed": 3,
+          "failed": 17,
+          "score": 15
+        }
+      }
+    },
+    "totals": {
+      "total": 26,
+      "passed": 8,
+      "failed": 18,
+      "score": 31
+    },
+    "poam": {
+      "count": 18,
+      "sample_remedies": [
+        {
+          "title": "Remediate PW.7.1",
+          "description": null,
+          "control_id": "PW.7.1"
+        },
+        {
+          "title": "Remediate AC-2",
+          "description": null,
+          "control_id": "AC-2"
+        },
+        {
+          "title": "Remediate AC-3.2",
+          "description": null,
+          "control_id": "AC-3.2"
+        },
+        {
+          "title": "Remediate si-6",
+          "description": null,
+          "control_id": "si-6"
+        },
+        {
+          "title": "Remediate si-3.6",
+          "description": null,
+          "control_id": "si-3.6"
+        }
+      ]
+    },
+    "provenance": {
+      "source_cid": "QmSdMkmsXpGejeeFwXurwykWtZ6GsrLgzucZB2Me3ajgt1"
+    }
+  }
+}

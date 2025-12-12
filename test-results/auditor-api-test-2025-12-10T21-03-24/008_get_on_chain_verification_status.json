@@ -1,0 +1,15 @@
+{
+  "test_number": 8,
+  "test_name": "Get on-chain verification status",
+  "endpoint": "/api/v1/verification/status/cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:04:39.411Z",
+  "response": {
+    "artifact_hash": "cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+    "registry_app_id": 744263858,
+    "status_code": 2,
+    "status": "Failed"
+  }
+}

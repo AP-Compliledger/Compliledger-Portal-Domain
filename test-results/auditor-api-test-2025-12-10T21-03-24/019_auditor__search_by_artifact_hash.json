@@ -1,0 +1,27 @@
+{
+  "test_number": 19,
+  "test_name": "Auditor: Search by artifact hash",
+  "endpoint": "/api/v1/auditor/search?artifact_hash=cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:05:25.486Z",
+  "response": {
+    "results": [
+      {
+        "verification_id": "mock-verification-3",
+        "artifact_hash": "cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+        "profile_id": "nist-800-53-moderate",
+        "compliance_score": 92,
+        "controls_passed": 48,
+        "controls_failed": 4,
+        "verified_at": "2025-08-10T09:45:12Z",
+        "blockchain_txn_id": "mock-txn-id-3"
+      }
+    ],
+    "total": 1,
+    "page": 1,
+    "page_size": 10,
+    "pages": 1
+  }
+}

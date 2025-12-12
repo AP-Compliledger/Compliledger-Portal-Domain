@@ -1,0 +1,49 @@
+{
+  "test_number": 5,
+  "test_name": "List all artifacts",
+  "endpoint": "/api/v1/artifacts/",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:03:25.664Z",
+  "response": {
+    "artifacts": [
+      {
+        "artifact_id": "f2ec2848-018f-4d97-afff-c65e42f4c0d2",
+        "type": "smart-contract",
+        "filename": "ROBUST.sol",
+        "hash": "930b6a36b2e681f890fcf77e3649457ef84cbed5e797f23f1cc4a0dd17a1ae2d",
+        "description": null
+      },
+      {
+        "artifact_id": "bf9880c7-914e-45cf-a811-6e2de1660949",
+        "type": "smart-contract",
+        "filename": "TestContract.sol",
+        "hash": "cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+        "description": "Test smart contract for auditor API testing"
+      },
+      {
+        "artifact_id": "6bc21ee6-a2b7-4f59-9bb8-079d209925d9",
+        "type": "smart-contract",
+        "filename": "TestContract.sol",
+        "hash": "cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+        "description": "Test smart contract for auditor API testing"
+      },
+      {
+        "artifact_id": "d922cc60-f0ca-4098-a566-0801f87ab7b2",
+        "type": "component-definition",
+        "filename": "Test Import",
+        "hash": null,
+        "description": "Test import from API test script"
+      },
+      {
+        "artifact_id": "5b8704dc-8238-447e-a908-141042906503",
+        "type": "smart-contract",
+        "filename": "TestContract.sol",
+        "hash": "cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+        "description": "Test smart contract for auditor API testing"
+      }
+    ],
+    "count": 5
+  }
+}

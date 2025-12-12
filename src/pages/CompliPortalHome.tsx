@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Shield, Users, FileCheck, ExternalLink, ArrowRight, Upload, Sliders, Wand2, CircleDollarSign, Download, EyeOff } from 'lucide-react';
+import { Shield, Users, FileCheck, ExternalLink, ArrowRight, Upload, Sliders, Wand2, CircleDollarSign, Download, EyeOff, ClipboardCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link } from 'react-router-dom';
@@ -40,6 +40,12 @@ const CompliPortalHome = () => {
               <Link to="/company">
                 CompliPortal
                 <ArrowRight className="ml-2 h-5 w-5" />
+              </Link>
+            </Button>
+            <Button asChild size="lg" variant="outline" className="text-lg px-8">
+              <Link to="/auditor">
+                <ClipboardCheck className="mr-2 h-5 w-5" />
+                AuditorPortal
               </Link>
             </Button>
           </div>

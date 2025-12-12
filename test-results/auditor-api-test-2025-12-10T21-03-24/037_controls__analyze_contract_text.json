@@ -1,0 +1,49 @@
+{
+  "test_number": 37,
+  "test_name": "Controls: Analyze contract text",
+  "endpoint": "/api/v1/controls/analyze-contract",
+  "method": "POST",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:05:49.072Z",
+  "response": {
+    "items": [
+      {
+        "id": "si-3.6",
+        "title": "Testing and Verification",
+        "category": "Security",
+        "criticality": "medium",
+        "relevance_score": 16
+      },
+      {
+        "id": "si-6",
+        "title": "Security and Privacy Function Verification",
+        "category": "Security",
+        "criticality": "medium",
+        "relevance_score": 16
+      },
+      {
+        "id": "ac-3.3",
+        "title": "Mandatory Access Control",
+        "category": "Security",
+        "criticality": "medium",
+        "relevance_score": 14
+      },
+      {
+        "id": "ac-3.4",
+        "title": "Discretionary Access Control",
+        "category": "Security",
+        "criticality": "medium",
+        "relevance_score": 14
+      },
+      {
+        "id": "ac-3.7",
+        "title": "Role-based Access Control",
+        "category": "Security",
+        "criticality": "medium",
+        "relevance_score": 14
+      }
+    ],
+    "total": 5
+  }
+}

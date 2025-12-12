@@ -1,0 +1,12 @@
+{
+  "test_number": 29,
+  "test_name": "Auditor: List NFT evidence with on-chain info",
+  "endpoint": "/api/v1/auditor/nft/evidence/cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087?include_onchain=true",
+  "method": "GET",
+  "status": 404,
+  "success": false,
+  "timestamp": "2025-12-10T21:05:48.070Z",
+  "response": {
+    "detail": "Not Found"
+  }
+}

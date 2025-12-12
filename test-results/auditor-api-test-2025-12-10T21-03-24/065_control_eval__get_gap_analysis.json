@@ -1,0 +1,12 @@
+{
+  "test_number": 65,
+  "test_name": "Control Eval: Get gap analysis",
+  "endpoint": "/api/controls/gap-analysis/c2d73df9-63b1-4b82-a4b7-715e123958ab",
+  "method": "GET",
+  "status": 404,
+  "success": false,
+  "timestamp": "2025-12-10T21:06:18.788Z",
+  "response": {
+    "detail": "Gap analysis not found"
+  }
+}

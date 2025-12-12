@@ -1,0 +1,67 @@
+{
+  "test_number": 45,
+  "test_name": "OSCAL Portal: List artifacts",
+  "endpoint": "/api/oscal/artifacts",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:06:16.582Z",
+  "response": {
+    "total": 5,
+    "page": 1,
+    "limit": 20,
+    "pages": 1,
+    "artifacts": [
+      {
+        "id": "f2ec2848-018f-4d97-afff-c65e42f4c0d2",
+        "type": "smart-contract",
+        "title": "ROBUST.sol",
+        "status": "uploaded",
+        "ipfs_cid": null,
+        "blockchain_txid": null,
+        "created_at": "2025-12-10T20:47:46.772407",
+        "updated_at": "2025-12-10T20:47:46.772411"
+      },
+      {
+        "id": "bf9880c7-914e-45cf-a811-6e2de1660949",
+        "type": "smart-contract",
+        "title": "TestContract.sol",
+        "status": "uploaded",
+        "ipfs_cid": null,
+        "blockchain_txid": null,
+        "created_at": "2025-12-10T20:53:09.185729",
+        "updated_at": "2025-12-10T20:53:09.185733"
+      },
+      {
+        "id": "6bc21ee6-a2b7-4f59-9bb8-079d209925d9",
+        "type": "smart-contract",
+        "title": "TestContract.sol",
+        "status": "uploaded",
+        "ipfs_cid": null,
+        "blockchain_txid": null,
+        "created_at": "2025-12-10T20:59:41.950492",
+        "updated_at": "2025-12-10T20:59:41.950496"
+      },
+      {
+        "id": "d922cc60-f0ca-4098-a566-0801f87ab7b2",
+        "type": "component-definition",
+        "title": "Test Import",
+        "status": "imported",
+        "ipfs_cid": null,
+        "blockchain_txid": null,
+        "created_at": "2025-12-10T21:02:53.884129",
+        "updated_at": "2025-12-10T21:02:53.884134"
+      },
+      {
+        "id": "5b8704dc-8238-447e-a908-141042906503",
+        "type": "smart-contract",
+        "title": "TestContract.sol",
+        "status": "uploaded",
+        "ipfs_cid": null,
+        "blockchain_txid": null,
+        "created_at": "2025-12-10T21:03:25.073188",
+        "updated_at": "2025-12-10T21:03:25.073192"
+      }
+    ]
+  }
+}

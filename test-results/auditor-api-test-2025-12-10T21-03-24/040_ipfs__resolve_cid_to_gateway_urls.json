@@ -1,0 +1,14 @@
+{
+  "test_number": 40,
+  "test_name": "IPFS: Resolve CID to gateway URLs",
+  "endpoint": "/api/v1/ipfs/resolve/QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:06:07.122Z",
+  "response": {
+    "cid": "QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD",
+    "url": "https://gateway.pinata.cloud/ipfs/QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD",
+    "alt_url": "https://ipfs.io/ipfs/QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD"
+  }
+}

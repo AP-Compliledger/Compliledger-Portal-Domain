@@ -1,0 +1,23 @@
+{
+  "test_number": 59,
+  "test_name": "Control Eval: Get catalog summary",
+  "endpoint": "/api/controls/catalog/summary",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:06:18.134Z",
+  "response": {
+    "total_controls": 27,
+    "fedramp_low": 22,
+    "fedramp_moderate": 27,
+    "fedramp_high": 27,
+    "by_family": {
+      "AC": 7,
+      "AU": 5,
+      "CM": 4,
+      "IA": 3,
+      "SC": 4,
+      "SI": 4
+    }
+  }
+}

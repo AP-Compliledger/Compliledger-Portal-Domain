@@ -1,0 +1,15 @@
+{
+  "test_number": 16,
+  "test_name": "Auditor: On-chain status lookup",
+  "endpoint": "/api/v1/auditor/status/cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:05:14.433Z",
+  "response": {
+    "artifact_hash": "cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+    "registry_app_id": 744263858,
+    "status_code": 2,
+    "status": "Failed"
+  }
+}

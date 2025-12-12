@@ -1,0 +1,72 @@
+{
+  "test_number": 10,
+  "test_name": "Get verification summary",
+  "endpoint": "/api/v1/verification/summary/cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:04:45.199Z",
+  "response": {
+    "artifact_hash": "cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+    "request_id": "c2d73df9-63b1-4b82-a4b7-715e123958ab",
+    "overall_status": "running",
+    "steps": [
+      {
+        "name": "ai_analysis",
+        "status": "done",
+        "score": 85,
+        "controls_passed": 8,
+        "controls_failed": 18
+      },
+      {
+        "name": "oscal_generation",
+        "status": "done",
+        "initial_oscal_cid": "QmchRo1KJJ6PiQss1H8eY2HwrNAJcY6yZbfVkoZXmMEW3J",
+        "verified_oscal_cid": "QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD",
+        "initial_oscal_url": "https://gateway.pinata.cloud/ipfs/QmchRo1KJJ6PiQss1H8eY2HwrNAJcY6yZbfVkoZXmMEW3J",
+        "verified_oscal_url": "https://gateway.pinata.cloud/ipfs/QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD"
+      },
+      {
+        "name": "ipfs_pinning",
+        "status": "done",
+        "children": []
+      },
+      {
+        "name": "registry_update",
+        "status": "pending",
+        "registry_tx_id": null,
+        "registry_tx_url": null
+      },
+      {
+        "name": "oracle_submit",
+        "status": "pending",
+        "oracle_tx_id": null,
+        "oracle_tx_url": null
+      }
+    ],
+    "ai": {
+      "score": 85,
+      "controls_passed": 8,
+      "controls_failed": 18
+    },
+    "oscal": {
+      "initial_cid": "QmchRo1KJJ6PiQss1H8eY2HwrNAJcY6yZbfVkoZXmMEW3J",
+      "initial_url": "https://gateway.pinata.cloud/ipfs/QmchRo1KJJ6PiQss1H8eY2HwrNAJcY6yZbfVkoZXmMEW3J",
+      "verified_cid": "QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD",
+      "verified_url": "https://gateway.pinata.cloud/ipfs/QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD",
+      "bundle_cid": "QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz",
+      "bundle_url": "https://gateway.pinata.cloud/ipfs/QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz",
+      "children": []
+    },
+    "chain": {
+      "registry_app_id": 744263858,
+      "oracle_app_id": 744263859,
+      "registry_tx_id": null,
+      "registry_tx_url": null,
+      "oracle_tx_id": null,
+      "oracle_tx_url": null,
+      "onchain_status": null
+    },
+    "updated_at": "2025-12-10T21:04:15.056183"
+  }
+}

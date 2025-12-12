@@ -1,0 +1,20 @@
+{
+  "test_number": 21,
+  "test_name": "Auditor: Submit attestation",
+  "endpoint": "/api/v1/auditor/attestations",
+  "method": "POST",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:05:25.672Z",
+  "response": {
+    "status": "accepted",
+    "attestation": {
+      "artifact_hash": "cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+      "auditor_id": "test-auditor-001",
+      "statement": "Reviewed and verified for compliance testing",
+      "evidence_url": "https://example.com/evidence/test-report.pdf",
+      "status": "attested",
+      "timestamp": "2025-12-10T21:05:25.642105Z"
+    }
+  }
+}

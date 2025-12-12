@@ -1,0 +1,14 @@
+{
+  "test_number": 51,
+  "test_name": "OSCAL Portal: Create POA&M from finding",
+  "endpoint": "/api/oscal/poam/from-finding",
+  "method": "POST",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:06:17.228Z",
+  "response": {
+    "success": true,
+    "poam_id": "dd01131f-299a-47e8-aa88-e1c52b9d36f2",
+    "message": "POA&M item created successfully"
+  }
+}

@@ -1,0 +1,313 @@
+{
+  "test_number": 57,
+  "test_name": "Control Eval: Get HIGH baseline catalog",
+  "endpoint": "/api/controls/catalog?baseline=HIGH",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:06:17.908Z",
+  "response": {
+    "baseline": "HIGH",
+    "family": null,
+    "total": 27,
+    "controls": [
+      {
+        "control_id": "AC-1",
+        "name": "Policy and Procedures",
+        "family": "AC",
+        "title": "Access Control Policy and Procedures",
+        "description": "Develop, document, and disseminate access control policy and procedures.",
+        "criticality": 8,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "AC-2",
+        "name": "Account Management",
+        "family": "AC",
+        "title": "Account Management",
+        "description": "Manage system accounts including identification, selection, and authentication. Implement MFA.",
+        "criticality": 9,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "AC-3",
+        "name": "Access Enforcement",
+        "family": "AC",
+        "title": "Access Enforcement",
+        "description": "Enforce approved authorizations for logical access to information and system resources.",
+        "criticality": 9,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "AC-4",
+        "name": "Information Flow Enforcement",
+        "family": "AC",
+        "title": "Information Flow Enforcement",
+        "description": "Enforce approved authorizations for controlling information flow.",
+        "criticality": 8,
+        "fedramp_low": false,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "AC-6",
+        "name": "Least Privilege",
+        "family": "AC",
+        "title": "Least Privilege",
+        "description": "Employ the principle of least privilege for specific security functions and privileged accounts.",
+        "criticality": 9,
+        "fedramp_low": false,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "AC-7",
+        "name": "Unsuccessful Logon Attempts",
+        "family": "AC",
+        "title": "Unsuccessful Logon Attempts",
+        "description": "Enforce limit of consecutive invalid logon attempts. Lock account after threshold.",
+        "criticality": 7,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "AC-17",
+        "name": "Remote Access",
+        "family": "AC",
+        "title": "Remote Access",
+        "description": "Establish usage restrictions and implementation guidance for remote access.",
+        "criticality": 8,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "AU-1",
+        "name": "Policy and Procedures",
+        "family": "AU",
+        "title": "Audit and Accountability Policy and Procedures",
+        "description": "Develop, document, and disseminate audit and accountability policy.",
+        "criticality": 7,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "AU-2",
+        "name": "Event Logging",
+        "family": "AU",
+        "title": "Event Logging",
+        "description": "Identify types of events to be logged. Coordinate with incident response.",
+        "criticality": 8,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "AU-3",
+        "name": "Content of Audit Records",
+        "family": "AU",
+        "title": "Content of Audit Records",
+        "description": "Ensure audit records contain information to establish what, when, where, source, outcome.",
+        "criticality": 7,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "AU-6",
+        "name": "Audit Record Review and Analysis",
+        "family": "AU",
+        "title": "Audit Record Review and Analysis",
+        "description": "Review and analyze system audit records regularly for inappropriate activity.",
+        "criticality": 8,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "AU-12",
+        "name": "Audit Record Generation",
+        "family": "AU",
+        "title": "Audit Record Generation",
+        "description": "Provide audit record generation capability for defined events.",
+        "criticality": 8,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "CM-1",
+        "name": "Policy and Procedures",
+        "family": "CM",
+        "title": "Configuration Management Policy and Procedures",
+        "description": "Develop, document, and disseminate configuration management policy.",
+        "criticality": 7,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "CM-2",
+        "name": "Baseline Configuration",
+        "family": "CM",
+        "title": "Baseline Configuration",
+        "description": "Develop, document, and maintain baseline configuration.",
+        "criticality": 8,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "CM-6",
+        "name": "Configuration Settings",
+        "family": "CM",
+        "title": "Configuration Settings",
+        "description": "Establish and document configuration settings for IT products.",
+        "criticality": 7,
+        "fedramp_low": false,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "CM-7",
+        "name": "Least Functionality",
+        "family": "CM",
+        "title": "Least Functionality",
+        "description": "Configure systems to provide only essential capabilities.",
+        "criticality": 8,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "IA-1",
+        "name": "Policy and Procedures",
+        "family": "IA",
+        "title": "Identification and Authentication Policy and Procedures",
+        "description": "Develop, document, and disseminate identification and authentication policy.",
+        "criticality": 7,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "IA-2",
+        "name": "Identification and Authentication (Organizational Users)",
+        "family": "IA",
+        "title": "User Identification and Authentication",
+        "description": "Uniquely identify and authenticate organizational users.",
+        "criticality": 9,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "IA-5",
+        "name": "Authenticator Management",
+        "family": "IA",
+        "title": "Authenticator Management",
+        "description": "Manage system authenticators including passwords, tokens, biometrics.",
+        "criticality": 8,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "SC-1",
+        "name": "Policy and Procedures",
+        "family": "SC",
+        "title": "System and Communications Protection Policy and Procedures",
+        "description": "Develop, document, and disseminate system protection policy.",
+        "criticality": 7,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "SC-7",
+        "name": "Boundary Protection",
+        "family": "SC",
+        "title": "Boundary Protection",
+        "description": "Monitor and control communications at external system boundaries.",
+        "criticality": 9,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "SC-12",
+        "name": "Cryptographic Key Establishment and Management",
+        "family": "SC",
+        "title": "Cryptographic Key Management",
+        "description": "Establish and manage cryptographic keys for required cryptography.",
+        "criticality": 8,
+        "fedramp_low": false,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "SC-13",
+        "name": "Cryptographic Protection",
+        "family": "SC",
+        "title": "Cryptographic Protection",
+        "description": "Implement FIPS-validated cryptography for data at rest and in transit.",
+        "criticality": 8,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "SI-1",
+        "name": "Policy and Procedures",
+        "family": "SI",
+        "title": "System and Information Integrity Policy and Procedures",
+        "description": "Develop, document, and disseminate system integrity policy.",
+        "criticality": 7,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "SI-2",
+        "name": "Flaw Remediation",
+        "family": "SI",
+        "title": "Flaw Remediation",
+        "description": "Identify, report, and correct system flaws.",
+        "criticality": 9,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "SI-3",
+        "name": "Malicious Code Protection",
+        "family": "SI",
+        "title": "Malicious Code Protection",
+        "description": "Implement malicious code protection mechanisms at system entry/exit points.",
+        "criticality": 8,
+        "fedramp_low": true,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      },
+      {
+        "control_id": "SI-4",
+        "name": "System Monitoring",
+        "family": "SI",
+        "title": "System Monitoring",
+        "description": "Monitor systems to detect attacks and unauthorized activity.",
+        "criticality": 8,
+        "fedramp_low": false,
+        "fedramp_moderate": true,
+        "fedramp_high": true
+      }
+    ]
+  }
+}

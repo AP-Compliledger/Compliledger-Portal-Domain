@@ -1,0 +1,27 @@
+{
+  "test_number": 49,
+  "test_name": "OSCAL Portal: List POA&M items",
+  "endpoint": "/api/oscal/poam",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:06:17.024Z",
+  "response": {
+    "total": 1,
+    "page": 1,
+    "limit": 20,
+    "items": [
+      {
+        "id": "4cfc7dc8-2067-499e-bef0-737f0fb4c7c2",
+        "finding_id": null,
+        "artifact_id": "6bc21ee6-a2b7-4f59-9bb8-079d209925d9",
+        "title": "Test POA&M Item",
+        "severity": "medium",
+        "status": "open",
+        "completion_percentage": 0,
+        "due_date": null,
+        "created_at": "2025-12-10T21:02:55.319053"
+      }
+    ]
+  }
+}

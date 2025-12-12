@@ -1,0 +1,31 @@
+{
+  "test_number": 7,
+  "test_name": "Blockchain integration verification",
+  "endpoint": "/api/v1/verification/blockchain-integration/by-artifact/5b8704dc-8238-447e-a908-141042906503",
+  "method": "POST",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:04:15.097Z",
+  "response": {
+    "request_id": "c2d73df9-63b1-4b82-a4b7-715e123958ab",
+    "status": "partial",
+    "artifact_id": "5b8704dc-8238-447e-a908-141042906503",
+    "artifact_hash": "cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+    "profile_id": "default",
+    "oscal_cid": "QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD",
+    "oscal_url": "https://gateway.pinata.cloud/ipfs/QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD",
+    "oscal_bundle_cid": "QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz",
+    "oscal_bundle_url": "https://gateway.pinata.cloud/ipfs/QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz",
+    "registry_app_id": 744263858,
+    "oracle_app_id": 744263859,
+    "registry_tx_id": null,
+    "registry_tx_url": null,
+    "oracle_tx_id": null,
+    "oracle_tx_url": null,
+    "compliance_score": 85,
+    "baseline": "high",
+    "message": "Artifact processed through blockchain integration",
+    "error_flags": [],
+    "ipfs_mock_used": false
+  }
+}

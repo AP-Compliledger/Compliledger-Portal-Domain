@@ -1,0 +1,12 @@
+{
+  "test_number": 41,
+  "test_name": "IPFS: List children of directory CID",
+  "endpoint": "/api/v1/ipfs/children/QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD",
+  "method": "GET",
+  "status": 502,
+  "success": false,
+  "timestamp": "2025-12-10T21:06:14.627Z",
+  "response": {
+    "detail": "Could not list children from public IPFS APIs (attempted: https://ipfs.io, https://cloudflare-ipfs.com, https://dweb.link), and gateway listing failed at https://gateway.pinata.cloud/ipfs/QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD/"
+  }
+}

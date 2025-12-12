@@ -1,0 +1,475 @@
+{
+  "test_run": {
+    "timestamp": "2025-12-10T21-03-24",
+    "base_url": "https://pocoscal-production.up.railway.app",
+    "completed_at": "2025-12-10T21:06:19.019Z"
+  },
+  "summary": {
+    "total": 67,
+    "passed": 50,
+    "failed": 17,
+    "success_rate": "74.6%"
+  },
+  "artifact": {
+    "id": "5b8704dc-8238-447e-a908-141042906503",
+    "hash": "cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+    "request_id": "c2d73df9-63b1-4b82-a4b7-715e123958ab"
+  },
+  "results": [
+    {
+      "test": "Get artifact details by ID",
+      "endpoint": "/api/v1/artifacts/5b8704dc-8238-447e-a908-141042906503",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Get artifact details by hash",
+      "endpoint": "/api/v1/artifacts/by-hash/cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "List all artifacts",
+      "endpoint": "/api/v1/artifacts/",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Get available compliance profiles",
+      "endpoint": "/api/v1/artifacts/profiles",
+      "method": "GET",
+      "status": 404,
+      "success": "✗ FAIL"
+    },
+    {
+      "test": "Blockchain integration verification",
+      "endpoint": "/api/v1/verification/blockchain-integration/by-artifact/5b8704dc-8238-447e-a908-141042906503",
+      "method": "POST",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Get on-chain verification status",
+      "endpoint": "/api/v1/verification/status/cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "List OSCAL report URLs",
+      "endpoint": "/api/v1/verification/reports/cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Get verification summary",
+      "endpoint": "/api/v1/verification/summary/cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Get verification request status",
+      "endpoint": "/api/v1/verification/c2d73df9-63b1-4b82-a4b7-715e123958ab/status",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Get verification results",
+      "endpoint": "/api/v1/verification/c2d73df9-63b1-4b82-a4b7-715e123958ab/results",
+      "method": "GET",
+      "status": 400,
+      "success": "✗ FAIL"
+    },
+    {
+      "test": "Get OSCAL document download links",
+      "endpoint": "/api/v1/verification/c2d73df9-63b1-4b82-a4b7-715e123958ab/download",
+      "method": "GET",
+      "status": 400,
+      "success": "✗ FAIL"
+    },
+    {
+      "test": "Preview scoped control set",
+      "endpoint": "/api/v1/verification/scope-preview/by-artifact/5b8704dc-8238-447e-a908-141042906503",
+      "method": "GET",
+      "status": 404,
+      "success": "✗ FAIL"
+    },
+    {
+      "test": "Get auditor dashboard",
+      "endpoint": "/api/v1/verification/auditor/dashboard/cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087?prefer_gateway=https://gateway.pinata.cloud",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Auditor: On-chain status lookup",
+      "endpoint": "/api/v1/auditor/status/cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Auditor: List OSCAL report URLs",
+      "endpoint": "/api/v1/auditor/reports/cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+      "method": "GET",
+      "status": 404,
+      "success": "✗ FAIL"
+    },
+    {
+      "test": "Auditor: Verify artifact on blockchain",
+      "endpoint": "/api/v1/auditor/verify/cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Auditor: Search by artifact hash",
+      "endpoint": "/api/v1/auditor/search?artifact_hash=cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Auditor: Search by date range",
+      "endpoint": "/api/v1/auditor/search?from_date=2025-12-03&to_date=2025-12-10",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Auditor: Submit attestation",
+      "endpoint": "/api/v1/auditor/attestations",
+      "method": "POST",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Auditor: List attestations for artifact",
+      "endpoint": "/api/v1/auditor/attestations/cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Auditor: Access OSCAL documents",
+      "endpoint": "/api/v1/auditor/oscal/c2d73df9-63b1-4b82-a4b7-715e123958ab",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Auditor: Export audit trail",
+      "endpoint": "/api/v1/auditor/audit-trail/test-company-001",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Auditor: NFT preview (build ARC-3 metadata)",
+      "endpoint": "/api/v1/auditor/nft/preview",
+      "method": "POST",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Auditor: NFT build transaction",
+      "endpoint": "/api/v1/auditor/nft/build-txn",
+      "method": "POST",
+      "status": 403,
+      "success": "✗ FAIL"
+    },
+    {
+      "test": "Auditor: Gateway build (minimal)",
+      "endpoint": "/api/v1/auditor/gateway/build",
+      "method": "POST",
+      "status": 403,
+      "success": "✗ FAIL"
+    },
+    {
+      "test": "Auditor: List NFT evidence for artifact",
+      "endpoint": "/api/v1/auditor/nft/evidence/cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+      "method": "GET",
+      "status": 404,
+      "success": "✗ FAIL"
+    },
+    {
+      "test": "Auditor: List NFT evidence with on-chain info",
+      "endpoint": "/api/v1/auditor/nft/evidence/cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087?include_onchain=true",
+      "method": "GET",
+      "status": 404,
+      "success": "✗ FAIL"
+    },
+    {
+      "test": "Controls: Get control families",
+      "endpoint": "/api/v1/controls/families",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Controls: List controls (limit 10)",
+      "endpoint": "/api/v1/controls?limit=10",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Controls: List Access Control family",
+      "endpoint": "/api/v1/controls?family=AC&limit=5",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Controls: Search for authentication controls",
+      "endpoint": "/api/v1/controls?q=authentication&limit=5",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Controls: Get AC-1 detail",
+      "endpoint": "/api/v1/controls/AC-1",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Controls: Get catalog stats",
+      "endpoint": "/api/v1/controls/stats",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Controls: Recommend controls for artifact",
+      "endpoint": "/api/v1/controls/recommend",
+      "method": "POST",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Controls: Analyze contract text",
+      "endpoint": "/api/v1/controls/analyze-contract",
+      "method": "POST",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Controls: Export controls catalog",
+      "endpoint": "/api/v1/controls/export",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "POA&M: Generate FedRAMP POA&M CSV",
+      "endpoint": "/api/v1/verification/poam/fedramp",
+      "method": "POST",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "IPFS: Resolve CID to gateway URLs",
+      "endpoint": "/api/v1/ipfs/resolve/QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "IPFS: List children of directory CID",
+      "endpoint": "/api/v1/ipfs/children/QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD",
+      "method": "GET",
+      "status": 502,
+      "success": "✗ FAIL"
+    },
+    {
+      "test": "IPFS: Pin JSON to IPFS",
+      "endpoint": "/api/v1/ipfs/pin-json",
+      "method": "POST",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Chain: Get registry box CID",
+      "endpoint": "/api/v1/chain/registry/box-cid?artifact_hash=cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087&app_id=744253114",
+      "method": "GET",
+      "status": 404,
+      "success": "✗ FAIL"
+    },
+    {
+      "test": "OSCAL Portal: Health check",
+      "endpoint": "/api/oscal/status",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "OSCAL Portal: List artifacts",
+      "endpoint": "/api/oscal/artifacts",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "OSCAL Portal: Get artifact by ID",
+      "endpoint": "/api/oscal/artifacts/5b8704dc-8238-447e-a908-141042906503",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "OSCAL Portal: Import artifact",
+      "endpoint": "/api/oscal/import",
+      "method": "POST",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "OSCAL Portal: Validate artifact",
+      "endpoint": "/api/oscal/validate",
+      "method": "POST",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "OSCAL Portal: List POA&M items",
+      "endpoint": "/api/oscal/poam",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "OSCAL Portal: List POA&M by artifact",
+      "endpoint": "/api/oscal/poam?artifact_id=5b8704dc-8238-447e-a908-141042906503",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "OSCAL Portal: Create POA&M from finding",
+      "endpoint": "/api/oscal/poam/from-finding",
+      "method": "POST",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "OSCAL Portal: Export artifact as JSON",
+      "endpoint": "/api/oscal/export/5b8704dc-8238-447e-a908-141042906503?format=json",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "OSCAL Portal: Get artifact history",
+      "endpoint": "/api/oscal/history/5b8704dc-8238-447e-a908-141042906503",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "OSCAL Portal: Get blockchain proof",
+      "endpoint": "/api/oscal/proofs/5b8704dc-8238-447e-a908-141042906503",
+      "method": "GET",
+      "status": 404,
+      "success": "✗ FAIL"
+    },
+    {
+      "test": "OSCAL Portal: Generate share link",
+      "endpoint": "/api/oscal/share/5b8704dc-8238-447e-a908-141042906503?expiry_hours=24",
+      "method": "POST",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Control Eval: Get control catalog",
+      "endpoint": "/api/controls/catalog",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Control Eval: Get HIGH baseline catalog",
+      "endpoint": "/api/controls/catalog?baseline=HIGH",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Control Eval: Get AC family controls",
+      "endpoint": "/api/controls/catalog?family=AC",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Control Eval: Get catalog summary",
+      "endpoint": "/api/controls/catalog/summary",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Control Eval: Get AC-2 detail",
+      "endpoint": "/api/controls/catalog/AC-2",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Control Eval: Get control families",
+      "endpoint": "/api/controls/families",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    },
+    {
+      "test": "Control Eval: Evaluate assessment",
+      "endpoint": "/api/controls/evaluate/c2d73df9-63b1-4b82-a4b7-715e123958ab?baseline=MODERATE",
+      "method": "POST",
+      "status": 500,
+      "success": "✗ FAIL"
+    },
+    {
+      "test": "Control Eval: Get evaluation results",
+      "endpoint": "/api/controls/evaluation/c2d73df9-63b1-4b82-a4b7-715e123958ab",
+      "method": "GET",
+      "status": 404,
+      "success": "✗ FAIL"
+    },
+    {
+      "test": "Control Eval: Get results by status",
+      "endpoint": "/api/controls/evaluation/c2d73df9-63b1-4b82-a4b7-715e123958ab?group_by=status",
+      "method": "GET",
+      "status": 404,
+      "success": "✗ FAIL"
+    },
+    {
+      "test": "Control Eval: Get gap analysis",
+      "endpoint": "/api/controls/gap-analysis/c2d73df9-63b1-4b82-a4b7-715e123958ab",
+      "method": "GET",
+      "status": 404,
+      "success": "✗ FAIL"
+    },
+    {
+      "test": "Control Eval: Get gap by family",
+      "endpoint": "/api/controls/gap-analysis/c2d73df9-63b1-4b82-a4b7-715e123958ab/by-family",
+      "method": "GET",
+      "status": 404,
+      "success": "✗ FAIL"
+    },
+    {
+      "test": "Health check endpoint",
+      "endpoint": "/",
+      "method": "GET",
+      "status": 200,
+      "success": "✓ PASS"
+    }
+  ]
+}

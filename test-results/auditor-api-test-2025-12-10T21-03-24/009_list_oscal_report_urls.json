@@ -1,0 +1,67 @@
+{
+  "test_number": 9,
+  "test_name": "List OSCAL report URLs",
+  "endpoint": "/api/v1/verification/reports/cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:04:39.732Z",
+  "response": {
+    "artifact_hash": "cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087",
+    "bundle": {
+      "directory_cid": "QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz",
+      "directory_url": "https://gateway.pinata.cloud/ipfs/QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz",
+      "component_definition": "https://gateway.pinata.cloud/ipfs/QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz/component-definition.json",
+      "assessment_plan": "https://gateway.pinata.cloud/ipfs/QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz/assessment-plan.json",
+      "assessment_results": "https://gateway.pinata.cloud/ipfs/QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz/assessment-results.json",
+      "poam": "https://gateway.pinata.cloud/ipfs/QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz/poam.json"
+    },
+    "verified": {
+      "directory_cid": "QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD",
+      "directory_url": "https://gateway.pinata.cloud/ipfs/QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD",
+      "component_definition": "https://gateway.pinata.cloud/ipfs/QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD/component-definition.json",
+      "assessment_plan": "https://gateway.pinata.cloud/ipfs/QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD/assessment-plan.json",
+      "assessment_results": "https://gateway.pinata.cloud/ipfs/QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD/assessment-results.json",
+      "poam": "https://gateway.pinata.cloud/ipfs/QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD/poam.json"
+    },
+    "initial": {
+      "directory_cid": "QmchRo1KJJ6PiQss1H8eY2HwrNAJcY6yZbfVkoZXmMEW3J",
+      "directory_url": "https://gateway.pinata.cloud/ipfs/QmchRo1KJJ6PiQss1H8eY2HwrNAJcY6yZbfVkoZXmMEW3J",
+      "component_definition": "https://gateway.pinata.cloud/ipfs/QmchRo1KJJ6PiQss1H8eY2HwrNAJcY6yZbfVkoZXmMEW3J/component-definition.json",
+      "assessment_plan": "https://gateway.pinata.cloud/ipfs/QmchRo1KJJ6PiQss1H8eY2HwrNAJcY6yZbfVkoZXmMEW3J/assessment-plan.json",
+      "assessment_results": "https://gateway.pinata.cloud/ipfs/QmchRo1KJJ6PiQss1H8eY2HwrNAJcY6yZbfVkoZXmMEW3J/assessment-results.json",
+      "poam": "https://gateway.pinata.cloud/ipfs/QmchRo1KJJ6PiQss1H8eY2HwrNAJcY6yZbfVkoZXmMEW3J/poam.json"
+    },
+    "ipfs": {
+      "initial": {
+        "ipfs_cid": "QmchRo1KJJ6PiQss1H8eY2HwrNAJcY6yZbfVkoZXmMEW3J",
+        "ipfs_url": "https://gateway.pinata.cloud/ipfs/QmchRo1KJJ6PiQss1H8eY2HwrNAJcY6yZbfVkoZXmMEW3J",
+        "ipfs_provider": "pinata",
+        "ipfs_mock": false,
+        "pin_size": 386,
+        "pin_timestamp": "2025-12-10T21:04:08.577Z"
+      },
+      "verified": {
+        "ipfs_cid": "QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD",
+        "ipfs_url": "https://gateway.pinata.cloud/ipfs/QmXAzNhT7w6jYSGG2Ng4Mm42JccBVcK3Yk6ziGpAzpJokD",
+        "ipfs_provider": "pinata",
+        "ipfs_mock": false,
+        "pin_size": 5221,
+        "pin_timestamp": "2025-12-10T21:04:11.330Z"
+      },
+      "bundle": {
+        "directory_cid": "QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz",
+        "directory_url": "https://gateway.pinata.cloud/ipfs/QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz",
+        "component_definition": "https://gateway.pinata.cloud/ipfs/QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz/component-definition.json",
+        "system_security_plan": "https://gateway.pinata.cloud/ipfs/QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz/system-security-plan.json",
+        "assessment_plan": "https://gateway.pinata.cloud/ipfs/QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz/assessment-plan.json",
+        "assessment_results": "https://gateway.pinata.cloud/ipfs/QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz/assessment-results.json",
+        "poam": "https://gateway.pinata.cloud/ipfs/QmQDuskHQz1EiwUhR262cui7UWjcBb868n4SjYwYupjdvz/poam.json",
+        "ipfs_provider": "pinata",
+        "ipfs_mock": false,
+        "pin_size": 50808,
+        "pin_timestamp": "2025-12-10T21:04:10.279Z"
+      }
+    }
+  }
+}

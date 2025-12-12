@@ -1,0 +1,12 @@
+{
+  "test_number": 43,
+  "test_name": "Chain: Get registry box CID",
+  "endpoint": "/api/v1/chain/registry/box-cid?artifact_hash=cca284c689e1b36c7702bcd951dbb0c389b63cda5f0a04df2aa2a8dd4ac34087&app_id=744253114",
+  "method": "GET",
+  "status": 404,
+  "success": false,
+  "timestamp": "2025-12-10T21:06:16.364Z",
+  "response": {
+    "detail": "Box not found or empty for this artifact hash"
+  }
+}

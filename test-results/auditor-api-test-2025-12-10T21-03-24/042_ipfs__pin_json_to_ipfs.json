@@ -1,0 +1,17 @@
+{
+  "test_number": 42,
+  "test_name": "IPFS: Pin JSON to IPFS",
+  "endpoint": "/api/v1/ipfs/pin-json",
+  "method": "POST",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:06:16.022Z",
+  "response": {
+    "ipfs_cid": "Qma2gxRBHMAVuhni2QthYkmdarHPvQgC9oXDquiZ4TMzkT",
+    "ipfs_url": "https://gateway.pinata.cloud/ipfs/Qma2gxRBHMAVuhni2QthYkmdarHPvQgC9oXDquiZ4TMzkT",
+    "ipfs_provider": "pinata",
+    "ipfs_mock": false,
+    "pin_size": 60,
+    "pin_timestamp": "2025-12-10T21:06:15.629Z"
+  }
+}

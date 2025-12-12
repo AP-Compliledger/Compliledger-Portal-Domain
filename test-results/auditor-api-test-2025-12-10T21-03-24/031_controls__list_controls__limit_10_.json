@@ -1,0 +1,74 @@
+{
+  "test_number": 31,
+  "test_name": "Controls: List controls (limit 10)",
+  "endpoint": "/api/v1/controls?limit=10",
+  "method": "GET",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:05:48.302Z",
+  "response": {
+    "items": [
+      {
+        "id": "PO.1.1",
+        "title": "Create SBOMs",
+        "category": "Produce",
+        "criticality": "high"
+      },
+      {
+        "id": "PO.1.3",
+        "title": "Document Provenance",
+        "category": "Produce",
+        "criticality": "medium"
+      },
+      {
+        "id": "PO.3.1",
+        "title": "Sign Software",
+        "category": "Produce",
+        "criticality": "high"
+      },
+      {
+        "id": "PO.3.2",
+        "title": "Archive Software",
+        "category": "Produce",
+        "criticality": "medium"
+      },
+      {
+        "id": "PO.5.1",
+        "title": "Document Security Features",
+        "category": "Produce",
+        "criticality": "medium"
+      },
+      {
+        "id": "PO.5.2",
+        "title": "Establish Vulnerability Process",
+        "category": "Produce",
+        "criticality": "high"
+      },
+      {
+        "id": "PS.1.1",
+        "title": "Vulnerability Response",
+        "category": "Protect",
+        "criticality": "high"
+      },
+      {
+        "id": "PS.2.1",
+        "title": "Analyze Vulnerabilities",
+        "category": "Protect",
+        "criticality": "high"
+      },
+      {
+        "id": "PS.3.1",
+        "title": "Release Remediation",
+        "category": "Protect",
+        "criticality": "high"
+      },
+      {
+        "id": "PW.1.1",
+        "title": "Document Security Requirements",
+        "category": "Prepare",
+        "criticality": "high"
+      }
+    ],
+    "total": 10
+  }
+}

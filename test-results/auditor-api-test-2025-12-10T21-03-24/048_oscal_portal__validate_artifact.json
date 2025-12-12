@@ -1,0 +1,15 @@
+{
+  "test_number": 48,
+  "test_name": "OSCAL Portal: Validate artifact",
+  "endpoint": "/api/oscal/validate",
+  "method": "POST",
+  "status": 200,
+  "success": true,
+  "timestamp": "2025-12-10T21:06:16.907Z",
+  "response": {
+    "valid": true,
+    "model_type": "component-definition",
+    "errors": null,
+    "message": "Validation passed"
+  }
+}
