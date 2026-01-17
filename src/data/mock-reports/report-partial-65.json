@@ -1,0 +1,519 @@
+{
+  "reportType": "REGULATORY_COMPLIANCE_ASSESSMENT",
+  "reportVersion": "2.0",
+  "reportId": "RPT-SP-65-004",
+  "classification": "PARTIAL_SECURITY_CONCERNS",
+  "generatedAt": "2026-01-18T00:00:00.000Z",
+  "overall": {
+    "status": "PARTIAL",
+    "score": 65,
+    "grade": "D",
+    "summary": "The artifact demonstrates significant compliance gaps with multiple security concerns identified. Two control failures require immediate remediation. Overall risk level elevated requiring comprehensive remediation plan.",
+    "riskLevel": "HIGH",
+    "compliancePercentage": 65
+  },
+  "regulation": {
+    "code": "REG-SP",
+    "displayName": "SEC Regulation S-P (Safeguards Rule)",
+    "version": "17 CFR 248.30",
+    "effectiveDate": "2023-12-01",
+    "description": "Privacy of Consumer Financial Information - Requires financial institutions to implement administrative, technical, and physical safeguards to protect consumer information."
+  },
+  "breakdown": {
+    "total": 12,
+    "pass": 6,
+    "fail": 2,
+    "manual": 4,
+    "notApplicable": 0
+  },
+  "controls": [
+    {
+      "controlId": "SEC-REG-SP-GOVERNANCE",
+      "title": "Information Security Governance",
+      "domain": "Governance",
+      "severity": "HIGH",
+      "automation": "MANUAL",
+      "status": "PASS",
+      "score": 100,
+      "rationale": "Basic governance structure with ownership detected.",
+      "evidenceRefs": ["EV-GOV-001"],
+      "technicalDetails": {
+        "patternsDetected": ["Ownable"],
+        "confidence": 0.82
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-NPI-INVENTORY",
+      "title": "Data Classification & NPI Identification",
+      "domain": "Data Management",
+      "severity": "HIGH",
+      "automation": "MANUAL",
+      "status": "MANUAL",
+      "score": 50,
+      "rationale": "Data structures present but NPI classification unclear. Requires documentation review.",
+      "evidenceRefs": [],
+      "manualVerification": {
+        "required": true,
+        "checklistItems": [
+          "Identify all data types stored",
+          "Classify sensitive vs non-sensitive",
+          "Document NPI handling"
+        ]
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-ACCESS-CONTROL",
+      "title": "Access Control & Least Privilege",
+      "domain": "Access",
+      "severity": "HIGH",
+      "automation": "AUTOMATED",
+      "status": "FAIL",
+      "score": 0,
+      "rationale": "Critical access control vulnerabilities detected. Several privileged functions lack proper authorization checks. Potential for unauthorized access to sensitive operations.",
+      "evidenceRefs": ["EV-ACC-FAIL-001", "EV-ACC-FAIL-002"],
+      "technicalDetails": {
+        "patternsDetected": ["onlyOwner"],
+        "missingPatterns": ["role-based access", "multi-sig for critical ops"],
+        "accessModifiers": 3,
+        "unprotectedFunctions": 5,
+        "confidence": 0.94
+      },
+      "failureDetails": {
+        "severity": "HIGH",
+        "immediateAction": "Add access controls to unprotected privileged functions",
+        "riskExposure": "Unauthorized users could execute sensitive operations",
+        "affectedFunctions": [
+          "withdrawFunds()",
+          "updateConfig()",
+          "setOracle()",
+          "migrateData()",
+          "emergencyAction()"
+        ]
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-ENCRYPTION-AT-REST",
+      "title": "Encryption & Data Protection (at rest)",
+      "domain": "Data Protection",
+      "severity": "HIGH",
+      "automation": "MANUAL",
+      "status": "PASS",
+      "score": 100,
+      "rationale": "Hashing detected for stored data.",
+      "evidenceRefs": ["EV-ENC-001"],
+      "technicalDetails": {
+        "patternsDetected": ["keccak256"],
+        "confidence": 0.85
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-ENCRYPTION-IN-TRANSIT",
+      "title": "Encryption & Data Protection (in transit)",
+      "domain": "Data Protection",
+      "severity": "MEDIUM",
+      "automation": "MANUAL",
+      "status": "PASS",
+      "score": 100,
+      "rationale": "Blockchain provides transport encryption.",
+      "evidenceRefs": ["EV-ENC-002"]
+    },
+    {
+      "controlId": "SEC-REG-SP-SECURE-SDLC",
+      "title": "Secure Development & Dependency Risk Management",
+      "domain": "Secure Development",
+      "severity": "HIGH",
+      "automation": "AUTOMATED",
+      "status": "FAIL",
+      "score": 0,
+      "rationale": "High-severity vulnerabilities detected in dependencies. Critical CVE identified in imported library requiring immediate update.",
+      "evidenceRefs": ["EV-SDLC-FAIL-001"],
+      "technicalDetails": {
+        "vulnerabilityScan": {
+          "critical": 1,
+          "high": 2,
+          "medium": 4,
+          "low": 9
+        },
+        "dependenciesAnalyzed": 42,
+        "affectedDependencies": [
+          {
+            "name": "@openzeppelin/contracts",
+            "version": "4.3.0",
+            "vulnerability": "CVE-2023-XXXX",
+            "severity": "CRITICAL",
+            "fixedVersion": "4.9.0"
+          },
+          {
+            "name": "solmate",
+            "version": "6.1.0",
+            "vulnerability": "CVE-2023-YYYY",
+            "severity": "HIGH",
+            "fixedVersion": "6.7.0"
+          }
+        ],
+        "confidence": 0.97
+      },
+      "failureDetails": {
+        "severity": "CRITICAL",
+        "immediateAction": "Update vulnerable dependencies immediately",
+        "riskExposure": "Known exploits available for detected vulnerabilities"
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-VENDOR-RISK",
+      "title": "Vendor & Third-Party Risk Management",
+      "domain": "Third Parties",
+      "severity": "MEDIUM",
+      "automation": "MANUAL",
+      "status": "MANUAL",
+      "score": 50,
+      "rationale": "Multiple external integrations requiring vendor assessment.",
+      "evidenceRefs": ["EV-VENDOR-001"],
+      "technicalDetails": {
+        "thirdPartyIntegrations": ["Oracle Provider", "Bridge Contract", "External API"],
+        "verificationRequired": true
+      },
+      "manualVerification": {
+        "required": true,
+        "checklistItems": [
+          "Obtain security audits for all vendors",
+          "Review oracle manipulation risks",
+          "Assess bridge security model"
+        ]
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-LOGGING",
+      "title": "Logging, Monitoring & Audit Trails",
+      "domain": "Monitoring",
+      "severity": "HIGH",
+      "automation": "AUTOMATED",
+      "status": "PASS",
+      "score": 100,
+      "rationale": "Events emitted for major operations.",
+      "evidenceRefs": ["EV-LOG-001"],
+      "technicalDetails": {
+        "eventsDetected": 10,
+        "criticalFunctionsWithEvents": "75%",
+        "confidence": 0.84
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-INCIDENT-RESPONSE",
+      "title": "Incident Response & Breach Handling",
+      "domain": "Incident Response",
+      "severity": "MEDIUM",
+      "automation": "MANUAL",
+      "status": "PASS",
+      "score": 100,
+      "rationale": "Emergency pause mechanism available.",
+      "evidenceRefs": ["EV-IR-001"],
+      "technicalDetails": {
+        "patternsDetected": ["Pausable", "emergencyWithdraw"],
+        "pauseMechanismPresent": true
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-RETENTION",
+      "title": "Data Retention & Secure Disposal",
+      "domain": "Data Lifecycle",
+      "severity": "MEDIUM",
+      "automation": "MANUAL",
+      "status": "MANUAL",
+      "score": 50,
+      "rationale": "Data retention policies not documented.",
+      "evidenceRefs": [],
+      "manualVerification": {
+        "required": true,
+        "checklistItems": [
+          "Document retention requirements",
+          "Define disposal procedures"
+        ]
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-PHYSICAL",
+      "title": "Physical Security Safeguards",
+      "domain": "Physical Security",
+      "severity": "LOW",
+      "automation": "MANUAL",
+      "status": "MANUAL",
+      "score": 50,
+      "rationale": "Outside artifact scope. Manual verification required.",
+      "evidenceRefs": [],
+      "manualVerification": {
+        "required": true,
+        "checklistItems": [
+          "Verify infrastructure physical security"
+        ]
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-RISK-REVIEW",
+      "title": "Risk Assessment & Program Review",
+      "domain": "Assurance",
+      "severity": "MEDIUM",
+      "automation": "MANUAL",
+      "status": "PASS",
+      "score": 100,
+      "rationale": "Upgrade patterns suggest ongoing review process.",
+      "evidenceRefs": ["EV-RISK-001"],
+      "technicalDetails": {
+        "upgradePatternDetected": true
+      }
+    }
+  ],
+  "findings": [
+    {
+      "findingId": "F-65-001",
+      "severity": "HIGH",
+      "title": "Access Control Vulnerabilities Detected",
+      "regulationCode": "REG-SP",
+      "mappedControlId": "SEC-REG-SP-ACCESS-CONTROL",
+      "status": "OPEN",
+      "summary": "Multiple privileged functions lack proper authorization checks, allowing potential unauthorized access to sensitive operations.",
+      "description": "Security analysis identified 5 functions that perform privileged operations without adequate access control verification. These functions could be called by any address, potentially allowing unauthorized users to withdraw funds, modify critical configurations, or execute emergency actions. This represents a significant security risk and regulatory compliance failure.",
+      "impact": "HIGH",
+      "likelihood": "HIGH",
+      "affectedComponents": [
+        "withdrawFunds() - No access modifier",
+        "updateConfig() - Missing role check",
+        "setOracle() - Public visibility",
+        "migrateData() - Unprotected",
+        "emergencyAction() - No authorization"
+      ],
+      "recommendation": {
+        "shortFix": "Add onlyOwner or role-based modifiers to all privileged functions.",
+        "priority": "CRITICAL",
+        "effort": "4-8 hours",
+        "steps": [
+          "Audit all public/external functions for privilege requirements",
+          "Implement AccessControl or Ownable pattern consistently",
+          "Add onlyOwner modifier to withdrawFunds()",
+          "Create OPERATOR_ROLE for updateConfig() and setOracle()",
+          "Restrict migrateData() to admin role with timelock",
+          "Add multi-sig requirement for emergencyAction()",
+          "Write unit tests for all access control scenarios",
+          "Conduct security review before deployment"
+        ]
+      },
+      "evidenceRefs": ["EV-ACC-FAIL-001", "EV-ACC-FAIL-002"],
+      "remediationDeadline": "7 days",
+      "assignedTo": "Security Team",
+      "complianceMapping": {
+        "regulation": "17 CFR 248.30(a)(1)",
+        "requirement": "Access controls for customer information"
+      }
+    },
+    {
+      "findingId": "F-65-002",
+      "severity": "CRITICAL",
+      "title": "Critical Dependency Vulnerabilities",
+      "regulationCode": "REG-SP",
+      "mappedControlId": "SEC-REG-SP-SECURE-SDLC",
+      "status": "OPEN",
+      "summary": "Dependencies contain critical and high-severity vulnerabilities with known exploits available.",
+      "description": "Automated vulnerability scanning detected a critical CVE in @openzeppelin/contracts v4.3.0 and a high-severity vulnerability in solmate v6.1.0. These vulnerabilities have public exploits available and must be patched immediately to prevent potential security breaches.",
+      "impact": "CRITICAL",
+      "likelihood": "HIGH",
+      "affectedComponents": [
+        "@openzeppelin/contracts@4.3.0 - CVE-2023-XXXX (CRITICAL)",
+        "solmate@6.1.0 - CVE-2023-YYYY (HIGH)"
+      ],
+      "recommendation": {
+        "shortFix": "Update all vulnerable dependencies to patched versions immediately.",
+        "priority": "CRITICAL",
+        "effort": "2-4 hours",
+        "steps": [
+          "Update @openzeppelin/contracts from 4.3.0 to 4.9.0 or later",
+          "Update solmate from 6.1.0 to 6.7.0 or later",
+          "Review changelog for breaking changes",
+          "Update any affected import statements",
+          "Run full test suite to verify compatibility",
+          "Regenerate SBOM with updated dependencies",
+          "Document vulnerability remediation in security log",
+          "Schedule regular dependency audits"
+        ]
+      },
+      "evidenceRefs": ["EV-SDLC-FAIL-001"],
+      "remediationDeadline": "48 hours",
+      "assignedTo": "Development Team",
+      "complianceMapping": {
+        "regulation": "17 CFR 248.30(a)(2)",
+        "requirement": "Protect against anticipated threats"
+      },
+      "cveDetails": [
+        {
+          "cveId": "CVE-2023-XXXX",
+          "severity": "CRITICAL",
+          "cvssScore": 9.8,
+          "description": "Reentrancy vulnerability in token transfer hooks",
+          "exploitAvailable": true
+        },
+        {
+          "cveId": "CVE-2023-YYYY",
+          "severity": "HIGH",
+          "cvssScore": 7.5,
+          "description": "Integer overflow in balance calculation",
+          "exploitAvailable": true
+        }
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "evidenceId": "EV-GOV-001",
+      "type": "CODE_ANALYSIS",
+      "title": "Governance Detection",
+      "description": "Basic ownership pattern identified",
+      "artifactHash": "{{ARTIFACT_HASH}}",
+      "createdAt": "2026-01-18T00:00:00.000Z"
+    },
+    {
+      "evidenceId": "EV-ACC-FAIL-001",
+      "type": "SECURITY_VULNERABILITY",
+      "title": "Unprotected Privileged Functions",
+      "description": "5 functions with privileged operations lack access controls",
+      "artifactHash": "{{ARTIFACT_HASH}}",
+      "createdAt": "2026-01-18T00:00:00.000Z",
+      "details": {
+        "severity": "HIGH",
+        "functions": ["withdrawFunds", "updateConfig", "setOracle", "migrateData", "emergencyAction"],
+        "codeLines": "78, 95, 112, 145, 178"
+      }
+    },
+    {
+      "evidenceId": "EV-ACC-FAIL-002",
+      "type": "ACCESS_CONTROL_GAP",
+      "title": "Missing Role Definitions",
+      "description": "No role-based access control implementation found",
+      "artifactHash": "{{ARTIFACT_HASH}}",
+      "createdAt": "2026-01-18T00:00:00.000Z"
+    },
+    {
+      "evidenceId": "EV-SDLC-FAIL-001",
+      "type": "VULNERABILITY_SCAN",
+      "title": "Critical Dependency Vulnerabilities",
+      "description": "1 critical, 2 high severity CVEs detected in dependencies",
+      "artifactHash": "{{ARTIFACT_HASH}}",
+      "createdAt": "2026-01-18T00:00:00.000Z",
+      "details": {
+        "vulnerabilities": {
+          "critical": 1,
+          "high": 2,
+          "medium": 4,
+          "low": 9
+        },
+        "affectedPackages": ["@openzeppelin/contracts@4.3.0", "solmate@6.1.0"]
+      }
+    },
+    {
+      "evidenceId": "EV-LOG-001",
+      "type": "EVENT_AUDIT",
+      "title": "Event Emission Analysis",
+      "description": "10 events detected covering 75% of critical functions",
+      "artifactHash": "{{ARTIFACT_HASH}}",
+      "createdAt": "2026-01-18T00:00:00.000Z"
+    }
+  ],
+  "redFlags": [
+    {
+      "redFlagId": "RF-65-001",
+      "type": "PRIVILEGE_ESCALATION_RISK",
+      "severity": "HIGH",
+      "status": "OPEN",
+      "detectedAt": "2026-01-18T00:00:00.000Z",
+      "description": "Unprotected privileged functions could allow unauthorized users to escalate privileges and execute administrative operations without proper authorization.",
+      "mappedControls": ["SEC-REG-SP-ACCESS-CONTROL"],
+      "recommendedActions": [
+        "Immediately add access modifiers to all privileged functions",
+        "Implement role-based access control",
+        "Conduct privilege escalation testing",
+        "Review all function visibility settings"
+      ],
+      "riskScore": 8.5,
+      "exploitability": "HIGH"
+    }
+  ],
+  "recommendations": [
+    {
+      "id": "REC-001",
+      "priority": "CRITICAL",
+      "title": "Patch Vulnerable Dependencies",
+      "description": "Update dependencies with known CVEs immediately.",
+      "effort": "2-4 hours",
+      "category": "SECURITY",
+      "deadline": "48 hours",
+      "steps": [
+        "Update @openzeppelin/contracts to 4.9.0+",
+        "Update solmate to 6.7.0+",
+        "Run full test suite"
+      ]
+    },
+    {
+      "id": "REC-002",
+      "priority": "CRITICAL",
+      "title": "Fix Access Control Vulnerabilities",
+      "description": "Add proper authorization to all privileged functions.",
+      "effort": "4-8 hours",
+      "category": "SECURITY",
+      "deadline": "7 days",
+      "steps": [
+        "Implement AccessControl pattern",
+        "Add modifiers to 5 unprotected functions",
+        "Write access control tests"
+      ]
+    },
+    {
+      "id": "REC-003",
+      "priority": "MEDIUM",
+      "title": "Complete Manual Verifications",
+      "description": "Four controls require manual review.",
+      "effort": "6-8 hours",
+      "category": "VERIFICATION",
+      "steps": [
+        "Document NPI classification",
+        "Verify vendor security",
+        "Document retention policies"
+      ]
+    }
+  ],
+  "remediationPlan": {
+    "totalItems": 2,
+    "criticalItems": 2,
+    "highItems": 0,
+    "estimatedEffort": "6-12 hours",
+    "suggestedTimeline": "7 days",
+    "phases": [
+      {
+        "phase": 1,
+        "name": "Critical Fixes (48 hours)",
+        "duration": "2 days",
+        "items": ["Update vulnerable dependencies"],
+        "priority": "CRITICAL"
+      },
+      {
+        "phase": 2,
+        "name": "Security Hardening (1 week)",
+        "duration": "5 days",
+        "items": ["Implement access controls", "Security testing"],
+        "priority": "HIGH"
+      },
+      {
+        "phase": 3,
+        "name": "Documentation & Verification",
+        "duration": "1 week",
+        "items": ["Manual verifications", "Compliance documentation"],
+        "priority": "MEDIUM"
+      }
+    ]
+  },
+  "metadata": {
+    "assessmentDuration": "9.1 seconds",
+    "artifactType": "smart_contract",
+    "analysisEngine": "RegSync Compliance Engine v2.0",
+    "checksPerformed": 145,
+    "patternsAnalyzed": 82,
+    "linesOfCode": 1034
+  }
+}

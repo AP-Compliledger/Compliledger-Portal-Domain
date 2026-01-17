@@ -13,6 +13,7 @@ import Pay from "./pages/Pay";
 import PaySuccess from "./pages/PaySuccess";
 import PayCancel from "./pages/PayCancel";
 import NotFound from "./pages/NotFound";
+import RegulationsPortal from "./pages/RegulationsPortal";
 // Users page removed from navigation and routing
 // import AuthGate from "@/components/AuthGate";
 import PrivySync from "@/components/PrivySync";
@@ -96,6 +97,7 @@ const App = () => (
             {/* Payment routes hidden */}
             <Route path="/company/*" element={<CompanyWorkspace />} />
             <Route path="/auditor" element={<AuditorPortal />} />
+            <Route path="/regulations" element={<RegulationsPortal />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

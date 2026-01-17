@@ -1,0 +1,377 @@
+{
+  "reportType": "REGULATORY_COMPLIANCE_ASSESSMENT",
+  "reportVersion": "2.0",
+  "reportId": "RPT-SP-85-002",
+  "classification": "GOOD_WITH_RECOMMENDATIONS",
+  "generatedAt": "2026-01-18T00:00:00.000Z",
+  "overall": {
+    "status": "PASS",
+    "score": 85,
+    "grade": "B+",
+    "summary": "The artifact demonstrates good compliance posture with room for improvement. Low-severity findings identified that should be addressed to strengthen overall security.",
+    "riskLevel": "LOW_MODERATE",
+    "compliancePercentage": 85
+  },
+  "regulation": {
+    "code": "REG-SP",
+    "displayName": "SEC Regulation S-P (Safeguards Rule)",
+    "version": "17 CFR 248.30",
+    "effectiveDate": "2023-12-01",
+    "description": "Privacy of Consumer Financial Information - Requires financial institutions to implement administrative, technical, and physical safeguards to protect consumer information."
+  },
+  "breakdown": {
+    "total": 12,
+    "pass": 8,
+    "fail": 0,
+    "manual": 4,
+    "notApplicable": 0
+  },
+  "controls": [
+    {
+      "controlId": "SEC-REG-SP-GOVERNANCE",
+      "title": "Information Security Governance",
+      "domain": "Governance",
+      "severity": "HIGH",
+      "automation": "MANUAL",
+      "status": "PASS",
+      "score": 100,
+      "rationale": "Governance structure detected with ownership patterns. Administrative hierarchy properly implemented.",
+      "evidenceRefs": ["EV-GOV-001"],
+      "technicalDetails": {
+        "patternsDetected": ["Ownable", "admin modifier"],
+        "confidence": 0.91,
+        "lastVerified": "2026-01-18T00:00:00.000Z"
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-NPI-INVENTORY",
+      "title": "Data Classification & NPI Identification",
+      "domain": "Data Management",
+      "severity": "HIGH",
+      "automation": "MANUAL",
+      "status": "PASS",
+      "score": 100,
+      "rationale": "Data structures show classification between public and private information. Mapping visibility properly configured.",
+      "evidenceRefs": ["EV-DATA-001"],
+      "technicalDetails": {
+        "patternsDetected": ["private mapping", "internal variables"],
+        "confidence": 0.88,
+        "lastVerified": "2026-01-18T00:00:00.000Z"
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-ACCESS-CONTROL",
+      "title": "Access Control & Least Privilege",
+      "domain": "Access",
+      "severity": "HIGH",
+      "automation": "AUTOMATED",
+      "status": "PASS",
+      "score": 100,
+      "rationale": "Access control mechanisms in place. Role-based patterns detected with proper privilege separation.",
+      "evidenceRefs": ["EV-ACC-001", "EV-ACC-002"],
+      "technicalDetails": {
+        "patternsDetected": ["onlyOwner", "require(msg.sender)"],
+        "accessModifiers": 12,
+        "confidence": 0.94,
+        "lastVerified": "2026-01-18T00:00:00.000Z"
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-ENCRYPTION-AT-REST",
+      "title": "Encryption & Data Protection (at rest)",
+      "domain": "Data Protection",
+      "severity": "HIGH",
+      "automation": "MANUAL",
+      "status": "PASS",
+      "score": 100,
+      "rationale": "Hashing mechanisms detected for sensitive data storage. Commitment patterns indicate proper data protection.",
+      "evidenceRefs": ["EV-ENC-001"],
+      "technicalDetails": {
+        "patternsDetected": ["keccak256", "sha256"],
+        "confidence": 0.89,
+        "lastVerified": "2026-01-18T00:00:00.000Z"
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-ENCRYPTION-IN-TRANSIT",
+      "title": "Encryption & Data Protection (in transit)",
+      "domain": "Data Protection",
+      "severity": "MEDIUM",
+      "automation": "MANUAL",
+      "status": "PASS",
+      "score": 100,
+      "rationale": "Blockchain inherent encryption for transport. No insecure external calls detected.",
+      "evidenceRefs": ["EV-ENC-002"],
+      "technicalDetails": {
+        "patternsDetected": ["secure transport"],
+        "confidence": 0.85,
+        "lastVerified": "2026-01-18T00:00:00.000Z"
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-SECURE-SDLC",
+      "title": "Secure Development & Dependency Risk Management",
+      "domain": "Secure Development",
+      "severity": "HIGH",
+      "automation": "AUTOMATED",
+      "status": "MANUAL",
+      "score": 50,
+      "rationale": "Development patterns appear secure but dependency audit documentation incomplete. Manual verification recommended.",
+      "evidenceRefs": ["EV-SDLC-001"],
+      "technicalDetails": {
+        "vulnerabilityScan": {
+          "critical": 0,
+          "high": 0,
+          "medium": 2,
+          "low": 5
+        },
+        "dependenciesAnalyzed": 34,
+        "confidence": 0.76
+      },
+      "manualVerification": {
+        "required": true,
+        "checklistItems": [
+          "Review dependency update schedule",
+          "Verify SBOM completeness",
+          "Confirm security testing in CI/CD"
+        ]
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-VENDOR-RISK",
+      "title": "Vendor & Third-Party Risk Management",
+      "domain": "Third Parties",
+      "severity": "MEDIUM",
+      "automation": "MANUAL",
+      "status": "MANUAL",
+      "score": 50,
+      "rationale": "Oracle integration detected. Third-party risk assessment documentation should be verified.",
+      "evidenceRefs": ["EV-VENDOR-001"],
+      "technicalDetails": {
+        "thirdPartyIntegrations": ["Price Oracle", "External API"],
+        "verificationRequired": true,
+        "confidence": 0.70
+      },
+      "manualVerification": {
+        "required": true,
+        "checklistItems": [
+          "Verify oracle provider security audit",
+          "Review external API security controls",
+          "Confirm vendor incident notification procedures"
+        ]
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-LOGGING",
+      "title": "Logging, Monitoring & Audit Trails",
+      "domain": "Monitoring",
+      "severity": "HIGH",
+      "automation": "AUTOMATED",
+      "status": "PASS",
+      "score": 100,
+      "rationale": "Event emissions detected for key operations. Audit trail capability present.",
+      "evidenceRefs": ["EV-LOG-001", "EV-LOG-002"],
+      "technicalDetails": {
+        "eventsDetected": 18,
+        "criticalFunctionsWithEvents": "95%",
+        "confidence": 0.92,
+        "lastVerified": "2026-01-18T00:00:00.000Z"
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-INCIDENT-RESPONSE",
+      "title": "Incident Response & Breach Handling",
+      "domain": "Incident Response",
+      "severity": "MEDIUM",
+      "automation": "MANUAL",
+      "status": "PASS",
+      "score": 100,
+      "rationale": "Pause mechanism detected allowing for incident response. Emergency functions available.",
+      "evidenceRefs": ["EV-IR-001"],
+      "technicalDetails": {
+        "patternsDetected": ["Pausable", "pause()", "unpause()"],
+        "pauseMechanismPresent": true,
+        "confidence": 0.90,
+        "lastVerified": "2026-01-18T00:00:00.000Z"
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-RETENTION",
+      "title": "Data Retention & Secure Disposal",
+      "domain": "Data Lifecycle",
+      "severity": "MEDIUM",
+      "automation": "MANUAL",
+      "status": "MANUAL",
+      "score": 50,
+      "rationale": "On-chain data immutable. Off-chain data lifecycle management should be documented.",
+      "evidenceRefs": [],
+      "technicalDetails": {
+        "immutableStorage": true,
+        "offChainHandling": "unknown"
+      },
+      "manualVerification": {
+        "required": true,
+        "checklistItems": [
+          "Document data retention policies",
+          "Verify off-chain data disposal procedures",
+          "Confirm backup data security"
+        ]
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-PHYSICAL",
+      "title": "Physical Security Safeguards",
+      "domain": "Physical Security",
+      "severity": "LOW",
+      "automation": "MANUAL",
+      "status": "MANUAL",
+      "score": 50,
+      "rationale": "Physical security outside scope of smart contract analysis. Infrastructure verification needed.",
+      "evidenceRefs": [],
+      "technicalDetails": {
+        "applicable": false,
+        "reason": "Decentralized infrastructure"
+      },
+      "manualVerification": {
+        "required": true,
+        "checklistItems": [
+          "Review key storage physical controls",
+          "Verify admin access physical security"
+        ]
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-RISK-REVIEW",
+      "title": "Risk Assessment & Program Review",
+      "domain": "Assurance",
+      "severity": "MEDIUM",
+      "automation": "MANUAL",
+      "status": "PASS",
+      "score": 100,
+      "rationale": "Version patterns and upgrade mechanisms indicate ongoing maintenance and review.",
+      "evidenceRefs": ["EV-RISK-001"],
+      "technicalDetails": {
+        "upgradePatternDetected": true,
+        "confidence": 0.84,
+        "lastVerified": "2026-01-18T00:00:00.000Z"
+      }
+    }
+  ],
+  "findings": [
+    {
+      "findingId": "F-85-001",
+      "severity": "LOW",
+      "title": "Documentation Enhancement Recommended",
+      "regulationCode": "REG-SP",
+      "mappedControlId": "SEC-REG-SP-SECURE-SDLC",
+      "status": "OPEN",
+      "summary": "Security documentation could be enhanced with more detailed dependency audit trails and SBOM management procedures.",
+      "description": "While the code itself demonstrates secure development practices, the supporting documentation for dependency management and security testing should be formalized to meet full compliance requirements.",
+      "impact": "LOW",
+      "likelihood": "LOW",
+      "recommendation": {
+        "shortFix": "Formalize dependency management and security testing documentation.",
+        "priority": "MEDIUM",
+        "effort": "4-8 hours",
+        "steps": [
+          "Create formal SBOM management procedure document",
+          "Document dependency update and review schedule",
+          "Implement automated dependency vulnerability scanning in CI/CD",
+          "Establish security testing checklist for releases",
+          "Archive security audit reports with timestamps"
+        ]
+      },
+      "evidenceRefs": ["EV-SDLC-001"],
+      "remediationDeadline": "30 days",
+      "assignedTo": "Security Team"
+    }
+  ],
+  "evidence": [
+    {
+      "evidenceId": "EV-GOV-001",
+      "type": "CODE_ANALYSIS",
+      "title": "Governance Pattern Detection",
+      "description": "Ownership and administrative patterns identified in contract structure",
+      "artifactHash": "{{ARTIFACT_HASH}}",
+      "createdAt": "2026-01-18T00:00:00.000Z"
+    },
+    {
+      "evidenceId": "EV-ACC-001",
+      "type": "ACCESS_CONTROL_AUDIT",
+      "title": "Access Modifier Analysis",
+      "description": "12 access control modifiers protecting critical functions",
+      "artifactHash": "{{ARTIFACT_HASH}}",
+      "createdAt": "2026-01-18T00:00:00.000Z"
+    },
+    {
+      "evidenceId": "EV-ACC-002",
+      "type": "ROLE_VERIFICATION",
+      "title": "Role Check Implementation",
+      "description": "Administrative functions properly gated with role checks",
+      "artifactHash": "{{ARTIFACT_HASH}}",
+      "createdAt": "2026-01-18T00:00:00.000Z"
+    },
+    {
+      "evidenceId": "EV-LOG-001",
+      "type": "EVENT_AUDIT",
+      "title": "Event Emission Analysis",
+      "description": "18 events covering critical state transitions",
+      "artifactHash": "{{ARTIFACT_HASH}}",
+      "createdAt": "2026-01-18T00:00:00.000Z"
+    },
+    {
+      "evidenceId": "EV-SDLC-001",
+      "type": "VULNERABILITY_SCAN",
+      "title": "Dependency Security Scan",
+      "description": "No critical vulnerabilities, 2 medium and 5 low findings in dependencies",
+      "artifactHash": "{{ARTIFACT_HASH}}",
+      "createdAt": "2026-01-18T00:00:00.000Z",
+      "details": {
+        "totalDependencies": 34,
+        "vulnerabilities": {
+          "critical": 0,
+          "high": 0,
+          "medium": 2,
+          "low": 5
+        }
+      }
+    }
+  ],
+  "redFlags": [],
+  "recommendations": [
+    {
+      "id": "REC-001",
+      "priority": "MEDIUM",
+      "title": "Formalize Security Documentation",
+      "description": "Create comprehensive security documentation for SDLC processes and dependency management.",
+      "effort": "4-8 hours",
+      "category": "DOCUMENTATION",
+      "steps": [
+        "Document dependency management procedures",
+        "Create SBOM generation and maintenance guide",
+        "Establish security testing checklist"
+      ]
+    },
+    {
+      "id": "REC-002",
+      "priority": "LOW",
+      "title": "Complete Manual Verification Items",
+      "description": "Four controls require manual verification for full compliance attestation.",
+      "effort": "4-6 hours",
+      "category": "VERIFICATION",
+      "steps": [
+        "Verify third-party vendor security assessments",
+        "Document data retention policies",
+        "Review physical security controls"
+      ]
+    }
+  ],
+  "metadata": {
+    "assessmentDuration": "7.8 seconds",
+    "artifactType": "smart_contract",
+    "analysisEngine": "RegSync Compliance Engine v2.0",
+    "checksPerformed": 142,
+    "patternsAnalyzed": 76,
+    "linesOfCode": 892
+  }
+}

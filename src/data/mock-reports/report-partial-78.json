@@ -1,0 +1,435 @@
+{
+  "reportType": "REGULATORY_COMPLIANCE_ASSESSMENT",
+  "reportVersion": "2.0",
+  "reportId": "RPT-SP-78-003",
+  "classification": "PARTIAL_MINOR_ISSUES",
+  "generatedAt": "2026-01-18T00:00:00.000Z",
+  "overall": {
+    "status": "PARTIAL",
+    "score": 78,
+    "grade": "C+",
+    "summary": "The artifact shows partial compliance with notable gaps requiring attention. One control failure identified along with several items requiring manual verification. Remediation recommended within 30 days.",
+    "riskLevel": "MODERATE",
+    "compliancePercentage": 78
+  },
+  "regulation": {
+    "code": "REG-SP",
+    "displayName": "SEC Regulation S-P (Safeguards Rule)",
+    "version": "17 CFR 248.30",
+    "effectiveDate": "2023-12-01",
+    "description": "Privacy of Consumer Financial Information - Requires financial institutions to implement administrative, technical, and physical safeguards to protect consumer information."
+  },
+  "breakdown": {
+    "total": 12,
+    "pass": 7,
+    "fail": 1,
+    "manual": 4,
+    "notApplicable": 0
+  },
+  "controls": [
+    {
+      "controlId": "SEC-REG-SP-GOVERNANCE",
+      "title": "Information Security Governance",
+      "domain": "Governance",
+      "severity": "HIGH",
+      "automation": "MANUAL",
+      "status": "PASS",
+      "score": 100,
+      "rationale": "Basic governance structure detected with ownership patterns.",
+      "evidenceRefs": ["EV-GOV-001"],
+      "technicalDetails": {
+        "patternsDetected": ["Ownable"],
+        "confidence": 0.85
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-NPI-INVENTORY",
+      "title": "Data Classification & NPI Identification",
+      "domain": "Data Management",
+      "severity": "HIGH",
+      "automation": "MANUAL",
+      "status": "MANUAL",
+      "score": 50,
+      "rationale": "Data structures present but classification scheme not fully evident. Manual review of data handling needed.",
+      "evidenceRefs": [],
+      "technicalDetails": {
+        "patternsDetected": ["mapping", "struct"],
+        "confidence": 0.65
+      },
+      "manualVerification": {
+        "required": true,
+        "checklistItems": [
+          "Review data classification scheme",
+          "Identify all NPI data fields",
+          "Document data flow diagrams"
+        ]
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-ACCESS-CONTROL",
+      "title": "Access Control & Least Privilege",
+      "domain": "Access",
+      "severity": "HIGH",
+      "automation": "AUTOMATED",
+      "status": "PASS",
+      "score": 100,
+      "rationale": "Access control modifiers present on critical functions.",
+      "evidenceRefs": ["EV-ACC-001"],
+      "technicalDetails": {
+        "patternsDetected": ["onlyOwner", "require(msg.sender)"],
+        "accessModifiers": 8,
+        "confidence": 0.88
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-ENCRYPTION-AT-REST",
+      "title": "Encryption & Data Protection (at rest)",
+      "domain": "Data Protection",
+      "severity": "HIGH",
+      "automation": "MANUAL",
+      "status": "FAIL",
+      "score": 0,
+      "rationale": "Sensitive data stored without hashing or encryption. Plain text storage of potentially sensitive information detected.",
+      "evidenceRefs": ["EV-ENC-FAIL-001"],
+      "technicalDetails": {
+        "patternsDetected": [],
+        "missingPatterns": ["keccak256 for sensitive data", "encryption scheme"],
+        "plainTextStorage": true,
+        "confidence": 0.92
+      },
+      "failureDetails": {
+        "severity": "HIGH",
+        "immediateAction": "Review and encrypt sensitive data fields",
+        "riskExposure": "Sensitive information may be exposed on-chain without protection"
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-ENCRYPTION-IN-TRANSIT",
+      "title": "Encryption & Data Protection (in transit)",
+      "domain": "Data Protection",
+      "severity": "MEDIUM",
+      "automation": "MANUAL",
+      "status": "PASS",
+      "score": 100,
+      "rationale": "Blockchain transport layer provides inherent encryption.",
+      "evidenceRefs": ["EV-ENC-002"],
+      "technicalDetails": {
+        "confidence": 0.82
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-SECURE-SDLC",
+      "title": "Secure Development & Dependency Risk Management",
+      "domain": "Secure Development",
+      "severity": "HIGH",
+      "automation": "AUTOMATED",
+      "status": "PASS",
+      "score": 100,
+      "rationale": "No high or critical vulnerabilities in dependencies. Code patterns indicate secure development.",
+      "evidenceRefs": ["EV-SDLC-001"],
+      "technicalDetails": {
+        "vulnerabilityScan": {
+          "critical": 0,
+          "high": 0,
+          "medium": 3,
+          "low": 8
+        },
+        "dependenciesAnalyzed": 28,
+        "confidence": 0.87
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-VENDOR-RISK",
+      "title": "Vendor & Third-Party Risk Management",
+      "domain": "Third Parties",
+      "severity": "MEDIUM",
+      "automation": "MANUAL",
+      "status": "MANUAL",
+      "score": 50,
+      "rationale": "External integrations detected. Vendor risk assessment documentation required.",
+      "evidenceRefs": ["EV-VENDOR-001"],
+      "technicalDetails": {
+        "thirdPartyIntegrations": ["External Oracle"],
+        "verificationRequired": true,
+        "confidence": 0.68
+      },
+      "manualVerification": {
+        "required": true,
+        "checklistItems": [
+          "Obtain vendor security certifications",
+          "Review oracle data integrity controls",
+          "Document vendor incident procedures"
+        ]
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-LOGGING",
+      "title": "Logging, Monitoring & Audit Trails",
+      "domain": "Monitoring",
+      "severity": "HIGH",
+      "automation": "AUTOMATED",
+      "status": "PASS",
+      "score": 100,
+      "rationale": "Event emissions present for state changes. Audit capability enabled.",
+      "evidenceRefs": ["EV-LOG-001"],
+      "technicalDetails": {
+        "eventsDetected": 12,
+        "criticalFunctionsWithEvents": "85%",
+        "confidence": 0.86
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-INCIDENT-RESPONSE",
+      "title": "Incident Response & Breach Handling",
+      "domain": "Incident Response",
+      "severity": "MEDIUM",
+      "automation": "MANUAL",
+      "status": "PASS",
+      "score": 100,
+      "rationale": "Pause functionality available for incident response.",
+      "evidenceRefs": ["EV-IR-001"],
+      "technicalDetails": {
+        "patternsDetected": ["Pausable"],
+        "pauseMechanismPresent": true,
+        "confidence": 0.88
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-RETENTION",
+      "title": "Data Retention & Secure Disposal",
+      "domain": "Data Lifecycle",
+      "severity": "MEDIUM",
+      "automation": "MANUAL",
+      "status": "MANUAL",
+      "score": 50,
+      "rationale": "On-chain immutability noted. Off-chain data handling unclear.",
+      "evidenceRefs": [],
+      "manualVerification": {
+        "required": true,
+        "checklistItems": [
+          "Document retention policies",
+          "Verify disposal procedures for off-chain data"
+        ]
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-PHYSICAL",
+      "title": "Physical Security Safeguards",
+      "domain": "Physical Security",
+      "severity": "LOW",
+      "automation": "MANUAL",
+      "status": "MANUAL",
+      "score": 50,
+      "rationale": "Physical security outside artifact scope. Manual verification needed.",
+      "evidenceRefs": [],
+      "manualVerification": {
+        "required": true,
+        "checklistItems": [
+          "Verify key storage physical security"
+        ]
+      }
+    },
+    {
+      "controlId": "SEC-REG-SP-RISK-REVIEW",
+      "title": "Risk Assessment & Program Review",
+      "domain": "Assurance",
+      "severity": "MEDIUM",
+      "automation": "MANUAL",
+      "status": "PASS",
+      "score": 100,
+      "rationale": "Code versioning indicates ongoing maintenance.",
+      "evidenceRefs": ["EV-RISK-001"],
+      "technicalDetails": {
+        "upgradePatternDetected": true,
+        "confidence": 0.80
+      }
+    }
+  ],
+  "findings": [
+    {
+      "findingId": "F-78-001",
+      "severity": "HIGH",
+      "title": "Encryption Configuration Requires Remediation",
+      "regulationCode": "REG-SP",
+      "mappedControlId": "SEC-REG-SP-ENCRYPTION-AT-REST",
+      "status": "OPEN",
+      "summary": "Sensitive data fields are stored without proper hashing or encryption mechanisms, potentially exposing NPI on-chain.",
+      "description": "Analysis detected storage of potentially sensitive information without cryptographic protection. The data mapping structures store values in plain form, which could violate data protection requirements under Regulation S-P. This is a significant compliance gap that requires immediate attention.",
+      "impact": "HIGH",
+      "likelihood": "MEDIUM",
+      "affectedComponents": [
+        "UserData mapping",
+        "AccountInfo struct",
+        "Profile storage"
+      ],
+      "recommendation": {
+        "shortFix": "Implement hashing for all sensitive data before storage.",
+        "priority": "HIGH",
+        "effort": "8-16 hours",
+        "steps": [
+          "Identify all sensitive data fields in storage mappings",
+          "Implement keccak256 hashing for PII and NPI fields",
+          "Create off-chain encrypted storage for full data if needed",
+          "Update data access patterns to work with hashed values",
+          "Add commitment schemes for data verification",
+          "Document encryption methodology in security documentation",
+          "Conduct security review of updated implementation"
+        ]
+      },
+      "evidenceRefs": ["EV-ENC-FAIL-001"],
+      "remediationDeadline": "14 days",
+      "assignedTo": "Development Team",
+      "complianceMapping": {
+        "regulation": "17 CFR 248.30(a)",
+        "requirement": "Safeguards for personal information"
+      }
+    },
+    {
+      "findingId": "F-78-002",
+      "severity": "MEDIUM",
+      "title": "Data Classification Documentation Incomplete",
+      "regulationCode": "REG-SP",
+      "mappedControlId": "SEC-REG-SP-NPI-INVENTORY",
+      "status": "OPEN",
+      "summary": "Data classification scheme not fully documented. NPI identification requires manual review.",
+      "description": "While data structures are present, the classification of sensitive vs. non-sensitive data is not clearly defined in the artifact. This makes it difficult to verify proper handling of NPI.",
+      "impact": "MEDIUM",
+      "likelihood": "LOW",
+      "recommendation": {
+        "shortFix": "Create comprehensive data classification documentation.",
+        "priority": "MEDIUM",
+        "effort": "4-6 hours",
+        "steps": [
+          "Audit all data structures and fields",
+          "Classify each field as Public, Internal, Confidential, or Restricted",
+          "Document NPI handling procedures",
+          "Create data flow diagram",
+          "Update code comments to reflect classification"
+        ]
+      },
+      "evidenceRefs": [],
+      "remediationDeadline": "30 days",
+      "assignedTo": "Compliance Team"
+    }
+  ],
+  "evidence": [
+    {
+      "evidenceId": "EV-GOV-001",
+      "type": "CODE_ANALYSIS",
+      "title": "Governance Pattern Detection",
+      "description": "Ownership pattern detected in contract structure",
+      "artifactHash": "{{ARTIFACT_HASH}}",
+      "createdAt": "2026-01-18T00:00:00.000Z"
+    },
+    {
+      "evidenceId": "EV-ACC-001",
+      "type": "ACCESS_CONTROL_AUDIT",
+      "title": "Access Modifier Analysis",
+      "description": "8 access control modifiers identified",
+      "artifactHash": "{{ARTIFACT_HASH}}",
+      "createdAt": "2026-01-18T00:00:00.000Z"
+    },
+    {
+      "evidenceId": "EV-ENC-FAIL-001",
+      "type": "SECURITY_FINDING",
+      "title": "Plain Text Storage Detection",
+      "description": "Sensitive data stored without encryption or hashing",
+      "artifactHash": "{{ARTIFACT_HASH}}",
+      "createdAt": "2026-01-18T00:00:00.000Z",
+      "details": {
+        "affectedLines": "45-67, 120-135",
+        "severity": "HIGH",
+        "dataTypes": ["user identifiers", "account details"]
+      }
+    },
+    {
+      "evidenceId": "EV-LOG-001",
+      "type": "EVENT_AUDIT",
+      "title": "Event Emission Analysis",
+      "description": "12 events detected for state tracking",
+      "artifactHash": "{{ARTIFACT_HASH}}",
+      "createdAt": "2026-01-18T00:00:00.000Z"
+    },
+    {
+      "evidenceId": "EV-SDLC-001",
+      "type": "VULNERABILITY_SCAN",
+      "title": "Dependency Security Scan",
+      "description": "No critical vulnerabilities in 28 dependencies",
+      "artifactHash": "{{ARTIFACT_HASH}}",
+      "createdAt": "2026-01-18T00:00:00.000Z"
+    }
+  ],
+  "redFlags": [],
+  "recommendations": [
+    {
+      "id": "REC-001",
+      "priority": "HIGH",
+      "title": "Implement Data Encryption",
+      "description": "Add cryptographic protection for sensitive data storage.",
+      "effort": "8-16 hours",
+      "category": "SECURITY",
+      "deadline": "14 days",
+      "steps": [
+        "Implement keccak256 hashing for sensitive fields",
+        "Consider commitment schemes for verification",
+        "Document encryption methodology"
+      ]
+    },
+    {
+      "id": "REC-002",
+      "priority": "MEDIUM",
+      "title": "Complete Data Classification",
+      "description": "Document comprehensive data classification scheme.",
+      "effort": "4-6 hours",
+      "category": "DOCUMENTATION",
+      "deadline": "30 days",
+      "steps": [
+        "Audit all data fields",
+        "Create classification matrix",
+        "Document handling procedures"
+      ]
+    },
+    {
+      "id": "REC-003",
+      "priority": "MEDIUM",
+      "title": "Complete Manual Verifications",
+      "description": "Four controls require manual verification.",
+      "effort": "6-8 hours",
+      "category": "VERIFICATION",
+      "steps": [
+        "Verify vendor security assessments",
+        "Document retention policies",
+        "Review physical security controls"
+      ]
+    }
+  ],
+  "remediationPlan": {
+    "totalItems": 2,
+    "criticalItems": 0,
+    "highItems": 1,
+    "estimatedEffort": "16-30 hours",
+    "suggestedTimeline": "30 days",
+    "phases": [
+      {
+        "phase": 1,
+        "name": "Critical Security Fixes",
+        "duration": "1-2 weeks",
+        "items": ["Implement data encryption"]
+      },
+      {
+        "phase": 2,
+        "name": "Documentation & Verification",
+        "duration": "1-2 weeks",
+        "items": ["Data classification", "Manual verifications", "Vendor assessments"]
+      }
+    ]
+  },
+  "metadata": {
+    "assessmentDuration": "8.5 seconds",
+    "artifactType": "smart_contract",
+    "analysisEngine": "RegSync Compliance Engine v2.0",
+    "checksPerformed": 138,
+    "patternsAnalyzed": 71,
+    "linesOfCode": 756
+  }
+}

@@ -139,6 +139,7 @@ const Header = () => {
           {[
             { to: '/compli', label: 'Home' },
             { to: '/company', label: 'CompliPortal' },
+            { to: '/regulations', label: 'Regulations' },
             { to: '/auditor', label: 'AuditorPortal' },
           ].map((item) => {
             const isActive = location.pathname === item.to || (item.to === '/compli' && location.pathname === '/');
@@ -221,10 +222,11 @@ const Header = () => {
         </header>
         {/* Mobile: second row with full-width nav */}
         <div className="w-full px-3 md:px-5 pb-2 md:hidden">
-          <nav role="navigation" aria-label="Primary" className="mt-2 grid grid-cols-3 gap-2 text-[12px]">
+          <nav role="navigation" aria-label="Primary" className="mt-2 grid grid-cols-4 gap-2 text-[11px]">
           {[
             { to: '/compli', label: 'Home' },
             { to: '/company', label: 'CompliPortal' },
+            { to: '/regulations', label: 'Regulations' },
             { to: '/auditor', label: 'AuditorPortal' },
           ].map((item) => {
             const isActive = location.pathname === item.to || (item.to === '/compli' && (location.pathname === '/' || location.pathname === '/compli'));
