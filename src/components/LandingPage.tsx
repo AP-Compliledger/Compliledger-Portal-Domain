@@ -135,6 +135,8 @@ const LandingPage: React.FC = () => {
         @keyframes gradient-shift { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
         .animate-glow-pulse { animation: glow-pulse 3s ease-in-out infinite; }
         .animate-gradient { background-size: 200% 200%; animation: gradient-shift 8s ease infinite; }
+        .rays-chrome-boost { filter: brightness(1.35) contrast(1.15) saturate(1.05); }
+        @supports (-webkit-touch-callout: none) { .rays-chrome-boost { filter: none; } }
         .section-blend { position: relative; }
         .section-blend::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 120px; background: linear-gradient(to bottom, hsl(var(--background)), transparent); z-index: 3; pointer-events: none; }
         .section-blend::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 120px; background: linear-gradient(to top, hsl(var(--background)), transparent); z-index: 3; pointer-events: none; }
@@ -159,6 +161,7 @@ const LandingPage: React.FC = () => {
             distortion={0}
             fadeDistance={1}
             saturation={1}
+            className="rays-chrome-boost"
           />
         </div>
 

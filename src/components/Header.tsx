@@ -74,21 +74,13 @@ const Header = () => {
     return `${u}@${domain}`;
   };
 
-  const navStyle: React.CSSProperties = {
-    backgroundColor: 'rgba(20, 20, 20, 0.8)',
-    borderBottomColor: 'rgb(56, 56, 56)',
-    borderTopColor: 'rgb(56, 56, 56)',
-    borderLeftColor: 'rgb(56, 56, 56)',
-    borderRightColor: 'rgb(56, 56, 56)',
-    color: 'rgb(242, 242, 242)'
-  };
-
   return (
-    <div className="sticky top-0 z-50 px-3 border safe-px" style={navStyle}>
-      <header role="banner" className="w-full max-w-7xl mx-auto py-2 px-4 md:px-6 flex items-center justify-between">
-        <div className="p-1">
-          <Logo />
-        </div>
+    <div className="sticky top-3 z-50 px-3 safe-px">
+      <div className="w-full max-w-7xl mx-auto rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl shadow-[0_12px_40px_rgba(0,0,0,0.45)] text-[rgb(242,242,242)]">
+        <header role="banner" className="w-full py-1.5 px-3 md:px-5 flex items-center justify-between">
+          <div className="p-0.5">
+            <Logo />
+          </div>
 
         {/* Mobile controls on right (md:hidden) */}
         <div className="flex md:hidden items-center gap-2">
@@ -223,13 +215,13 @@ const Header = () => {
             </DropdownMenu>
           )}
           {SHOW_AUTH_CTA && !pAuthed && !authUser && (
-            <Button size="sm" onClick={() => pLogin?.()}>Sign in</Button>
+            <Button size="sm" className="bg-white text-black hover:bg-white/90" onClick={() => pLogin?.()}>Sign in</Button>
           )}
         </div>
-      </header>
-      {/* Mobile: second row with full-width nav */}
-      <div className="w-full max-w-7xl mx-auto px-4 md:px-6 pb-2 md:hidden">
-        <nav role="navigation" aria-label="Primary" className="mt-2 grid grid-cols-3 gap-2 text-[12px]">
+        </header>
+        {/* Mobile: second row with full-width nav */}
+        <div className="w-full px-3 md:px-5 pb-2 md:hidden">
+          <nav role="navigation" aria-label="Primary" className="mt-2 grid grid-cols-3 gap-2 text-[12px]">
           {[
             { to: '/compli', label: 'Home' },
             { to: '/company', label: 'CompliPortal' },
@@ -249,7 +241,8 @@ const Header = () => {
               </Link>
             );
           })}
-        </nav>
+          </nav>
+        </div>
       </div>
     </div>
   );
