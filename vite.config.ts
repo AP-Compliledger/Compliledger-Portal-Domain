@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => ({
     },
     proxy: {
       "/dev-proxy": {
-        target: process.env.VITE_API_BASE_URL || "https://speedrun-lockin-production.up.railway.app",
+        target: process.env.VITE_API_BASE_URL || "https://rmf-backend-production.up.railway.app",
         changeOrigin: true,
         secure: false,
         rewrite: (p) => p.replace(/^\/dev-proxy/, ""),

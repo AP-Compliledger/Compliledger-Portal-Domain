@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-const PROD_FALLBACK = 'https://pocoscal-production.up.railway.app';
+const PROD_FALLBACK = 'https://rmf-backend-production.up.railway.app';
 export const BASE_URL =
   (import.meta.env.VITE_API_BASE_URL && import.meta.env.VITE_API_BASE_URL.trim()) ||
   PROD_FALLBACK;
@@ -11,7 +11,7 @@ export const FEEDBACK_BASE_URL =
 // OSCAL service base
 export const OSCAL_BASE_URL =
   (import.meta.env.VITE_OSCAL_BASE_URL && import.meta.env.VITE_OSCAL_BASE_URL.trim()) ||
-  'https://pocoscal-production.up.railway.app';
+  'https://rmf-backend-production.up.railway.app';
 
 // GitHub SBOM service (gh-senti)
 export const GH_SENTI_BASE_URL =

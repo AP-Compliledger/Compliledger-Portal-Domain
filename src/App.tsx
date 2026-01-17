@@ -7,7 +7,7 @@ import { useEffect } from "react";
 import Header from "@/components/Header";
 import Index from "./pages/Index";
 import CompliPortalHome from "./pages/CompliPortalHome";
-import CompanyPortal from "./pages/CompanyPortal";
+import CompanyWorkspace from "./pages/company/CompanyWorkspace";
 import AuditorPortal from "./pages/AuditorPortal";
 import Pay from "./pages/Pay";
 import PaySuccess from "./pages/PaySuccess";
@@ -18,7 +18,28 @@ import NotFound from "./pages/NotFound";
 import PrivySync from "@/components/PrivySync";
 import PrivyAuthGate from "@/components/PrivyAuthGate";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // Cache data for 2 minutes before considering it stale
+      staleTime: 2 * 60 * 1000,
+      // Keep unused data in cache for 10 minutes
+      gcTime: 10 * 60 * 1000,
+      // Don't refetch on window focus (prevents tab-switch storms)
+      refetchOnWindowFocus: false,
+      // Don't refetch on reconnect
+      refetchOnReconnect: false,
+      // Retry failed requests once
+      retry: 1,
+      // Don't refetch on mount if data exists and isn't stale
+      refetchOnMount: false,
+    },
+    mutations: {
+      // Retry mutations once on failure
+      retry: 1,
+    },
+  },
+});
 
 const HIDE_AUTH = ((): boolean => {
   const v = String((import.meta as any)?.env?.VITE_HIDE_AUTH ?? '').trim().toLowerCase();
@@ -73,7 +94,7 @@ const App = () => (
             <Route path="/" element={<CompliPortalHome />} />
             <Route path="/compli" element={<CompliPortalHome />} />
             {/* Payment routes hidden */}
-            <Route path="/company" element={<CompanyPortal />} />
+            <Route path="/company/*" element={<CompanyWorkspace />} />
             <Route path="/auditor" element={<AuditorPortal />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />

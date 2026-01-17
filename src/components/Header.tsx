@@ -2,8 +2,6 @@
 import React, { useState, useEffect } from 'react';
 import Logo from './Logo';
 import { Button } from '@/components/ui/button';
-import { Sun, Moon } from 'lucide-react';
-import { Switch } from '@/components/ui/switch';
 import { Link, useLocation } from 'react-router-dom';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { usePeraWallet } from '@/hooks/usePeraWallet';
@@ -28,7 +26,6 @@ const SHOW_AUTH_CTA = !HIDE_AUTH || AUTH_OPTIONAL;
 
 const Header = () => {
   const { ready: pReady, authenticated: pAuthed, user: pUser, login: pLogin, logout: pLogout } = (usePrivy() as any);
-  const [isDarkMode, setIsDarkMode] = useState(false); // Default to light mode
   const [authUser, setAuthUser] = useState<null | {
     wallet_address: string;
     full_name: string;
@@ -38,33 +35,6 @@ const Header = () => {
   }>(null);
   const location = useLocation();
   const { disconnect } = usePeraWallet();
-
-  // Initialize theme from localStorage or prefers-color-scheme
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem('theme_mode_v1');
-      if (saved === 'dark') setIsDarkMode(true);
-      else if (saved === 'light') setIsDarkMode(false);
-      else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) setIsDarkMode(true);
-    } catch {}
-  }, []);
-
-  useEffect(() => {
-    // Apply the theme to the document when it changes
-    if (isDarkMode) {
-      document.documentElement.classList.remove('light-mode');
-      document.documentElement.classList.add('dark-mode');
-      try { localStorage.setItem('theme_mode_v1', 'dark'); } catch {}
-    } else {
-      document.documentElement.classList.remove('dark-mode');
-      document.documentElement.classList.add('light-mode');
-      try { localStorage.setItem('theme_mode_v1', 'light'); } catch {}
-    }
-  }, [isDarkMode]);
-
-  const toggleTheme = () => {
-    setIsDarkMode(!isDarkMode);
-  };
 
   // Load auth profile from localStorage
   useEffect(() => {
@@ -104,24 +74,14 @@ const Header = () => {
     return `${u}@${domain}`;
   };
 
-  // Dynamic navbar styles based on theme toggle
-  const navStyle: React.CSSProperties = isDarkMode
-    ? {
-        backgroundColor: 'rgba(20, 20, 20, 0.8)',
-        borderBottomColor: 'rgb(56, 56, 56)',
-        borderTopColor: 'rgb(56, 56, 56)',
-        borderLeftColor: 'rgb(56, 56, 56)',
-        borderRightColor: 'rgb(56, 56, 56)',
-        color: 'rgb(242, 242, 242)'
-      }
-    : {
-        backgroundColor: 'rgba(255, 255, 255, 0.85)',
-        borderBottomColor: 'rgb(220, 220, 220)',
-        borderTopColor: 'rgb(220, 220, 220)',
-        borderLeftColor: 'rgb(220, 220, 220)',
-        borderRightColor: 'rgb(220, 220, 220)',
-        color: 'rgb(20, 20, 20)'
-      };
+  const navStyle: React.CSSProperties = {
+    backgroundColor: 'rgba(20, 20, 20, 0.8)',
+    borderBottomColor: 'rgb(56, 56, 56)',
+    borderTopColor: 'rgb(56, 56, 56)',
+    borderLeftColor: 'rgb(56, 56, 56)',
+    borderRightColor: 'rgb(56, 56, 56)',
+    color: 'rgb(242, 242, 242)'
+  };
 
   return (
     <div className="sticky top-0 z-50 px-3 border safe-px" style={navStyle}>
@@ -132,14 +92,6 @@ const Header = () => {
 
         {/* Mobile controls on right (md:hidden) */}
         <div className="flex md:hidden items-center gap-2">
-          {/* Theme toggle (compact) */}
-          <button
-            aria-label="Toggle theme"
-            onClick={toggleTheme}
-            className="inline-flex items-center justify-center h-8 w-8 rounded-md hover:bg-muted/50"
-          >
-            {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
-          </button>
           {/* User dropdown on mobile */}
           {SHOW_AUTH_CTA && pAuthed && (
             <DropdownMenu>
@@ -216,16 +168,6 @@ const Header = () => {
 
         {/* Right controls */}
         <div className="hidden md:flex items-center gap-3">
-          {/* Theme toggle for desktop */}
-          <div className="flex items-center gap-2 rounded-full px-2 py-1" aria-label="Theme toggle">
-            <Moon size={18} className={`${isDarkMode ? 'text-primary' : 'text-muted-foreground'}`} />
-            <Switch
-              checked={!isDarkMode}
-              onCheckedChange={toggleTheme}
-              className="data-[state=checked]:bg-primary"
-            />
-            <Sun size={18} className={`${!isDarkMode ? 'text-primary' : 'text-muted-foreground'}`} />
-          </div>
           {pAuthed && (
             <DropdownMenu>
               <DropdownMenuTrigger className="flex items-center gap-2 px-2 py-1 rounded-md hover:bg-muted/50">

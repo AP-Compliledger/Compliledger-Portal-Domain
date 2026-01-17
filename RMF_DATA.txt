@@ -1,0 +1,2295 @@
+RMF Orchestration Engine Architecture
+The Central Brain of CompliLedger's Compliance Automation
+
+Table of Contents
+Simple Explanation
+What Changed and Why
+The RMF Orchestration Engine
+22-State Workflow
+Authority Model
+Two-Part Implementation Plan
+Agent Roles (Redefined)
+Human Checkpoints
+Technical Architecture
+Implementation Phases
+
+Simple Explanation
+The Problem We Had
+Old Thinking:
+User uploads file → Agent analyzes it → Get compliance report
+
+This works for one-off analysis, but NIST RMF requires a governance-driven workflow with human approvals:
+Create system → Human approves categorization → Human locks baseline →
+Upload files → Run assessment → Human authorizes → Monitor
+
+The Gap: We were missing:
+❌ Human approval checkpoints
+❌ System-level tracking (not just file-level)
+❌ Phase sequencing enforcement
+❌ "What happens next?" orchestration
+
+The Solution: RMF Orchestration Engine
+Think of it like building a car factory assembly line:
+Old Way (What We Had)
+🔧 Individual workers (agents) doing their own thing
+   ↓
+No one knows: "Is this car ready for painting?"
+No one enforces: "Can't paint before welding!"
+Workers decide their own sequence
+
+New Way (RMF Engine)
+🏭 Factory Foreman (RMF Engine) controls everything
+   ↓
+Knows: Current state of every car
+Enforces: "No painting until welding inspected!"
+Calls workers: "Paint this car now"
+Tracks: Who approved what, when
+
+
+Key Concept: The Engine is NOT an Agent
+What It IS ✅
+A deterministic state machine (follows strict rules, no AI)
+The source of truth for "where is this system in the RMF process?"
+A traffic controller (tells agents when to work)
+An auditor (records every decision immutably)
+A gatekeeper (blocks invalid actions)
+What It is NOT ❌
+❌ Not an AI agent
+❌ Does NOT make subjective decisions
+❌ Does NOT generate documents itself
+❌ Does NOT live inside any agent
+❌ Does NOT decide "is this good enough?"
+
+Simple Analogy: Building a House
+Without RMF Engine (Chaos)
+🧑‍🔧 Electrician: "I'll wire this room now!"
+🏗️ But... foundation not poured yet
+
+🎨 Painter: "Let me paint the walls!"
+🏗️ But... walls don't exist yet
+
+🧑‍💼 Inspector: "I'll inspect!"
+🏗️ But... no one knows what to inspect
+
+With RMF Engine (Order)
+🏭 Engine: "State = Foundation Needed"
+   ↓ Calls → Foundation crew
+   ↓ Waits for completion
+   ↓ Validates: "Foundation solid?"
+   ↓ YES → Transitions to "Framing Needed"
+
+🏭 Engine: "State = Framing Needed"
+   ↓ Calls → Framing crew
+   ↓ Waits for completion
+   ↓ Validates: "Framing inspected?"
+   ↓ YES → Transitions to "Electrical Needed"
+
+🏭 Engine: "State = Electrical Needed"
+   ↓ Calls → Electrician
+   ↓ Cannot skip to painting!
+
+The Engine knows:
+Current state of the house
+What's been completed
+What's next
+What's blocking progress
+Who approved what
+
+What Changed and Why
+Before: Agent-Centric Architecture ❌
+┌──────────────┐
+│ AutoDoc      │ "I generate SSPs whenever asked"
+│ Agent        │ No validation of prerequisites
+└──────────────┘
+
+┌──────────────┐
+│ GitHub       │ "I collect evidence anytime"
+│ Sentinel     │ No understanding of RMF phase
+└──────────────┘
+
+Problem: No one enforces sequence. No human gates. No audit trail.
+
+After: Engine-Centric Architecture ✅
+               ┌─────────────────────────────────┐
+                │  RMF ORCHESTRATION ENGINE       │
+                │  (The Boss)                     │
+                │                                 │
+                │  Knows: State of every system   │
+                │  Enforces: RMF sequence         │
+                │  Tracks: Human approvals        │
+                │  Calls: Agents when ready       │
+                └─────────────────────────────────┘
+                         ↓
+        Calls agents when gates passed
+                         ↓
+    ┌──────────┬─────────┴─────────┬──────────┐
+    ↓          ↓                   ↓          ↓
+┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐
+│ AutoDoc │ │ GitHub  │ │ Control │ │   VCA   │
+│ (Worker)│ │Sentinel │ │Enforce. │ │(Worker) │
+└─────────┘ └─────────┘ └─────────┘ └─────────┘
+    │          │                   │          │
+    └──────────┴───────────────────┴──────────┘
+                         ↓
+            Report back to engine when done
+
+
+Why This Change?
+1. RMF Requires Governance
+NIST RMF is not a technical process, it's a governance process with technical steps.
+Example:
+❌ Wrong: AI decides system is "High Impact"
+✅ Right: AI suggests "High Impact", human approves
+2. Human Checkpoints are Non-Negotiable
+Three mandatory human approvals:
+Categorization Approval - Human confirms CIA ratings
+Baseline Lock - Human locks FedRAMP level
+Authorization Decision - Authorizing Official grants ATO
+AI cannot make these decisions. Ever.
+3. Evidence Collection During Assessment (Not Before)
+NIST Director's Feedback: Evidence should be collected during assessment, not beforehand.
+Old Way: Collect evidence → Store → Assessment uses stored evidence New Way: Assessment starts → Engine triggers evidence collection → Assessment uses fresh evidence
+4. Audit Trail is Critical
+Every decision must be traceable:
+Who approved categorization? When? Why?
+Who locked the baseline? What was the baseline?
+Who granted ATO? With what conditions?
+The engine maintains an immutable audit log.
+5. Prevent "Workflow Skipping"
+Old Problem:
+User generates SSP before categorization
+User runs assessment before SSP exists
+User changes baseline mid-assessment
+New Solution:
+Engine blocks SSP generation until categorization locked
+Engine blocks assessment until SSP exists
+Engine prevents baseline changes after lock (requires audit trail)
+
+The RMF Orchestration Engine
+What It Owns
+1. RMF Lifecycle State (21 States)
+The engine tracks the current state of every system in your organization.
+Example:
+System: "Production API Gateway"
+Current State: ASSESSMENT_IN_PROGRESS
+Next Action: "Wait for assessment completion"
+Blocking: None
+Last Transition: 2026-01-06 14:30:00 by user@company.com
+
+2. Sequencing Rules (Deterministic Logic)
+The engine enforces strict ordering:
+# Example Rule
+IF current_state == "BASELINE_SELECTED":
+    IF baseline_locked == False:
+        BLOCK("Cannot proceed. Baseline must be locked by human.")
+    ELSE:
+        ALLOW(transition_to="SOURCES_CONNECTED")
+
+No AI. No judgment. Just rules.
+3. Gating Logic (Permission System)
+The engine acts as a bouncer at a club:
+Request: "Generate SSP"
+   ↓
+Engine checks:
+   ✓ Categorization locked? YES
+   ✓ Baseline locked? YES
+   ✓ Component Definition exists? YES
+   ✓ User has permission? YES
+   ↓
+Engine responds: "Proceed with SSP generation"
+
+Request: "Generate SSP"
+   ↓
+Engine checks:
+   ✗ Categorization locked? NO
+   ↓
+Engine blocks: "Cannot generate SSP. Gate not passed: categorization must be locked"
+   ↓
+Returns HTTP 403 Forbidden
+
+4. Human Approval Tracking
+The engine records human decisions, never makes them:
+{
+  "decision_type": "categorization_approval",
+  "system_id": "sys_123",
+  "approved_by": "user@company.com",
+  "approved_at": "2026-01-06T14:30:00Z",
+  "cia_ratings": {
+    "confidentiality": "Moderate",
+    "integrity": "High",
+    "availability": "Moderate"
+  },
+  "immutable": true
+}
+
+Once recorded, this decision cannot be changed without creating a new record.
+5. Agent Orchestration
+The engine calls agents, but agents are external:
+Engine State: BASELINE_LOCKED
+   ↓
+User clicks: "Generate SSP"
+   ↓
+Engine validates: Gates passed? YES
+   ↓
+Engine transitions: BASELINE_LOCKED → SSP_GENERATION_IN_PROGRESS
+   ↓
+Engine calls: AutoDoc Agent (external microservice)
+   URL: https://autodoc.railway.app/execute
+   Body: { system_id, categorization, baseline, component_definition }
+   ↓
+Engine waits: For agent callback
+   ↓
+AutoDoc completes, calls webhook: POST /webhooks/agent-callback
+   ↓
+Engine receives: SSP OSCAL JSON
+Engine validates: OSCAL schema valid? YES
+Engine stores: SSP in database
+   ↓
+Engine transitions: SSP_GENERATION_IN_PROGRESS → SSP_GENERATED
+   ↓
+Engine evaluates: What's next? SAP generation
+
+Key Point: The engine orchestrates, agents execute.
+6. Audit Logging (Immutable Trail)
+Every state transition is logged:
+state_transitions table:
+- id: uuid
+- system_id: uuid
+- from_state: "BASELINE_LOCKED"
+- to_state: "SSP_GENERATION_IN_PROGRESS"
+- triggered_by: "user@company.com"
+- reason: "User requested SSP generation"
+- timestamp: 2026-01-06 14:30:00
+- metadata: {...}
+
+This creates a compliance audit trail that regulators can review.
+
+What the Engine Does NOT Do
+❌ Generate Documents - AutoDoc does this
+❌ Collect Evidence - GitHub Sentinel, Credential Monitor do this
+❌ Assess Controls - Control Enforcement Agent does this
+❌ Decide Risk Levels - AI Risk Scoring Agent suggests, humans approve
+❌ Make Subjective Decisions - Humans make all subjective calls
+❌ Auto-Approve - Humans approve categorization, baseline, authorization
+The engine is a coordinator, not a worker.
+
+22-State Workflow
+Complete State Sequence
+━━━ PREPARE / CONTEXT ━━━
+1.  SYSTEM_CREATED                    ← System record created (UUID assigned)
+2.  SYSTEM_CONTEXT_DRAFT              ← User completing intake form
+
+━━━ CATEGORIZE ━━━
+3.  CATEGORIZATION_PENDING            ← AutoDoc/Ontology suggest, human reviews
+4.  CATEGORIZATION_LOCKED       ✋ GATE 1 (Human Approval - NIST 800-60, PIA, FIPS 199)
+
+━━━ SELECT ━━━
+5.  BASELINE_SELECTED                 ← Human selects FedRAMP Low/Moderate/High
+6.  BASELINE_LOCKED             ✋ GATE 2 (Human Approval - Baseline snapshot locked)
+
+━━━ IMPLEMENT (CONNECT + INGEST + INVENTORY) ━━━
+7.  SOURCES_CONNECTED                 ← GitHub, SBOM, IaC, policies linked
+8.  ARTIFACTS_INGESTED                ← Evidence normalized, Ontology builds relationships
+9.  CD_GENERATION_IN_PROGRESS         ← Component Definition being created
+10. CD_GENERATED                      ← OSCAL Component Definition finalized
+
+━━━ DOCUMENTATION (OSCAL ARTIFACTS) ━━━
+11. SSP_GENERATION_IN_PROGRESS        ← System Security Plan being created
+12. SSP_GENERATED                     ← SSP finalized, schema-validated, versioned
+13. SAP_GENERATION_IN_PROGRESS        ← Security Assessment Plan being created
+14. SAP_GENERATED                     ← SAP finalized (scope, methods, schedule)
+
+━━━ ASSESS ━━━
+15. ASSESSMENT_READY                  ← All prerequisites met, human initiates
+16. ASSESSMENT_IN_PROGRESS            ← CEA, VCA, CMA, PEA, DDA executing
+17. ASSESSMENT_COMPLETE               ← Assessment agents finished
+18. SAR_GENERATED                     ← Security Assessment Results generated
+
+━━━ REMEDIATE ━━━
+19. POAM_GENERATED                    ← Plan of Action & Milestones created
+
+━━━ AUTHORIZE ━━━
+20. AUTHORIZATION_PENDING             ← Awaiting AO decision
+21. AUTHORIZED                  ✋ GATE 3 (AO Decision - Can be AUTHORIZED | AUTHORIZED_WITH_CONDITIONS | NOT_AUTHORIZED)
+
+━━━ MONITOR ━━━
+22. CONTINUOUS_MONITORING             ← Active monitoring (GitHub Sentinel, DDA, VCA, CMA, PDD)
+
+
+State Details
+🟢 1. SYSTEM_CREATED
+What: System record created in database
+Who Can Do: Authorized users
+Next: User fills out system context form
+Blocking: None
+
+🟢 2. SYSTEM_CONTEXT_DRAFT
+What: User filling intake form (name, owner, description, architecture)
+Who Can Do: System owner
+Next: Submit for categorization
+Blocking: Form incomplete
+
+🟡 3. CATEGORIZATION_PENDING
+What: AI suggests CIA ratings, awaiting human approval
+Who Can Do: Security team reviews
+Next: Human approves or rejects
+Blocking: Waiting for human review
+Example:
+AI Suggestion:
+- Confidentiality: Moderate (handles PII)
+- Integrity: High (financial data)
+- Availability: Moderate (not life-critical)
+- Privacy Impact: YES (requires PIA)
+
+Human Review:
+- Agrees with AI? YES → Approve & Lock
+- Disagrees? Edit ratings → Approve & Lock
+
+
+🔒 4. CATEGORIZATION_LOCKED (GATE 1)
+What: Human approved CIA ratings, now immutable
+Who Can Do: Only authorized approvers
+Next: Select FedRAMP baseline
+Blocking: None
+Audit Record:
+{
+  "approved_by": "security-lead@company.com",
+  "approved_at": "2026-01-06T14:30:00Z",
+  "ratings": {"C": "Moderate", "I": "High", "A": "Moderate"},
+  "immutable": true
+}
+
+
+🟢 5. BASELINE_SELECTED
+What: User selects FedRAMP Low/Moderate/High
+Who Can Do: System owner or security team
+Next: Human locks baseline
+Blocking: None (but needs human lock to proceed)
+Example:
+Selected: FedRAMP Moderate
+Controls: 325 total (199 required, 126 enhancements)
+Impact: High compliance burden
+Recommendation: Confirm with leadership before locking
+
+
+🔒 6. BASELINE_LOCKED (GATE 2)
+What: Baseline locked, cannot change without audit trail
+Who Can Do: Authorized approvers
+Next: Connect sources (GitHub, SBOM, etc.)
+Blocking: None
+Why Lock? Once locked, all downstream work (SSP, controls, assessment) is based on this baseline. Changing it mid-process invalidates everything.
+Audit Record:
+{
+  "baseline": "FedRAMP Moderate",
+  "profile_version": "Rev 5",
+  "control_count": 325,
+  "locked_by": "ciso@company.com",
+  "locked_at": "2026-01-06T15:00:00Z",
+  "immutable": true
+}
+
+
+🟢 7. SOURCES_CONNECTED
+What: Technical sources linked (GitHub app, SBOM upload, IaC scanners)
+Who Can Do: System owner, DevOps
+Next: Ingest artifacts
+Blocking: Need at least one source connected
+Example Sources:
+GitHub repository (via GitHub App)
+SBOM file upload
+IaC templates (Terraform, CloudFormation)
+Policy documents (PDFs)
+Cloud accounts (AWS, Azure)
+
+🟢 8. ARTIFACTS_INGESTED
+What: Data from sources normalized and stored
+Who Can Do: Automatic (engine triggers agents)
+Next: Generate Component Definition
+Blocking: None
+What's Ingested:
+GitHub: Commits, branches, code structure
+SBOM: Software dependencies
+IaC: Infrastructure configuration
+Policies: Policy requirements
+Important: This is NOT assessment evidence. This is system context.
+
+🟡 9. CD_GENERATION_IN_PROGRESS
+What: Ontology Builder Agent creating OSCAL Component Definition
+Who Can Do: Engine calls Ontology Builder
+Next: Wait for completion
+Blocking: Agent working
+
+🟢 10. CD_GENERATED
+What: OSCAL Component Definition ready
+Who Can Do: Automatic (agent completes)
+Next: Generate SSP
+Blocking: None
+Example Component Definition:
+{
+  "components": [
+    {"name": "API Gateway", "type": "software", "controls": ["AC-2", "SC-8"]},
+    {"name": "PostgreSQL", "type": "software", "controls": ["SC-28", "AU-9"]},
+    {"name": "AWS EC2", "type": "hardware", "controls": ["PE-5", "PE-6"]}
+  ]
+}
+
+
+🟡 11. SSP_GENERATION_IN_PROGRESS
+What: AutoDoc Agent generating System Security Plan
+Who Can Do: Engine calls AutoDoc
+Next: Wait for completion
+Blocking: Agent working
+Gates Checked:
+✓ Categorization locked?
+✓ Baseline locked?
+✓ Component Definition exists?
+If any gate fails → Block
+
+🟢 12. SSP_GENERATED
+What: OSCAL SSP ready
+Who Can Do: Automatic (AutoDoc completes)
+Next: Generate SAP
+Blocking: None
+SSP Contains:
+System description
+Categorization
+Baseline controls
+Component definitions
+Implementation statements
+Responsible parties
+
+🟡 13. SAP_GENERATION_IN_PROGRESS
+What: Security Assessment Plan being created
+Who Can Do: Engine calls AutoDoc
+Next: Wait for completion
+Blocking: Agent working
+Gates Checked:
+✓ SSP exists?
+✓ Baseline locked?
+SAP Will Include:
+Control scope (baseline snapshot)
+Assessment methods (examine/interview/test)
+Assessment activities & schedule
+Assessor information
+
+🟢 14. SAP_GENERATED
+What: Security Assessment Plan finalized
+Who Can Do: Automatic (AutoDoc completes)
+Next: Assessment ready
+Blocking: None
+SAP Contains:
+Scope (which controls to assess from baseline snapshot)
+Methods (automated tests, interviews, document review)
+Assessment activities & schedule
+Assessor information
+
+🟢 15. ASSESSMENT_READY
+What: All prerequisites met, can run assessment
+Who Can Do: User clicks "Run Assessment"
+Next: Assessment starts
+Blocking: None
+Prerequisites Checked:
+✓ SSP exists?
+✓ SAP exists?
+✓ Baseline locked?
+
+🟡 16. ASSESSMENT_IN_PROGRESS
+What: Assessment executing (multiple agents called in parallel)
+Who Can Do: Engine orchestrates agents
+Next: Wait for all agents to complete
+Blocking: Agents working
+RMF Engine Invokes Assessment Agents:
+CEA (Control Evaluation Agent) - Tests technical & procedural implementations
+VCA (Vulnerability Correlation Agent) - CVE scanning + dependency risk + control mapping
+CMA (Credential Monitoring Agent) - Detects exposed secrets/keys/tokens/credentials
+PEA (Policy Enforcement Agent) - Validates policy/procedure evidence:
+Existence
+Approval status
+Currency/versioning
+Alignment to baseline expectations
+(Evidence validation, NOT runtime enforcement)
+DDA (Drift Detection Agent) - Optional: Drift checks vs declared/authorized configuration baseline
+Evidence Collection Happens HERE (not before assessment)
+Progress Updates (via SSE):
+14:30:00 - Assessment started
+14:30:15 - CEA: 25% complete (75/300 controls tested)
+14:31:00 - VCA: Complete (12 vulnerabilities mapped to controls)
+14:32:00 - CMA: Complete (1 exposed credential found)
+14:33:00 - PEA: 80% complete (validating policy evidence)
+14:35:00 - All agents complete. Aggregating results...
+
+
+🟢 17. ASSESSMENT_COMPLETE
+What: All assessment agents have finished
+Who Can Do: Automatic (all agents report completion)
+Next: Generate SAR
+Blocking: None
+What Happened:
+All assessment agents (CEA, VCA, CMA, PEA, DDA) completed
+Findings aggregated and deduplicated
+Results ready for SAR generation
+
+🟡 18. SAR_GENERATED
+What: Security Assessment Results (SAR) document generated
+Who Can Do: Engine calls AutoDoc with aggregated findings
+Next: Generate POA&M
+Blocking: None
+SAR Contains:
+Control evaluation results (Satisfied / Not Satisfied)
+Findings (what's wrong)
+Evidence (proof)
+Risk ratings
+Pass/fail per control with rationale
+Remediation guidance
+Example:
+Tested: 300 controls
+Satisfied: 234 (78%)
+Not Satisfied: 66 (22%)
+
+Critical Findings: 3
+High Findings: 12
+Medium Findings: 38
+Low Findings: 13
+
+
+🟡 19. POAM_GENERATED
+What: Plan of Action & Milestones created
+Who Can Do: Engine calls AutoDoc
+Next: Submit for authorization
+Blocking: None
+POA&M Contains:
+All "Not Satisfied" findings
+Remediation plans
+Milestones
+Responsible parties
+Due dates
+Risk scores (from AI Risk Scoring Agent)
+
+🟡 20. AUTHORIZATION_PENDING
+What: Awaiting Authorizing Official (AO) decision
+Who Can Do: AO reviews all artifacts
+Next: AO makes decision
+Blocking: Waiting for human AO
+Authorization Package Assembled:
+System context
+Categorization
+Baseline snapshot
+SSP + SAP + SAR + POA&M
+Residual risk summary
+AuthZsync Portal: Presents AO review panel
+AO Reviews:
+System description
+Categorization
+Baseline
+SSP
+SAR
+POA&M (open items)
+Residual risk summary
+AO Dashboard (AuthZsync):
+┌─────────────────────────────────────────────────┐
+│ Authorization Review: Production API Gateway    │
+├─────────────────────────────────────────────────┤
+│ Categorization: Moderate/High/Moderate (Locked) │
+│ Baseline: FedRAMP Moderate (325 controls)       │
+│ SSP: v2.1 (generated 2026-01-05)                │
+│ Assessment: Complete (78% satisfied)            │
+│ Open POA&Ms: 12 items (3 critical)              │
+│ Residual Risk: MEDIUM                           │
+│                                                 │
+│ AO Decision:                                    │
+│ ○ Authorize                                     │
+│ ○ Authorize with Conditions                     │
+│ ○ Not Authorized                                │
+│                                                 │
+│ Conditions (if any):                            │
+│ [ Must implement MFA within 60 days ]           │
+│                                                 │
+│ [ Submit Decision ]                             │
+└─────────────────────────────────────────────────┘
+
+
+🔒 21. AUTHORIZED (GATE 3)
+What: AO granted ATO (Authority to Operate)
+Who Can Do: Only Authorizing Official
+Next: Activate continuous monitoring
+Blocking: None
+AO Decision Types:
+AUTHORIZED - Full authorization
+AUTHORIZED_WITH_CONDITIONS - ATO with requirements (e.g., "Must fix critical findings in 60 days")
+NOT_AUTHORIZED - Denied (system cannot operate)
+Important: AO decision is immutably logged and versioned. VC/ZKP generation may be triggered from finalized artifacts.
+Audit Record (Immutable):
+{
+  "decision": "AUTHORIZED_WITH_CONDITIONS",
+  "ao_identity": {
+    "name": "Jane Smith",
+    "email": "ao@company.com",
+    "role": "Chief Information Security Officer"
+  },
+  "decision_at": "2026-01-06T16:00:00Z",
+  "conditions": [
+    "Implement MFA for all admin accounts within 60 days",
+    "Remediate 3 critical findings within 30 days",
+    "Provide monthly POA&M status updates"
+  ],
+  "authorization_date": "2026-01-06",
+  "expiration_date": "2029-01-06",
+  "immutable": true
+}
+
+What Happens Next:
+ATO certificate generated (can be minted as NFT)
+System status changes to "Authorized"
+Continuous monitoring activated
+POA&M tracking begins
+
+🟢 22. CONTINUOUS_MONITORING
+What: System in production, actively monitored post-authorization
+Who Can Do: Engine activates monitoring agents
+Next: Stays here unless significant change detected
+Blocking: None
+Continuous Monitoring Agents (Active):
+GitHub Sentinel - Code/IaC/dependency changes
+DDA (Drift Detection Agent) - Configuration drift detection
+VCA (Vulnerability Correlation Agent) - Continuous CVE monitoring
+CMA (Credential Monitoring Agent) - Continuous credential exposure monitoring
+PDD (Policy Drift Detection Agent) - Policy/procedure drift detection
+Triggers for Findings:
+New critical CVE detected
+Significant code change (boundary component)
+IaC config drift
+Policy update affecting controls
+Example Alert:
+🚨 Drift Detected: Production API Gateway
+- Component: API Gateway
+- Change: Security group modified (port 22 opened)
+- Affected Controls: AC-4 (Information Flow Enforcement)
+- Risk: HIGH
+- Action Required: Review and remediate
+
+Reauthorization Triggers:
+If monitoring detects significant changes exceeding governance thresholds, the RMF Engine flags:
+Reassessment Required - Delta or full assessment needed
+Reauthorization Required - AO review and new authorization decision needed
+Major Triggers:
+Major version change in critical component
+New high/critical CVE in boundary component
+Significant architecture change (new service, new data flow)
+Policy/procedure drift for key control families
+IaC change affecting boundary or key controls
+Workflow Impact:
+Engine may transition system back to earlier states (e.g., ASSESSMENT_READY for delta assessment)
+AO notified for review
+Updated SAR/POA&M generated
+New authorization decision required
+Note: The system remains in CONTINUOUS_MONITORING state while flagged for reauth, but operational status may change based on governance rules
+
+Authority Model
+Who Decides What
+The RMF Engine enforces a clear separation of authority:
+🤖 RMF Engine Authority
+Role: Deterministic orchestration + state authority
+Decides:
+✅ Current state of every system
+✅ Which state transitions are valid
+✅ Which gates have been passed
+✅ When to call which agents
+✅ When to require human approval
+✅ Audit trail recording
+Never Decides:
+❌ Risk categorization (human approves)
+❌ Baseline selection (human selects)
+❌ Authorization decision (AO decides)
+❌ "Is this good enough?" (human judges)
+
+👥 Human Authority
+Role: Business decisions, risk acceptance, governance
+Three Mandatory Decisions:
+Gate 1: Categorization Approval
+Reviews AI suggestions (AutoDoc, Ontology)
+Approves: NIST 800-60 information types, CIA impact levels, PIA outcomes, FIPS 199 ratings
+Locks decision (immutable)
+Gate 2: Baseline Lock
+Selects security baseline (FedRAMP Low/Moderate/High or other program baseline)
+Engine may provide recommendations, but human decides
+Locks baseline (creates versioned control set snapshot)
+Gate 3: Authorization Decision
+Authorizing Official (AO) reviews complete package
+Decides: Authorize | Authorize with Conditions | Not Authorized
+Accepts residual risk
+Decision is immutably logged
+
+🤖 Agent Authority
+Role: Advisory and transformational only (NO workflow control)
+What Agents Do:
+✅ Suggest categorization (AutoDoc, Ontology)
+✅ Transform data (Ontology Builder: SBOM → Component Definition)
+✅ Generate documents (AutoDoc: SSP, SAP, SAR, POA&M)
+✅ Collect evidence (GitHub Sentinel, Credential Monitor)
+✅ Test controls (CEA, VCA, CMA, PEA)
+✅ Validate compliance (PEA: policy evidence validation)
+✅ Monitor drift (DDA, PDD)
+What Agents NEVER Do:
+❌ Decide categorization (suggest only)
+❌ Select baseline (recommend only)
+❌ Approve/authorize anything (humans approve)
+❌ Control workflow sequencing (engine controls)
+❌ Decide "pass/fail" for authorization (AO decides)
+Key Principle: Agents are workers called by the engine, not managers who orchestrate themselves.
+
+🖥️ Portal Authority
+Role: Role-based UX on top of RMF Engine
+Four Portals:
+AuditSync (Auditor Portal)
+Read-only access (mostly)
+Views: evidence, deltas, artifacts, findings
+NO workflow control
+Used by external auditors
+RegSync (Regulator Portal)
+Proof delivery and verification
+Cryptographic validation (VC, ZKP)
+Never sees raw system data
+Used by regulators/oversight
+DevSync (Developer Portal)
+Takes POA&M items
+Creates remediation tasks
+Tracks: fix → verification → closure
+Feeds results back to RMF Engine
+Used by development teams
+AuthZsync (Authorization Portal)
+AO dashboard
+Reviews: SSP, SAP, SAR, POA&M, residual risk
+Makes authorization decision
+Writes decision to RMF Engine
+Used by Authorizing Official only
+Key Principle: Portals are views of the engine, not separate systems with their own authority.
+
+Authority Flow Diagram
+┌─────────────────────────────────────────────────────┐
+│            👥 HUMAN AUTHORITY                        │
+│  - Categorization approval (Gate 1)                 │
+│  - Baseline selection & lock (Gate 2)               │
+│  - Authorization decision (Gate 3)                  │
+└────────────────────┬────────────────────────────────┘
+                     │
+                     ↓ Decisions recorded in
+┌─────────────────────────────────────────────────────┐
+│         🤖 RMF ORCHESTRATION ENGINE                  │
+│         (Source of Truth)                           │
+│  - Maintains state machine                          │
+│  - Enforces gates                                   │
+│  - Records decisions immutably                      │
+│  - Orchestrates agents                              │
+└────────────────────┬────────────────────────────────┘
+                     │
+                     ↓ Calls agents when gates passed
+┌─────────────────────────────────────────────────────┐
+│            🤖 AGENTS (Workers)                       │
+│  AutoDoc, Ontology, CEA, VCA, CMA, PEA, DDA, etc.  │
+│  - Suggest (categorization)                         │
+│  - Transform (SBOM → CD)                            │
+│  - Generate (SSP, SAR)                              │
+│  - Test (controls)                                  │
+│  - Monitor (drift)                                  │
+└────────────────────┬────────────────────────────────┘
+                     │
+                     ↓ Results returned to
+┌─────────────────────────────────────────────────────┐
+│              🖥️ PORTALS (Views)                      │
+│  AuditSync, RegSync, DevSync, AuthZsync            │
+│  - Role-based UX                                    │
+│  - Read/write via engine APIs                       │
+│  - No independent authority                         │
+└─────────────────────────────────────────────────────┘
+
+
+Critical Rules
+Humans make subjective decisions (risk, categorization, authorization)
+Engine enforces objective rules (state transitions, gates, sequencing)
+Agents execute tasks (suggest, transform, test, monitor)
+Portals provide views (role-based UX, no independent authority)
+Violation Example (WRONG):
+❌ AutoDoc agent decides categorization → NO, human decides
+❌ Agent triggers state transition directly → NO, engine controls states
+❌ Portal bypasses engine and writes to database → NO, all writes via engine
+Correct Example (RIGHT):
+✅ AutoDoc suggests categorization → Human reviews → Human approves → Engine records
+✅ Engine validates gates → Engine calls AutoDoc → AutoDoc returns SSP → Engine stores
+✅ AuthZsync portal displays data → AO makes decision → Portal submits to engine → Engine records
+
+Two-Part Implementation Plan
+PART 1: Build the Governance Layer (NO AGENTS NEEDED)
+Timeline: 2-3 weeks
+Team: Backend devs only
+Goal: Build the RMF Engine with human checkpoints
+What You're Building
+Think of this as traffic lights and road signs on a highway. The highway (agents) already exists, but there's no traffic control.
+1. System Registry
+Current Problem:
+You upload an SBOM file
+System analyzes it
+You get results
+But: No concept of "Cloud Infrastructure System" or "Mobile App System"
+What You Need: A System Registry where each system has:
+Name (e.g., "Company X Cloud Platform")
+Owner (who's responsible)
+Description (what does this system do)
+Current RMF phase (Prepare? Assess? Authorize?)
+All artifacts associated with it (SBOMs, smart contracts, policies)
+Why: RMF operates at the system level, not artifact level. You're getting authorization to operate a system, not a single SBOM file.
+Database Schema:
+CREATE TABLE rmf_systems (
+    id UUID PRIMARY KEY,
+    name VARCHAR(255),
+    description TEXT,
+    owner_email VARCHAR(255),
+    created_at TIMESTAMP,
+    current_state VARCHAR(50),  -- One of 21 states
+    categorization_locked BOOLEAN DEFAULT FALSE,
+    baseline_locked BOOLEAN DEFAULT FALSE
+);
+
+
+2. Human Approval Gates
+Current Problem:
+Anyone can generate any document anytime
+No checkpoint where a human says "Yes, this categorization is correct"
+No lock mechanism to prevent changing decisions after they're made
+What You Need:
+Gate 1: Categorization Approval
+1. AI suggests CIA ratings
+2. Human reviews
+3. Human checks if PIA needed
+4. Human clicks "Approve & Lock"
+5. Once locked, cannot change without audit trail
+
+Database Schema:
+CREATE TABLE categorization_decisions (
+    id UUID PRIMARY KEY,
+    system_id UUID REFERENCES rmf_systems(id),
+    confidentiality VARCHAR(50),
+    integrity VARCHAR(50),
+    availability VARCHAR(50),
+    pia_required BOOLEAN,
+    approved_by VARCHAR(255),
+    approved_at TIMESTAMP,
+    immutable BOOLEAN DEFAULT TRUE
+);
+
+Gate 2: Baseline Lock
+1. Human selects FedRAMP Low/Moderate/High
+2. Human reviews control count
+3. Human clicks "Lock Baseline"
+4. Once locked, all downstream work based on this
+
+Database Schema:
+CREATE TABLE baseline_decisions (
+    id UUID PRIMARY KEY,
+    system_id UUID REFERENCES rmf_systems(id),
+    baseline VARCHAR(50),  -- FedRAMP Low/Moderate/High
+    profile_version VARCHAR(50),
+    control_count INT,
+    locked_by VARCHAR(255),
+    locked_at TIMESTAMP,
+    immutable BOOLEAN DEFAULT TRUE
+);
+
+Gate 3: Authorizing Official Decision
+1. AO reviews: categorization, baseline, SSP, SAR, POA&M
+2. AO makes decision: Authorize / Authorize with Conditions / Not Authorized
+3. Decision is permanent (immutable record)
+
+Database Schema:
+CREATE TABLE authorization_decisions (
+    id UUID PRIMARY KEY,
+    system_id UUID REFERENCES rmf_systems(id),
+    decision VARCHAR(50),  -- AUTHORIZED, AUTHORIZED_WITH_CONDITIONS, NOT_AUTHORIZED
+    ao_name VARCHAR(255),
+    ao_email VARCHAR(255),
+    decision_at TIMESTAMP,
+    conditions TEXT[],
+    authorization_date DATE,
+    expiration_date DATE,
+    immutable BOOLEAN DEFAULT TRUE
+);
+
+
+3. Workflow Enforcement (State Machine)
+Current Problem:
+You can generate an SSP without categorization
+You can run assessment without an assessment plan
+There's no enforcement of RMF sequence
+What You Need: A State Machine that tracks:
+What phase is this system in?
+What gates have been passed?
+What's blocking progress?
+What action is needed next?
+Enforcement Rules:
+def can_generate_ssp(system):
+    if not system.categorization_locked:
+        return False, "Categorization must be locked"
+    if not system.baseline_locked:
+        return False, "Baseline must be locked"
+    if not system.has_component_definition:
+        return False, "Component Definition must exist"
+    return True, None
+
+def can_run_assessment(system):
+    if not system.has_ssp:
+        return False, "SSP must exist"
+    if not system.has_sap:
+        return False, "SAP must exist"
+    if not system.baseline_locked:
+        return False, "Baseline must be locked"
+    return True, None
+
+Database Schema:
+CREATE TABLE rmf_state (
+    id UUID PRIMARY KEY,
+    system_id UUID REFERENCES rmf_systems(id),
+    current_state VARCHAR(50),
+    next_action TEXT,
+    blocking_reason TEXT,
+    state_changed_at TIMESTAMP,
+    state_changed_by VARCHAR(255)
+);
+
+CREATE TABLE state_transitions (
+    id UUID PRIMARY KEY,
+    system_id UUID REFERENCES rmf_systems(id),
+    from_state VARCHAR(50),
+    to_state VARCHAR(50),
+    triggered_by VARCHAR(255),
+    reason TEXT,
+    timestamp TIMESTAMP,
+    metadata JSONB
+);
+
+
+4. System-Artifact Linking
+Current Problem:
+You have artifacts floating around
+No clear connection between "which SBOM belongs to which system"
+What You Need: When someone uploads an SBOM, they specify: "This is for the Cloud Infrastructure System"
+Database Schema:
+CREATE TABLE system_artifacts (
+    id UUID PRIMARY KEY,
+    system_id UUID REFERENCES rmf_systems(id),
+    artifact_type VARCHAR(50),  -- SBOM, SSP, SAP, SAR, POAM
+    artifact_url TEXT,
+    artifact_data JSONB,
+    uploaded_at TIMESTAMP,
+    uploaded_by VARCHAR(255)
+);
+
+
+5. Real-Time Status Updates (SSE)
+Current Problem:
+User clicks "Run Assessment"
+Browser waits... and waits... maybe times out
+User has no idea if it's working
+What You Need: Server-Sent Events (SSE) - Live updates streaming to browser
+How It Works:
+1. User clicks "Run Assessment"
+2. API immediately responds: "Assessment started, ID: abc123"
+3. Browser opens SSE connection
+4. Backend streams updates:
+   "Phase 1: Running control checks... 25%"
+   "Phase 2: Collecting evidence... 50%"
+   "Phase 3: Generating SAR... 75%"
+   "Complete! SAR available for download"
+
+Technical Implementation:
+from fastapi import FastAPI
+from sse_starlette.sse import EventSourceResponse
+
+@app.get("/api/systems/{system_id}/assessment/stream")
+async def assessment_stream(system_id: str):
+    async def event_generator():
+        yield {
+            "event": "status",
+            "data": json.dumps({"phase": "Starting assessment", "progress": 0})
+        }
+        # ... more updates
+
+    return EventSourceResponse(event_generator())
+
+
+6. Webhook Receivers
+Current Problem:
+Your backend can call external services
+But external services can't notify you back
+What You Need: Webhook endpoints where agents can send notifications
+Example 1: Agent Completion Webhook
+@app.post("/api/webhooks/agent-callback")
+async def agent_callback(payload: AgentCallback):
+    # Agent finished work
+    execution_id = payload.execution_id
+    status = payload.status
+    output = payload.output
+
+    # Update database
+    update_execution_status(execution_id, status, output)
+
+    # Advance workflow if needed
+    if status == "completed":
+        advance_workflow_state(execution_id)
+
+    # Notify user via SSE
+    send_sse_update(execution_id, "Agent completed")
+
+Example 2: GitHub Webhook
+@app.post("/api/webhooks/github")
+async def github_webhook(payload: GitHubPayload):
+    # Code pushed to repo
+    system_id = get_system_for_repo(payload.repository)
+
+    # Log change
+    log_drift_event(system_id, "Code change detected")
+
+    # Check if reauth required
+    if is_significant_change(payload):
+        transition_state(system_id, "REAUTHORIZATION_REQUIRED")
+
+
+Concrete Example: SSP Generation with Gates
+Old Flow (What You Had) ❌
+User clicks "Generate SSP"
+   ↓
+API generates SSP immediately
+   ↓
+Returns SSP JSON
+
+New Flow with Gates (What You Need) ✅
+User clicks "Generate SSP"
+   ↓
+API checks: Is categorization approved? NO → Block with error
+   ↓
+API checks: Is baseline locked? NO → Block with error
+   ↓
+API checks: Does Component Definition exist? NO → Block with error
+   ↓
+All gates passed ✓
+   ↓
+API triggers AutoDoc agent
+   ↓
+API immediately returns: "SSP generation in progress, execution_id: xyz"
+   ↓
+SSE stream opens, shows live progress
+   ↓
+AutoDoc finishes, calls webhook with completed SSP
+   ↓
+API stores SSP in database
+   ↓
+SSE stream notifies browser: "SSP ready!"
+   ↓
+User downloads SSP
+
+
+PART 2: Connect Agent Microservices
+Timeline: 3-4 weeks
+Team: Backend devs + agent teams
+Goal: Integrate 15 agents into the engine
+Prerequisites
+Before starting Part 2, you must document for each agent:
+Where Is It?
+Deployed URL: https://autodoc-agent.railway.app
+Health check: GET /health
+How Do I Talk to It?
+Endpoint: POST /execute
+Input format (JSON schema)
+Output format (JSON schema)
+How Long Does It Take?
+Timeout: 300 seconds
+Synchronous or asynchronous?
+What If It Fails?
+Retry: 3 times
+Fallback behavior
+When Should I Call It?
+Triggered by: User action? Webhook? Schedule?
+Required gates
+
+Agent Registry Configuration
+Create a phone book of agents:
+agents:
+  autodoc:
+    url: https://autodoc.railway.app
+    timeout: 300
+    retry: 3
+    purpose: "Document generation (SSP, SAP, SAR, POA&M)"
+
+  github_sentinel:
+    url: https://github-sentinel.railway.app
+    timeout: 60
+    retry: 2
+    purpose: "Code monitoring and evidence"
+
+  control_enforcement:
+    url: https://control-enforcement.railway.app
+    timeout: 600
+    retry: 3
+    purpose: "Automated control testing"
+
+  # ... 12 more agents
+
+
+Integration Work
+For Each Agent:
+Build Agent Caller
+class AgentCaller:
+    def __init__(self, agent_config):
+        self.url = agent_config['url']
+        self.timeout = agent_config['timeout']
+        self.retry = agent_config['retry']
+
+    async def execute(self, input_data, callback_url):
+        payload = {
+            "input": input_data,
+            "callback_url": callback_url
+        }
+        response = await self.http_client.post(
+            f"{self.url}/execute",
+            json=payload,
+            timeout=self.timeout
+        )
+        return response.json()
+
+Add Error Handling
+async def call_agent_with_retry(agent_name, input_data):
+    agent = get_agent_config(agent_name)
+    caller = AgentCaller(agent)
+
+    for attempt in range(agent['retry']):
+        try:
+            result = await caller.execute(input_data, callback_url)
+            return result
+        except TimeoutError:
+            if attempt == agent['retry'] - 1:
+                raise
+            await asyncio.sleep(5 * (attempt + 1))
+
+Add Result Aggregation
+async def run_assessment(system_id):
+    # Call 4 agents in parallel
+    results = await asyncio.gather(
+        call_agent("control_enforcement", control_data),
+        call_agent("vulnerability_compliance", sbom_data),
+        call_agent("evidence_collection", evidence_config),
+        call_agent("credential_monitor", repo_data)
+    )
+
+    # Aggregate findings
+    all_findings = []
+    for result in results:
+        all_findings.extend(result['findings'])
+
+    # Remove duplicates, sort by severity
+    unique_findings = deduplicate_findings(all_findings)
+    sorted_findings = sort_by_severity(unique_findings)
+
+    # Generate SAR
+    sar = await call_agent("autodoc", {
+        "type": "SAR",
+        "findings": sorted_findings
+    })
+
+    return sar
+
+
+Agent Roles (Redefined)
+Core Principle: Agents Are Workers, Not Managers
+The engine calls agents. Agents never orchestrate themselves.
+
+1. AutoDoc Agent
+Role
+Document generator (SSP, SAP, SAR, POA&M)
+Triggered By
+Engine (when gates passed)
+Never self-triggered
+Input
+{
+  "document_type": "SSP" | "SAP" | "SAR" | "POAM",
+  "system_id": "sys_123",
+  "data": {
+    "categorization": {...},
+    "baseline": {...},
+    "component_definition": {...}
+  }
+}
+
+Output
+{
+  "status": "completed",
+  "document": { /* OSCAL JSON */ },
+  "validation": "passed"
+}
+
+Does NOT
+❌ Decide when to generate documents
+❌ Validate gates
+❌ Approve anything
+
+2. GitHub Sentinel Agent
+Role
+Code/repo evidence extraction
+Triggered By
+Engine during assessment (active mode)
+GitHub webhooks during monitoring (passive mode)
+Input
+{
+  "repo_url": "github.com/company/repo",
+  "branch": "main",
+  "collect": ["commits", "dependencies", "security-config"]
+}
+
+Output
+{
+  "status": "completed",
+  "evidence": [
+    {
+      "type": "commit",
+      "content": {...},
+      "mapped_controls": ["AC-2", "SC-8"]
+    }
+  ]
+}
+
+Does NOT
+❌ Decide which evidence is "good enough"
+❌ Generate documents
+❌ Make risk decisions
+
+3. Control Enforcement Agent
+Role
+Automated control testing
+Triggered By
+Engine during assessment
+Input
+{
+  "system_id": "sys_123",
+  "baseline": "FedRAMP Moderate",
+  "controls_to_test": ["AC-2", "AU-2", "SC-8"]
+}
+
+Output
+{
+  "status": "completed",
+  "results": [
+    {
+      "control_id": "AC-2",
+      "status": "satisfied" | "not_satisfied",
+      "evidence": [...],
+      "findings": [...]
+    }
+  ]
+}
+
+Does NOT
+❌ Generate SAR (AutoDoc does)
+❌ Decide risk levels
+❌ Approve controls
+
+4-15. Other Agents
+All agents follow the same pattern:
+Receive input from engine
+Execute their specialized task
+Return results to engine
+Never orchestrate or make approval decisions
+
+Human Checkpoints
+The 3 Mandatory Human Approvals
+1. Categorization Approval (GATE 1)
+Who: Security team or system owner
+When: After AI suggests CIA ratings
+Decision: Approve/reject/modify CIA ratings
+Why Human?
+Categorization is a risk decision
+AI suggests, humans decide
+Legal/regulatory implications
+Business context required
+UI Flow:
+┌─────────────────────────────────────────────────┐
+│ Categorization Review: Production API Gateway   │
+├─────────────────────────────────────────────────┤
+│ AI Recommendation:                              │
+│   Confidentiality: Moderate (handles PII)       │
+│   Integrity: High (financial transactions)      │
+│   Availability: Moderate (not life-critical)    │
+│   PIA Required: YES                             │
+│                                                 │
+│ Rationale:                                      │
+│ - System processes customer PII                 │
+│ - Financial data requires high integrity        │
+│ - 4-hour downtime acceptable                    │
+│                                                 │
+│ Do you agree?                                   │
+│ ○ Yes, approve as-is                            │
+│ ○ No, modify ratings (opens form)              │
+│                                                 │
+│ [ Approve & Lock ]                              │
+└─────────────────────────────────────────────────┘
+
+
+2. Baseline Lock (GATE 2)
+Who: Security leadership or CISO
+When: After baseline selected
+Decision: Lock baseline (cannot change without audit trail)
+Why Human?
+Baseline determines compliance burden
+FedRAMP Moderate = 325 controls
+FedRAMP High = 421 controls
+Business decision (cost vs. risk)
+UI Flow:
+┌─────────────────────────────────────────────────┐
+│ Baseline Selection: Production API Gateway      │
+├─────────────────────────────────────────────────┤
+│ Selected: FedRAMP Moderate                      │
+│                                                 │
+│ Impact:                                         │
+│ - Controls: 325 (199 base + 126 enhancements)  │
+│ - Estimated Effort: 6-9 months                  │
+│ - Estimated Cost: $200K-$350K                   │
+│ - Annual Maintenance: $50K-$80K                 │
+│                                                 │
+│ ⚠️ WARNING: Once locked, cannot change without │
+│    re-starting the RMF process                  │
+│                                                 │
+│ [ Lock Baseline ]                               │
+└─────────────────────────────────────────────────┘
+
+
+3. Authorization Decision (GATE 3)
+Who: Authorizing Official (AO) only
+When: After assessment complete
+Decision: Authorize / Authorize with Conditions / Not Authorized
+Why Human?
+This is the legal authorization to operate
+AO accepts residual risk
+AO is accountable for security
+Cannot be automated
+UI Flow (AuthZsync):
+┌─────────────────────────────────────────────────┐
+│ Authorization Review: Production API Gateway    │
+│ Reviewed by: Jane Smith (CISO)                  │
+├─────────────────────────────────────────────────┤
+│ System Summary:                                 │
+│ - Categorization: Moderate/High/Moderate ✓      │
+│ - Baseline: FedRAMP Moderate ✓                  │
+│ - SSP: Version 2.1 (2026-01-05) ✓               │
+│                                                 │
+│ Assessment Results:                             │
+│ - Controls Tested: 300                          │
+│ - Satisfied: 234 (78%)                          │
+│ - Not Satisfied: 66 (22%)                       │
+│                                                 │
+│ Open POA&Ms:                                    │
+│ - Critical: 3 (due in 30 days)                  │
+│ - High: 9 (due in 60 days)                      │
+│ - Medium: 38 (due in 90 days)                   │
+│                                                 │
+│ Residual Risk: MEDIUM                           │
+│                                                 │
+│ Risk Statement:                                 │
+│ System has 3 critical findings related to MFA   │
+│ implementation. Team committed to remediation   │
+│ within 30 days. All other risks acceptable.     │
+│                                                 │
+│ AO Decision:                                    │
+│ ○ Authorize (accept all risks)                  │
+│ ● Authorize with Conditions                     │
+│ ○ Not Authorized (deny)                         │
+│                                                 │
+│ Conditions:                                     │
+│ ☑ Must implement MFA within 30 days             │
+│ ☑ Must provide weekly POA&M updates             │
+│ ☑ Must complete security training               │
+│                                                 │
+│ Authorization Period: 3 years (Jan 2026-2029)   │
+│                                                 │
+│ [ Sign & Authorize ]                            │
+└─────────────────────────────────────────────────┘
+
+After Signing:
+Decision recorded immutably
+ATO certificate generated
+System transitions to CONTINUOUS_MONITORING
+Monitoring agents activated
+
+Technical Architecture
+System Components
+┌─────────────────────────────────────────────────────────┐
+│                   FRONTEND (React)                      │
+│  - System Registry UI                                   │
+│  - Workflow Dashboard                                   │
+│  - Approval Interfaces                                  │
+│  - AuthZsync (AO Portal)                                │
+└────────────────────┬────────────────────────────────────┘
+                     │ REST API + SSE
+                     ↓
+┌─────────────────────────────────────────────────────────┐
+│            RMF ORCHESTRATION ENGINE (FastAPI)           │
+│                                                         │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐ │
+│  │ State        │  │ Gate         │  │ Workflow     │ │
+│  │ Machine      │  │ Enforcer     │  │ Manager      │ │
+│  └──────────────┘  └──────────────┘  └──────────────┘ │
+│                                                         │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐ │
+│  │ Agent        │  │ Webhook      │  │ SSE          │ │
+│  │ Caller       │  │ Receiver     │  │ Broadcaster  │ │
+│  └──────────────┘  └──────────────┘  └──────────────┘ │
+└────────────────────┬────────────────────────────────────┘
+                     │
+                     ↓
+┌─────────────────────────────────────────────────────────┐
+│                DATABASE (PostgreSQL)                     │
+│  - rmf_systems                                          │
+│  - rmf_state                                            │
+│  - state_transitions (audit log)                        │
+│  - categorization_decisions                             │
+│  - baseline_decisions                                   │
+│  - authorization_decisions                              │
+│  - system_artifacts                                     │
+│  - agent_executions                                     │
+└─────────────────────────────────────────────────────────┘
+
+                     Calls ↓
+
+┌────────────────┬────────────────┬────────────────┐
+│   AutoDoc      │  GitHub        │  Control       │
+│   Agent        │  Sentinel      │  Enforcement   │
+│   (External)   │  (External)    │  (External)    │
+└────────────────┴────────────────┴────────────────┘
+        │                  │                 │
+        └──────────────────┼─────────────────┘
+                           │
+                Callbacks ↓
+┌─────────────────────────────────────────────────────────┐
+│           /webhooks/agent-callback                       │
+│           (Part of RMF Engine)                          │
+└─────────────────────────────────────────────────────────┘
+
+
+Database Schema (Complete)
+-- ============================================
+-- PART 1: System Registry
+-- ============================================
+
+CREATE TABLE rmf_systems (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name VARCHAR(255) NOT NULL,
+    description TEXT,
+    owner_email VARCHAR(255) NOT NULL,
+    owner_name VARCHAR(255),
+    architecture_description TEXT,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+-- ============================================
+-- PART 2: RMF State Machine
+-- ============================================
+
+CREATE TABLE rmf_state (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    system_id UUID REFERENCES rmf_systems(id) ON DELETE CASCADE,
+    current_state VARCHAR(50) NOT NULL,
+    next_action TEXT,
+    blocking_reason TEXT,
+    state_changed_at TIMESTAMP DEFAULT NOW(),
+    state_changed_by VARCHAR(255)
+);
+
+CREATE TABLE state_transitions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    system_id UUID REFERENCES rmf_systems(id) ON DELETE CASCADE,
+    from_state VARCHAR(50),
+    to_state VARCHAR(50) NOT NULL,
+    triggered_by VARCHAR(255),
+    reason TEXT,
+    timestamp TIMESTAMP DEFAULT NOW(),
+    metadata JSONB
+);
+
+-- ============================================
+-- PART 3: Human Decisions (IMMUTABLE)
+-- ============================================
+
+CREATE TABLE categorization_decisions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    system_id UUID REFERENCES rmf_systems(id) ON DELETE CASCADE,
+    confidentiality VARCHAR(50) NOT NULL,
+    integrity VARCHAR(50) NOT NULL,
+    availability VARCHAR(50) NOT NULL,
+    pia_required BOOLEAN NOT NULL,
+    rationale TEXT,
+    approved_by VARCHAR(255) NOT NULL,
+    approved_at TIMESTAMP DEFAULT NOW(),
+    immutable BOOLEAN DEFAULT TRUE
+);
+
+CREATE TABLE baseline_decisions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    system_id UUID REFERENCES rmf_systems(id) ON DELETE CASCADE,
+    baseline VARCHAR(50) NOT NULL,  -- FedRAMP Low/Moderate/High
+    profile_version VARCHAR(50),
+    control_count INT,
+    estimated_effort TEXT,
+    estimated_cost TEXT,
+    locked_by VARCHAR(255) NOT NULL,
+    locked_at TIMESTAMP DEFAULT NOW(),
+    immutable BOOLEAN DEFAULT TRUE
+);
+
+CREATE TABLE authorization_decisions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    system_id UUID REFERENCES rmf_systems(id) ON DELETE CASCADE,
+    decision VARCHAR(50) NOT NULL,  -- AUTHORIZED, AUTHORIZED_WITH_CONDITIONS, NOT_AUTHORIZED
+    ao_name VARCHAR(255) NOT NULL,
+    ao_email VARCHAR(255) NOT NULL,
+    ao_role VARCHAR(255),
+    decision_at TIMESTAMP DEFAULT NOW(),
+    conditions TEXT[],
+    authorization_date DATE,
+    expiration_date DATE,
+    risk_statement TEXT,
+    immutable BOOLEAN DEFAULT TRUE
+);
+
+-- ============================================
+-- PART 4: Artifacts
+-- ============================================
+
+CREATE TABLE system_artifacts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    system_id UUID REFERENCES rmf_systems(id) ON DELETE CASCADE,
+    artifact_type VARCHAR(50) NOT NULL,  -- CD, SSP, SAP, SAR, POAM
+    artifact_format VARCHAR(50),  -- OSCAL, PDF, JSON
+    artifact_url TEXT,
+    artifact_data JSONB,
+    version VARCHAR(50),
+    uploaded_at TIMESTAMP DEFAULT NOW(),
+    uploaded_by VARCHAR(255)
+);
+
+-- ============================================
+-- PART 5: Agent Execution Tracking
+-- ============================================
+
+CREATE TABLE agent_executions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    execution_id UUID UNIQUE NOT NULL,
+    system_id UUID REFERENCES rmf_systems(id) ON DELETE CASCADE,
+    agent_name VARCHAR(100) NOT NULL,
+    input_data JSONB,
+    output_data JSONB,
+    status VARCHAR(50) NOT NULL,  -- running, completed, failed
+    started_at TIMESTAMP DEFAULT NOW(),
+    completed_at TIMESTAMP,
+    error_message TEXT
+);
+
+-- ============================================
+-- PART 6: Monitoring & Drift
+-- ============================================
+
+CREATE TABLE drift_events (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    system_id UUID REFERENCES rmf_systems(id) ON DELETE CASCADE,
+    drift_type VARCHAR(50),  -- code, config, policy, vulnerability
+    description TEXT,
+    severity VARCHAR(50),
+    affected_controls TEXT[],
+    requires_reauth BOOLEAN DEFAULT FALSE,
+    detected_at TIMESTAMP DEFAULT NOW(),
+    resolved_at TIMESTAMP
+);
+
+Summary: Key Takeaways
+🎯 The Big Idea
+The RMF Orchestration Engine is the central brain that:
+Knows where every system is in the RMF process
+Enforces sequencing (no skipping steps)
+Records human decisions immutably
+Calls agents when needed
+Never makes subjective decisions
+
+🚫 What Changes
+OLD: Agents orchestrate themselves
+NEW: Engine orchestrates agents
+OLD: No human checkpoints
+NEW: 3 mandatory human approvals
+OLD: Upload file → Get report
+NEW: Create system → Manage lifecycle → Get authorization
+OLD: No state tracking
+NEW: 21-state workflow with audit trail
+
+✅ Implementation Order
+Part 1 (Weeks 1-3): Build RMF Engine (no agents needed)
+Part 2 (Weeks 4-7): Integrate 15 agents
+Part 3 (Weeks 8-10): Build UIs and portals
+Part 4 (Weeks 11-12): Test and launch
+Total: 12 weeks from start to production
+
+Ready to build the RMF Orchestration Engine! 🚀
+
+
+
+CompliLedger RMF Workflow - Simple Explanation
+Version: 1.0
+Date: January 13, 2026
+Purpose: Explain the RMF workflow in simple, non-technical terms
+
+🎯 What Is This Whole System About?
+Imagine you're building a house (your software system) that needs to pass inspection (compliance certification). The RMF workflow is like a 20-step checklist that ensures:
+✅ You have proper plans and permits
+✅ You build everything correctly
+✅ An inspector checks everything
+✅ You get a certificate of occupancy
+✅ You maintain the house over time
+BUT - CompliLedger adds blockchain magic 🔐 to make all these steps tamper-proof and verifiable.
+
+🔐 What Do All These Crypto Terms Mean?
+DID (Decentralized Identifier) = Digital Passport
+Think of it as a unique ID card for your system, organization, and people that nobody can fake.
+Example:
+System DID: did:algo:sys_financial_platform
+Your DID: did:algo:user_john_doe
+VC (Verifiable Credential) = Digital Certificate
+Like a diploma or driver's license but for compliance decisions. Proves "This happened and this person approved it."
+Example:
+Categorization VC: "John Doe categorized this system as High Impact on January 10, 2026"
+Authorization VC: "CISO Jane Smith authorized this system on January 15, 2026"
+ZKP (Zero-Knowledge Proof) = Proof Without Revealing
+Proves something is true without showing the details.
+Example:
+Regular: "Here are all our vulnerabilities (sensitive!)"
+ZKP: "We have 0 critical vulnerabilities (proof included, but no details shared)"
+NFT (Non-Fungible Token) = Blockchain Badge
+A unique, permanent badge on the blockchain that says "This system is authorized."
+Think of it like: A trophy that can't be copied, stolen, or faked.
+
+📋 The 20 Steps Explained
+PHASE A: Getting Started (Steps 1-2)
+Step 1: Register Your System 🆔
+What happens: You create a new system in the platform Crypto magic: System gets a DID (digital passport) Real-world equivalent: Filing paperwork to start building a house
+Who does it: You click "Create New System" Output: System ID card (DID)
+
+Step 2: Describe Your System 📝
+What happens: You fill out a form describing what your system does Details needed:
+What's it for? (e.g., "Financial transactions platform")
+What data does it handle? (e.g., "Customer bank accounts")
+Who uses it? (e.g., "1000 employees, 10,000 customers")
+Real-world equivalent: Describing your house plans to the city Who does it: You fill out the form (AI can help)
+
+PHASE B: Making Decisions (Steps 3-6)
+Step 3: AI Suggests Risk Level 🤖
+What happens: AI analyzes your description and suggests:
+"This looks like HIGH risk" (because it handles money)
+"You need these privacy protections" (because it has customer data)
+Real-world equivalent: Architect suggests building codes you'll need Who does it: AutoDoc AI (but you decide, not the AI)
+
+Step 4: You Approve Risk Level ✅
+What happens: You review AI's suggestions and click "Approve" Crypto magic: Creates a Verifiable Credential (VC) that says:
+"John Doe approved this as HIGH RISK on Jan 10, 2026"
+This decision is now locked and can't be changed without audit trail
+Real-world equivalent: Signing off on building permit Who does it: You (human decision, not AI)
+
+Step 5: Choose Security Baseline 🛡️
+What happens: Based on HIGH risk, you choose security level:
+FedRAMP High: 421 security controls
+FedRAMP Moderate: 325 controls
+FedRAMP Low: 125 controls
+Real-world equivalent: Choosing building code (residential vs commercial) Who does it: You (AI can recommend)
+
+Step 6: Lock the Baseline 🔒
+What happens: Decision is frozen, creates audit trail Crypto magic: Baseline VC created Real-world equivalent: Permit is issued, can't change plans without re-approval
+
+PHASE C: Gathering Evidence (Steps 7-10)
+Step 7: Connect Your Code Repositories 🔗
+What happens: You link your GitHub repos, upload files Real-world equivalent: Showing the inspector where your construction site is
+Who does it: You configure connections
+
+Step 8: System Scans Everything 🔍
+What happens: Platform automatically:
+Reads your code
+Finds all libraries/dependencies
+Maps your system architecture
+Reads your policies
+Real-world equivalent: Inspector measuring and documenting your building Who does it: Automated agents (GitHub Sentinel, Ontology Builder)
+
+Step 9: Creating Component List 📦
+What happens: Platform builds official inventory:
+"Your system has 389 software libraries"
+"You're using AWS, GitHub, PostgreSQL"
+"You have 12 microservices"
+Real-world equivalent: Creating blueprint of your house Who does it: Ontology Builder Agent
+
+Step 10: Component List Approved ✅
+What happens: Inventory is validated and locked Crypto magic: Component Definition VC + optional ZKP Output: Official OSCAL Component Definition Real-world equivalent: Blueprint is stamped and approved
+
+PHASE D: Writing Documentation (Steps 11-13)
+Step 11: Generate Security Plan (SSP) 📄
+What happens: AI writes your System Security Plan:
+"Here's how we protect data..."
+"Here's our backup strategy..."
+"Here's who's responsible..."
+Using:
+Your system description (Step 2)
+Your risk level (Step 4)
+Your component list (Step 10)
+Your policies (Step 8)
+Real-world equivalent: Writing construction documentation Who does it: AutoDoc AI (you review and edit)
+
+Step 12: Security Plan Approved ✅
+Crypto magic: SSP VC created Output: Official OSCAL SSP document Real-world equivalent: Construction plan is approved
+
+Step 13: Assessment Plan Created (SAP) 📋
+What happens: AI creates test plan:
+"We'll check controls AC-1, AC-2, AC-3..."
+"We'll run vulnerability scans"
+"We'll review policies"
+Real-world equivalent: Inspector's checklist Who does it: AutoDoc AI
+
+PHASE E: Testing Everything (Steps 14-16)
+Step 14: Run All Tests 🧪
+What happens: AI agents check everything:
+Technical Tests:
+VCA (Vulnerability Agent): "Scan for security holes"
+CMA (Credential Agent): "Check for exposed passwords"
+CEA (Control Agent): "Test security controls"
+Policy Tests:
+PEA (Policy Agent): "Do you have required policies?"
+Real-world equivalent: Building inspector checking electrical, plumbing, structure Who does it: Multiple AI agents (automated)
+
+Step 15: Test Results Generated (SAR) 📊
+What happens: AI creates assessment report:
+"✅ 300 controls PASSED"
+"❌ 25 controls FAILED"
+"Here's what needs fixing..."
+Crypto magic: SAR VC created Real-world equivalent: Inspector's report with pass/fail Who does it: AutoDoc AI
+
+Step 16: Fix-It List Created (POA&M) 🔧
+What happens: AI creates remediation tasks:
+"Fix CVE-2023-12345 in Express library"
+"Update password policy"
+"Due: 7 days (Critical), 30 days (High)"
+Crypto magic: POA&M VC created Real-world equivalent: Punch list of things to fix Who does it: AutoDoc AI Sent to: DevSync (developer task board)
+
+PHASE F: Getting Approval (Steps 17-19)
+Step 17: Authorizing Official Reviews 👔
+What happens: Your CISO/boss reviews everything:
+System Security Plan (SSP)
+Test Results (SAR)
+Fix-It List (POA&M)
+Risk Summary
+🎯 AUDITPACK HOOK #1 (Pre-Authorization) AuditPack creates a review package with:
+All documents (SSP, SAP, SAR, POA&M)
+Component Definition
+Evidence pointers
+Risk dashboard
+Real-world equivalent: Final walkthrough with city inspector Who does it: Your boss (Authorizing Official) Interface: AuthZSync portal
+
+Step 18: Decision Made ✅ / ❌
+What happens: Boss decides:
+Option 1: AUTHORIZED ✅
+"System can go live"
+Valid for 3 years
+Option 2: AUTHORIZED WITH CONDITIONS ⚠️
+"Fix critical issues in 7 days"
+"Monthly reports required"
+Option 3: NOT AUTHORIZED ❌
+"Too risky, fix everything first"
+Crypto magic: Authorization VC created (immutable record) Real-world equivalent: Certificate of Occupancy (or rejection)
+
+Step 19: Blockchain Proof Created ⛓️
+What happens: Authorization is anchored to blockchain
+🎯 AUDITPACK HOOK #2 (Final Authorization) AuditPack creates final package with:
+All documents
+Authorization decision
+Boss's digital signature
+Cryptographic hashes
+Blockchain proof reference
+Optional: Authorization NFT (permanent badge)
+Crypto magic:
+Hash of authorization → Algorand blockchain
+NFT minted: "System XYZ Authorized"
+This is now permanent and can never be altered
+Real-world equivalent: Official certificate recorded at city hall + framed diploma on the wall
+
+PHASE G: Staying Compliant (Step 20)
+Step 20: Continuous Monitoring 🔄
+What happens: System watches for changes:
+Monitors:
+New code commits (GitHub Sentinel)
+New vulnerabilities (VCA)
+Config changes (Drift Detection)
+Exposed credentials (CMA)
+If something major changes:
+Triggers reassessment (back to Step 14)
+May require reauthorization (back to Step 17)
+Real-world equivalent: Ongoing building inspections Who does it: Automated agents (24/7)
+
+🎯 What AuditPack Does (The Two Hooks)
+Hook #1: Pre-Authorization Package (After Step 17)
+When: After all testing is done, before boss reviews What AuditPack does:
+Creates a beautiful review package:
+├─ Executive Summary (1 page)
+├─ System Security Plan (SSP) - 100 pages
+├─ Assessment Plan (SAP) - 20 pages
+├─ Test Results (SAR) - 50 pages
+├─ Fix-It List (POA&M) - 10 pages
+├─ Component Inventory
+├─ Evidence Index
+└─ Risk Dashboard
+
+For whom: Authorizing Official (your boss) Format: PDF, Excel, Word (human-readable)
+
+Hook #2: Final Authorization Package (After Step 19)
+When: After boss approves and blockchain proof is created What AuditPack does:
+Creates permanent compliance package:
+├─ All documents (from Hook #1)
+├─ Authorization Decision Record
+│  ├─ Who approved: Jane Doe (CISO)
+│  ├─ When: Jan 15, 2026
+│  ├─ Decision: AUTHORIZED
+│  └─ Conditions: Fix 2 critical issues in 7 days
+├─ Cryptographic Hashes
+│  ├─ SSP hash: 0xabc123...
+│  ├─ SAR hash: 0xdef456...
+│  └─ Authorization hash: 0x789ghi...
+├─ Blockchain Proof
+│  ├─ Algorand Transaction: ALG-TX-12345
+│  ├─ Block Number: 12,345,678
+│  └─ Timestamp: 2026-01-15T14:30:00Z
+└─ Optional: Authorization NFT
+   ├─ NFT ID: #001
+   ├─ Owner: Financial Platform System
+   └─ Proof URL: https://algoexplorer.io/tx/...
+
+For whom:
+Auditors (verification)
+Regulators (compliance proof)
+Insurance companies (risk assessment)
+Courts (legal evidence)
+Format: Cryptographically sealed ZIP file
+
+🔐 Why All the Crypto Stuff?
+Without Blockchain (Traditional Way):
+Boss: "I approved this system on Jan 15"
+Auditor: "Prove it"
+Boss: "Um... here's my email?"
+Auditor: "Emails can be faked..."
+
+With Blockchain (CompliLedger Way):
+Boss: "I approved this system on Jan 15"
+Auditor: "Prove it"
+Boss: "Here's the blockchain transaction + NFT"
+Auditor:
+  ✅ Checks blockchain: Transaction exists
+  ✅ Checks NFT: Owned by system
+  ✅ Checks hash: Documents haven't changed
+  ✅ Checks timestamp: Jan 15, 2026 at 14:30
+Auditor: "Perfect, I can verify this independently"
+
+
+🎨 Simple Visual Flow
+YOU (System Owner)
+  ↓
+1-2: Describe your system
+  ↓
+3-6: Make risk decisions (with AI help)
+  ↓ [Decision locked in blockchain]
+  ↓
+7-10: Connect repos, scan everything
+  ↓
+11-13: AI writes documentation
+  ↓
+14-16: AI tests everything
+  ↓
+17: 🎁 AUDITPACK creates review package
+  ↓
+18: BOSS reviews and approves
+  ↓
+19: ⛓️ AUDITPACK creates blockchain proof + NFT
+  ↓
+20: System monitors forever
+
+
+💡 Key Principles (Simple Version)
+1. Humans Decide, AI Assists
+❌ AI does NOT make authorization decisions
+✅ AI helps write documents, run tests, suggest risks
+✅ YOU and your BOSS make all important decisions
+2. Everything is Traceable
+Every decision has a digital signature
+Every change has an audit trail
+Every document has a cryptographic hash
+3. Blockchain = Permanent Proof
+Can't be deleted
+Can't be altered
+Can be verified by anyone
+4. Privacy-Preserving (ZKP)
+Prove you're compliant without revealing sensitive details
+Example: "We have 0 critical vulnerabilities" (without listing what they were)
+
+🤔 Real-World Example
+Scenario: You're launching a new payment processing system
+Traditional Way (Months of Work):
+❌ Manually write 500-page security plan
+❌ Hire expensive consultants
+❌ Email documents back and forth
+❌ Schedule meetings for approvals
+❌ Hope nothing gets lost
+❌ Re-do everything if something changes
+Total time: 6-12 months
+Cost: $200K - $500K
+
+CompliLedger Way (Weeks of Work):
+✅ Describe system (30 minutes)
+✅ Connect GitHub (10 minutes)
+✅ AI generates plan (1 day)
+✅ AI runs tests (1 day)
+✅ Review results (2 hours)
+✅ Boss approves via dashboard (15 minutes)
+✅ Blockchain proof created (instant)
+✅ NFT badge minted (instant)
+Total time: 2-3 weeks
+Cost: $20K - $50K
+Savings: 75% time, 80% cost 💰
+
+📊 What Each Stakeholder Sees
+You (System Owner):
+Clean dashboard
+Step-by-step wizard
+AI help at every step
+Progress bar: "Step 14 of 20"
+Your Boss (Authorizing Official):
+Executive summary
+Risk dashboard
+"Approve" or "Reject" button
+All details if needed
+Auditor:
+Verification portal
+Check blockchain proof
+Download evidence package
+Verify signatures
+Regulator:
+Public proof (no sensitive data)
+Blockchain verification
+Compliance status dashboard
+
+✅ Final Summary
+In the simplest terms:
+You describe your system (Steps 1-2)
+You make risk decisions (Steps 3-6) → Locked in blockchain
+AI scans everything (Steps 7-10)
+AI writes all documents (Steps 11-13)
+AI tests everything (Steps 14-16)
+AuditPack packages for review (Step 17) 🎁
+Your boss approves (Step 18) ✅
+AuditPack creates blockchain proof (Step 19) ⛓️
+System monitors forever (Step 20) 🔄
+The crypto magic ensures:
+✅ Nobody can fake approvals
+✅ Nobody can alter documents
+✅ Anyone can verify compliance
+✅ Everything is permanent and traceable
+Think of it as: Netflix for Compliance + Blockchain for Proof 🎬⛓️
+
+Bottom Line: CompliLedger automates the boring parts (writing documents, running tests) and adds cryptographic superpowers (blockchain proofs, verifiable credentials) to make compliance fast, cheap, and trustworthy. 🚀
+Document Status: ✅ Complete
+Intended Audience: Non-technical stakeholders, executives, business users
+Next Steps: Review with team, gather feedback
+
+
+YES - This is EXACTLY What Part 1 Is RMF
+ENGINE
+You've perfectly articulated the core architecture. Let me con rm what's in the plan:
+The RMF Orchestration Engine (Part 1)
+What It Is
+A deterministic state machine that lives in your main backend ( compliledger/backend). This is
+the core orchestrator, not an agent.
+What It Owns
+1. RMF Lifecycle States
+Exactly as you listed:
+SYSTEM_CONTEXT_INTAKE - System created, gathering basic info
+CATEGORIZATION_PENDING - Awaiting human approval of CIA ratings
+CATEGORIZATION_LOCKED - Human approved, gate passed
+BASELINE_SELECTED - FedRAMP level chosen
+BASELINE_LOCKED - Human locked baseline, gate passed
+COMPONENTS_INGESTED - Artifacts uploaded and normalized
+CD_GENERATED - Component De nition created
+SSP_GENERATED - System Security Plan created
+SAP_GENERATED - Security Assessment Plan created
+ASSESSMENT_READY - Ready to run assessment
+ASSESSMENT_IN_PROGRESS - Assessment executing
+ASSESSMENT_COMPLETE - SAR generated
+POAM_GENERATED - Plan of Action created
+AUTHORIZATION_PENDING - Awaiting AO decision
+AUTHORIZED - ATO granted by human AO
+AUTHORIZED_WITH_CONDITIONS - ATO with conditions
+NOT_AUTHORIZED - ATO denied
+CONTINUOUS_MONITORING - Active monitoring phase
+REAUTHORIZATION_REQUIRED - Signi cant change detected
+2. Sequencing Rules
+The engine enforces order:
+Cannot do SSP_GENERATED unless:
+✓ CATEGORIZATION_LOCKED = true
+✓ BASELINE_LOCKED = true
+✓ CD_GENERATED = true
+Cannot do ASSESSMENT_IN_PROGRESS unless:
+✓ SAP_GENERATED = true
+✓ BASELINE_LOCKED = true
+Cannot do AUTHORIZED unless:
+✓ SSP_GENERATED = true
+✓ ASSESSMENT_COMPLETE = true
+✓ POAM_GENERATED = true
+✓ Human AO makes decision (not automated)
+3. Gating Logic
+The engine blocks invalid transitions:
+Example 1: Trying to generate SSP too early
+Request: POST /systems/{id}/oscal/ssp
+↓
+Engine checks current state: BASELINE_SELECTED (not locked)
+↓
+Engine blocks: "Cannot generate SSP. Gate not passed: baseline must be
+locked"
+↓
+Returns HTTP 403
+Example 2: Trying to authorize without assessment
+Request: POST /systems/{id}/authorization
+Engine checks current state: SSP_GENERATED
+Engine checks: SAR exists? NO
+Engine blocks: "Cannot authorize. Assessment not complete"
+↓
+↓
+↓
+↓
+Returns HTTP 403
+4. Human Approval Tracking
+The engine never makes subjective decisions. It only:
+Records human decisions:
+Who approved categorization (user ID, timestamp)
+Who locked baseline (user ID, timestamp)
+Who made ATO decision (AO identity, timestamp, decision, conditions)
+Enforces immutability:
+Once categorization locked, cannot unlock without audit trail
+Once ATO granted, decision is permanent record
+Changes require new record, not overwrite
+Provides decision points:
+"Categorization ready for human review"
+"Assessment complete, ready for AO review"
+"Drift detected, human review required"
+5. Agent Orchestration (Not Agent Execution)
+The engine calls agents, but agents are external:
+What the engine does:
+Current state: BASELINE_LOCKED
+Human clicks: "Generate SSP"
+↓
+Engine validates: Gates passed? YES
+Engine transitions to: SSP_GENERATION_IN_PROGRESS
+↓
+Engine calls: AutoDoc Agent (external microservice)
+Engine provides: system_id, categorization, baseline, CD
+Engine registers: execution_id, started_at
+↓
+Engine waits for: Agent callback webhook
+↓
+Agent completes, calls webhook
+↓
+Engine receives: SSP OSCAL JSON
+Engine validates: OSCAL schema valid? YES
+Engine stores: SSP in database
+Engine transitions to: SSP_GENERATED
+↓
+Engine evaluates: Can we advance to next phase?
+Engine checks: SAP needed next
+Engine updates: workflow state, next_action = "Generate SAP"
+What the engine does NOT do:
+Generate SSP itself (AutoDoc agent does this)
+Decide if SSP is "good enough" (human reviews)
+Auto-approve categorization (human approves)
+Auto-grant ATO (human AO decides)
+6. Deterministic Work ow Transitions
+The engine uses deterministic rules, no AI/ML decisions:
+IF state = CATEGORIZATION_LOCKED AND baseline_locked = true
+THEN next_state_options = [COMPONENTS_INGESTED, CD_GENERATED]
+IF state = CD_GENERATED AND ssp_exists = false
+THEN next_action = "Generate SSP"
+THEN allow_transition_to = SSP_GENERATION_IN_PROGRESS
+IF state = ASSESSMENT_COMPLETE AND poam_exists = true
+THEN next_action = "Submit for AO Review"
+THEN allow_transition_to = AUTHORIZATION_PENDING
+IF state = AUTHORIZED AND drift_detected = true
+THEN next_action = "Human Review Required"
+THEN allow_transition_to = REAUTHORIZATION_REQUIRED
+No subjectivity. No judgment. Just rules.
+What the Engine Database Looks Like
+System Work ow State Table
+system_workflow_state
+- system_id
+...)
+true})
+- current_state (enum: SYSTEM_CONTEXT_INTAKE | CATEGORIZATION_PENDING |
+- gates_passed (JSONB: {"categorization_locked": true, "baseline_locked":
+- next_action_required (TEXT: "Generate SSP" | "Awaiting AO Decision")
+- blocking_reason (TEXT: "Baseline not locked" | null)
+- state_changed_at (timestamp)
+- state_changed_by (user_id or "SYSTEM")
+State Transition Log (Audit Trail)
+state_transitions
+- id
+- system_id
+- from_state
+- to_state
+- transition_reason (TEXT: "Human approved categorization")
+- triggered_by (user_id or agent_name or "SYSTEM")
+- transition_timestamp
+- metadata (JSONB: additional context)
+Where This Engine Lives
+In your existing backend:
+compliledger/backend/app/
+├── services/
+│ ├── rmf_orchestrator.py ← THE ENGINE (NEW)
+│ ├── gate_enforcer.py ← Gate validation (NEW)
+│ ├── state_machine.py ← State transitions (NEW)
+│ ├── agent_caller.py ← Calls external agents (NEW)
+│ ├── workflow_manager.py ← Workflow helpers (NEW)
+│ └── ... (existing services)
+├── api/routes/
+│ ├── systems.py │ ├── workflow.py │ ├── oscal.py ← System CRUD (NEW)
+← State transitions (NEW)
+← Modified to check gates
+│ └── ... (existing routes)
+└── models/
+├── system_models.py ← System, Workflow State (NEW)
+└── ... (existing models)
+Example: Engine Handling Assessment Work ow
+User clicks: "Run Assessment"
+API receives: POST /systems/{id}/assessment/start
+↓
+↓
+RMF Engine checks:
+- Current state? SSP_GENERATED ✓
+- SAP exists? YES ✓
+- Baseline locked? YES ✓
+- Gates passed? YES ✓
+Engine transitions: ASSESSMENT_READY → ASSESSMENT_IN_PROGRESS
+Engine logs: State transition, user_id, timestamp
+↓
+↓
+Engine calls 4 external agents (parallel):
+1. Control Enforcement Agent
+2. Vulnerability Compliance Agent
+3. Evidence Collection Agent
+4. Credential Monitor Agent
+↓
+Engine registers: 4 execution records, status = running
+Engine returns: HTTP 202 "Assessment started, execution_id: xyz"
+↓
+Agents work (external, not in engine)
+↓
+Agents complete, call webhook: POST /webhooks/agent-callback
+↓
+Engine receives: Agent results
+Engine validates: All 4 agents completed? YES ✓
+Engine aggregates: Findings from all 4 agents
+↓
+Engine calls: AutoDoc Agent to generate SAR
+Engine provides: Aggregated findings
+↓
+AutoDoc completes, calls webhook
+Engine receives: SAR OSCAL JSON
+Engine validates: OSCAL schema valid? YES ✓
+Engine stores: SAR in database
+↓
+Engine transitions: ASSESSMENT_IN_PROGRESS → ASSESSMENT_COMPLETE
+Engine updates: next_action = "Generate POA&M"
+↓
+Engine calls: AutoDoc Agent to generate POA&M
+AutoDoc completes, calls webhook
+Engine receives: POA&M
+Engine stores: POA&M in database
+↓
+Engine transitions: ASSESSMENT_COMPLETE → AUTHORIZATION_PENDING
+Engine updates: next_action = "Awaiting AO Review"
+Engine notifies: AO (email/dashboard alert)
+↓
+Engine waits: For human AO decision (NO AUTOMATION)
+↓
+AO reviews, makes decision via UI
+AO submits: POST /systems/{id}/authorization
+Engine receives: {decision: "AUTHORIZED", conditions: [...], ao_identity:
+{...}}
+↓
+Engine validates: Is this user an AO? YES ✓
+Engine records: Decision (IMMUTABLE)
+Engine transitions: AUTHORIZATION_PENDING → AUTHORIZED
+Engine logs: AO identity, timestamp, decision
+↓
+Engine checks: Should we activate monitoring?
+Engine transitions: AUTHORIZED → CONTINUOUS_MONITORING
+Engine activates: GitHub Sentinel, Drift Detection agents
+Engine schedules: Periodic compliance checks
+The engine orchestrated everything. Made zero subjective decisions.
+Con rmation: This IS in the Plan
+Part 1 = Building the RMF Orchestration Engine
+State machine (deterministic)
+Gate enforcement (blocking invalid transitions)
+Work ow sequencing (enforcing RMF order)
+Human approval tracking (recording, not making decisions)
+Agent calling (triggering external microservices)
+Audit logging (immutable trail)
+Source of truth (system lifecycle state)
+Part 2 = Connecting the 15 Agents
+The agents are servants of the engine, not the other way around.
+Architecture Diagram
+┌─────────────────────────────────────────────────────────────┐
+│ RMF ORCHESTRATION ENGINE │
+│ (compliledger/backend) │
+│ │
+│ ┌──────────────┐ ┌─────────────┐ ┌──────────────┐ │
+│ │ State │ │ Gate │ │ Workflow │ │
+│ │ Machine │ │ Enforcer │ │ Manager │ │
+│ └──────────────┘ └─────────────┘ └──────────────┘ │
+│ │
+│ ┌──────────────────────────────────────────────────────┐ │
+│ │ System Lifecycle State (Source of Truth) │ │
+│ └──────────────────────────────────────────────────────┘ │
+└────────────────────────┬────────────────────────────────────┘
+│
+│ Calls agents when gates passed
+│
+┌────────────────┼────────────────┐
+│ │ │
+▼ ▼ ▼
+┌──────────────┐ ┌──────────────┐ ┌──────────────┐
+│ AutoDoc │ │ Control │ │ GitHub │
+│ Agent │ │ Enforcement │ │ Sentinel │
+│ (External) │ │ Agent │ │ Agent │
+└──────────────┘ └──────────────┘ └──────────────┘
+│ │ │
+└────────────────┼────────────────┘
+│
+│ Callbacks when complete
+│
+▼
+┌──────────────────────┐
+│ Webhook Receiver │
+│ (Part of Engine) │
+└──────────────────────┘
+│
+▼
+Engine updates state,
+evaluates next action
+Final Con rmation
+YES, the RMF Orchestration Engine is the core of Part 1
+It is:
+Deterministic
+A state machine
+The source of truth
+Separate from agents
+Never makes subjective decisions
+Calls agents but doesn't live inside them
+This is exactly what you need to build first, before integrating agents.
