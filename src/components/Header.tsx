@@ -139,8 +139,8 @@ const Header = () => {
           {[
             { to: '/compli', label: 'Home' },
             { to: '/company', label: 'CompliPortal' },
-            { to: '/regulations', label: 'Regulations' },
-            { to: '/auditor', label: 'AuditorPortal' },
+            { to: '/regulations', label: 'RegPortal' },
+            { to: '/auditor', label: 'AuditPortal' },
           ].map((item) => {
             const isActive = location.pathname === item.to || (item.to === '/compli' && location.pathname === '/');
             return (

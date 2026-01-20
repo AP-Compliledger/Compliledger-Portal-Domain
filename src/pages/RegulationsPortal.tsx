@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Upload, FileCode, FileJson, Shield, CheckCircle2, XCircle, AlertTriangle,
   HelpCircle, Download, ArrowRight, ArrowLeft, Hash, Clock, AlertCircle,
@@ -212,11 +213,13 @@ function PremiumLoader({ progress }: { progress: number }) {
   );
 }
 
-
 export default function RegulationsPortal() {
   const [step, setStep] = useState<AssessmentStep>('setup');
   const [selectedReg, setSelectedReg] = useState<string>('REG-SP');
   const [artifact, setArtifact] = useState<UploadedArtifact | null>(null);
+  const [uploadInputMode, setUploadInputMode] = useState<'upload' | 'paste'>('upload');
+  const [pasteType, setPasteType] = useState<'smart_contract' | 'sbom'>('smart_contract');
+  const [pastedArtifact, setPastedArtifact] = useState<string>('');
   const [detailedReport, setDetailedReport] = useState<MockReport | null>(null);
   const [activeTab, setActiveTab] = useState('overview');
   const [loadingProgress, setLoadingProgress] = useState(0);
@@ -225,10 +228,45 @@ export default function RegulationsPortal() {
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleFileUpload = useCallback(async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    const file = files[0];
+  const validateArtifactInput = useCallback((fileName: string, content: string): string | null => {
+    const lower = fileName.toLowerCase();
 
+    const looksLikeSmartContract =
+      content.includes('pragma solidity') ||
+      content.includes('contract ') ||
+      content.includes('function ') ||
+      content.includes('onlyOwner') ||
+      content.includes('require(');
+
+    const looksLikeSbom = (() => {
+      if (!lower.endsWith('.json')) return false;
+      try {
+        const json = JSON.parse(content);
+        return Boolean(json?.spdxVersion || json?.bomFormat);
+      } catch {
+        return false;
+      }
+    })();
+
+    if (lower.endsWith('.sol')) {
+      if (!looksLikeSmartContract) return 'File extension is .sol but content does not look like Solidity.';
+      return null;
+    }
+
+    if (lower.endsWith('.json')) {
+      if (!looksLikeSbom) return 'JSON uploaded, but it does not look like an SBOM (missing SPDX/CycloneDX fields).';
+      return null;
+    }
+
+    if (lower.endsWith('.txt')) {
+      if (looksLikeSmartContract) return null;
+      return 'Only Smart Contract (.sol/.txt) or SBOM (.json) artifacts are supported.';
+    }
+
+    return 'Only Smart Contract (.sol/.txt) or SBOM (.json) artifacts are supported.';
+  }, []);
+
+  const handleSingleFileUpload = useCallback(async (file: File) => {
     setArtifact({
       file,
       apiResponse: null,
@@ -241,6 +279,12 @@ export default function RegulationsPortal() {
       // Read file content
       const content = await file.text();
       const truncatedContent = content.length > 2000 ? content.slice(0, 2000) + '\n...[truncated]' : content;
+
+      const validationError = validateArtifactInput(file.name, content);
+      if (validationError) {
+        setArtifact(prev => prev ? { ...prev, status: 'error', fileContent: truncatedContent, insights: [validationError] } : null);
+        return;
+      }
 
       // Generate insights based on content
       const insights: string[] = [];
@@ -286,7 +330,22 @@ export default function RegulationsPortal() {
       console.error('Upload error:', error);
       setArtifact(prev => prev ? { ...prev, status: 'error' } : null);
     }
-  }, []);
+  }, [validateArtifactInput]);
+
+  const handleFileUpload = useCallback(async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    await handleSingleFileUpload(files[0]);
+  }, [handleSingleFileUpload]);
+
+  const handlePasteArtifact = useCallback(async () => {
+    const content = pastedArtifact.trim();
+    if (!content) return;
+
+    const filename = pasteType === 'sbom' ? 'pasted-sbom.json' : 'pasted-smartcontract.sol';
+    const type = pasteType === 'sbom' ? 'application/json' : 'text/plain';
+    const file = new File([content], filename, { type });
+    await handleSingleFileUpload(file);
+  }, [handleSingleFileUpload, pasteType, pastedArtifact]);
 
   const runAssessment = useCallback(async () => {
     if (!artifact?.apiResponse?.artifact_hash) return;
@@ -500,28 +559,68 @@ export default function RegulationsPortal() {
                 </div>
                 Upload Artifact
               </CardTitle>
-              <CardDescription className="text-white/50 mt-2">Upload a single Smart Contract or SBOM file for assessment</CardDescription>
+              <CardDescription className="text-white/50 mt-2">Upload a single Smart Contract / SBOM file, or paste the artifact content</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               {!artifact ? (
-                <div
-                  onClick={() => fileInputRef.current?.click()}
-                  onDragOver={e => { e.preventDefault(); e.currentTarget.classList.add('border-white/40', 'bg-white/[0.05]'); }}
-                  onDragLeave={e => { e.currentTarget.classList.remove('border-white/40', 'bg-white/[0.05]'); }}
-                  onDrop={e => { e.preventDefault(); e.currentTarget.classList.remove('border-white/40', 'bg-white/[0.05]'); handleFileUpload(e.dataTransfer.files); }}
-                  className="border-2 border-dashed border-white/20 rounded-2xl p-12 text-center cursor-pointer hover:border-white/30 hover:bg-white/[0.02] transition-all duration-300"
-                >
-                  <div className="w-16 h-16 mx-auto mb-5 rounded-2xl bg-gradient-to-br from-white/5 to-white/10 flex items-center justify-center border border-white/10">
-                    <Upload className="w-8 h-8 text-white/40" />
-                  </div>
-                  <p className="text-white font-medium text-lg mb-1">Drag & drop your artifact here</p>
-                  <p className="text-white/40 text-sm mb-5">or click to browse</p>
-                  {/* <div className="flex items-center justify-center gap-8 text-xs text-white/30">
-                    <span className="flex items-center gap-2"><FileCode className="w-4 h-4" /> .sol, .txt</span>
-                    <span className="flex items-center gap-2"><FileJson className="w-4 h-4" /> .json (SBOM)</span>
-                  </div> */}
-                  <input ref={fileInputRef} type="file" accept=".sol,.txt,.json,.xml" onChange={e => handleFileUpload(e.target.files)} className="hidden" />
-                </div>
+                <Tabs value={uploadInputMode} onValueChange={(v) => setUploadInputMode(v as 'upload' | 'paste')} className="w-full">
+                  <TabsList className="bg-white/[0.03] border border-white/10 rounded-xl p-1">
+                    <TabsTrigger value="upload" className="rounded-lg">Upload file</TabsTrigger>
+                    <TabsTrigger value="paste" className="rounded-lg">Paste artifact</TabsTrigger>
+                  </TabsList>
+
+                  <TabsContent value="upload" className="mt-5">
+                    <div
+                      onClick={() => fileInputRef.current?.click()}
+                      onDragOver={e => { e.preventDefault(); e.currentTarget.classList.add('border-white/40', 'bg-white/[0.05]'); }}
+                      onDragLeave={e => { e.currentTarget.classList.remove('border-white/40', 'bg-white/[0.05]'); }}
+                      onDrop={e => { e.preventDefault(); e.currentTarget.classList.remove('border-white/40', 'bg-white/[0.05]'); handleFileUpload(e.dataTransfer.files); }}
+                      className="border-2 border-dashed border-white/20 rounded-2xl p-12 text-center cursor-pointer hover:border-white/30 hover:bg-white/[0.02] transition-all duration-300"
+                    >
+                      <div className="w-16 h-16 mx-auto mb-5 rounded-2xl bg-gradient-to-br from-white/5 to-white/10 flex items-center justify-center border border-white/10">
+                        <Upload className="w-8 h-8 text-white/40" />
+                      </div>
+                      <p className="text-white font-medium text-lg mb-1">Drag & drop your artifact here</p>
+                      <p className="text-white/40 text-sm mb-5">or click to browse</p>
+                      <input ref={fileInputRef} type="file" accept=".sol,.txt,.json" onChange={e => handleFileUpload(e.target.files)} className="hidden" />
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="paste" className="mt-5 space-y-4">
+                    <div className="p-5 rounded-2xl bg-white/[0.03] border border-white/10">
+                      <div className="flex items-center justify-between gap-4 mb-4">
+                        <p className="text-white/70 text-sm">Paste Solidity code or an SBOM JSON (SPDX/CycloneDX)</p>
+                        <RadioGroup value={pasteType} onValueChange={(v) => setPasteType(v as 'smart_contract' | 'sbom')} className="flex items-center gap-3">
+                          <div className="flex items-center gap-2">
+                            <RadioGroupItem value="smart_contract" id="paste-smart-contract" />
+                            <Label htmlFor="paste-smart-contract" className="text-white/70 text-sm">Smart Contract</Label>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <RadioGroupItem value="sbom" id="paste-sbom" />
+                            <Label htmlFor="paste-sbom" className="text-white/70 text-sm">SBOM</Label>
+                          </div>
+                        </RadioGroup>
+                      </div>
+
+                      <Textarea
+                        value={pastedArtifact}
+                        onChange={(e) => setPastedArtifact(e.target.value)}
+                        placeholder={pasteType === 'sbom' ? '{\n  "bomFormat": "CycloneDX",\n  ...\n}' : 'pragma solidity ^0.8.19;\n\ncontract ...'}
+                        className="min-h-[220px] bg-black/20 border-white/10 text-white placeholder:text-white/30"
+                      />
+
+                      <div className="flex justify-end pt-4">
+                        <Button
+                          onClick={handlePasteArtifact}
+                          disabled={!pastedArtifact.trim()}
+                          className="bg-white text-black hover:bg-white/90 px-6 py-2.5 rounded-xl font-medium transition-all hover:shadow-lg hover:shadow-white/10"
+                        >
+                          Use pasted artifact
+                        </Button>
+                      </div>
+                    </div>
+                  </TabsContent>
+                </Tabs>
               ) : (
                 <div className="space-y-4">
                   {/* Artifact Info Card */}
