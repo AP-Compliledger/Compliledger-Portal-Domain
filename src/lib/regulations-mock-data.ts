@@ -199,7 +199,7 @@ export function runMockEvaluation(
     const scArtifact = artifacts.find(a => a.type === 'SMART_CONTRACT')!;
     extractedFacts.smartContract = {
       artifactHash: scArtifact.contentHash,
-      language: 'Solidity',
+      language: 'Smart Contract',
       signals: {
         ownershipModel: { detected: true, type: 'MULTISIG_OR_ROLE_BASED', confidence: 0.72 },
         upgradeability: { detected: true, pattern: 'PROXY_COMPATIBLE', confidence: 0.62 },

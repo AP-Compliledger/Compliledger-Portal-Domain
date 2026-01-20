@@ -249,7 +249,7 @@ export default function RegulationsPortal() {
     })();
 
     if (lower.endsWith('.sol')) {
-      if (!looksLikeSmartContract) return 'File extension is .sol but content does not look like Solidity.';
+      if (!looksLikeSmartContract) return 'File extension is .sol but content does not look like smart contract source code.';
       return null;
     }
 
@@ -292,7 +292,7 @@ export default function RegulationsPortal() {
         insights.push('Smart contract structure detected');
       }
       if (content.includes('pragma solidity')) {
-        insights.push('Solidity pragma directive found');
+        insights.push('Compiler pragma directive found');
       }
       if (content.includes('onlyOwner') || content.includes('require(msg.sender')) {
         insights.push('Access control modifiers identified');
@@ -559,15 +559,23 @@ export default function RegulationsPortal() {
                 </div>
                 Upload Artifact
               </CardTitle>
-              <CardDescription className="text-white/50 mt-2">Upload a single Smart Contract / SBOM file, or paste the artifact content</CardDescription>
+              <CardDescription className="text-white/50 mt-2">
+                Upload a single Smart Contract or SBOM file, or paste the artifact content
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               {!artifact ? (
                 <Tabs value={uploadInputMode} onValueChange={(v) => setUploadInputMode(v as 'upload' | 'paste')} className="w-full">
-                  <TabsList className="bg-white/[0.03] border border-white/10 rounded-xl p-1">
-                    <TabsTrigger value="upload" className="rounded-lg">Upload file</TabsTrigger>
-                    <TabsTrigger value="paste" className="rounded-lg">Paste artifact</TabsTrigger>
-                  </TabsList>
+                  <div className="flex items-center justify-between gap-3">
+                    <TabsList className="bg-white/[0.03] border border-white/10 rounded-xl p-1">
+                      <TabsTrigger value="upload" className="rounded-lg">Upload file</TabsTrigger>
+                      <TabsTrigger value="paste" className="rounded-lg">Paste artifact</TabsTrigger>
+                    </TabsList>
+                    <div className="hidden md:flex items-center gap-2">
+                      <Badge variant="outline" className="border-white/15 text-white/60 bg-white/[0.02]">Smart Contract: .sol / .txt</Badge>
+                      <Badge variant="outline" className="border-white/15 text-white/60 bg-white/[0.02]">SBOM: .json (SPDX/CycloneDX)</Badge>
+                    </div>
+                  </div>
 
                   <TabsContent value="upload" className="mt-5">
                     <div
@@ -582,6 +590,11 @@ export default function RegulationsPortal() {
                       </div>
                       <p className="text-white font-medium text-lg mb-1">Drag & drop your artifact here</p>
                       <p className="text-white/40 text-sm mb-5">or click to browse</p>
+                      <div className="flex items-center justify-center gap-2 text-xs text-white/35">
+                        <span className="flex items-center gap-1"><FileCode className="w-3.5 h-3.5" /> Smart Contract</span>
+                        <span className="text-white/20">|</span>
+                        <span className="flex items-center gap-1"><FileJson className="w-3.5 h-3.5" /> SBOM</span>
+                      </div>
                       <input ref={fileInputRef} type="file" accept=".sol,.txt,.json" onChange={e => handleFileUpload(e.target.files)} className="hidden" />
                     </div>
                   </TabsContent>
@@ -589,7 +602,7 @@ export default function RegulationsPortal() {
                   <TabsContent value="paste" className="mt-5 space-y-4">
                     <div className="p-5 rounded-2xl bg-white/[0.03] border border-white/10">
                       <div className="flex items-center justify-between gap-4 mb-4">
-                        <p className="text-white/70 text-sm">Paste Solidity code or an SBOM JSON (SPDX/CycloneDX)</p>
+                        <p className="text-white/70 text-sm">Paste smart contract source code or an SBOM JSON (SPDX/CycloneDX)</p>
                         <RadioGroup value={pasteType} onValueChange={(v) => setPasteType(v as 'smart_contract' | 'sbom')} className="flex items-center gap-3">
                           <div className="flex items-center gap-2">
                             <RadioGroupItem value="smart_contract" id="paste-smart-contract" />
@@ -605,7 +618,7 @@ export default function RegulationsPortal() {
                       <Textarea
                         value={pastedArtifact}
                         onChange={(e) => setPastedArtifact(e.target.value)}
-                        placeholder={pasteType === 'sbom' ? '{\n  "bomFormat": "CycloneDX",\n  ...\n}' : 'pragma solidity ^0.8.19;\n\ncontract ...'}
+                        placeholder={pasteType === 'sbom' ? '{\n  "bomFormat": "CycloneDX",\n  ...\n}' : 'contract MyContract {\n  // paste your contract here\n}'}
                         className="min-h-[220px] bg-black/20 border-white/10 text-white placeholder:text-white/30"
                       />
 

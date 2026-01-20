@@ -165,7 +165,7 @@
             "exploitAvailable": true
           },
           {
-            "name": "solidity-coverage",
+            "name": "contract-coverage",
             "version": "0.7.0",
             "vulnerability": "CVE-2022-AAAA",
             "severity": "HIGH"
@@ -381,11 +381,11 @@
       "likelihood": "HIGH",
       "affectedComponents": [
         "@openzeppelin/contracts@3.4.0 - 3 Critical CVEs",
-        "solidity-coverage@0.7.0 - 1 High CVE",
+        "contract-coverage@0.7.0 - 1 High CVE",
         "hardhat@2.0.0 - 1 High CVE"
       ],
       "recommendation": {
-        "shortFix": "Update all dependencies to latest secure versions.",
+        "shortFix": "Immediately address critical vulnerabilities in smart contract dependencies",
         "priority": "CRITICAL",
         "effort": "4-8 hours",
         "steps": [
