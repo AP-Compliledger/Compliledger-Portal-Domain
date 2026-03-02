@@ -22,6 +22,7 @@ import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSystems } from '@/hooks/useSystems';
 import { rmfSystemsApi } from '@/api';
+import type { RmfSystemListItem } from '@/api';
 
 interface SystemStats {
   total: number;
@@ -43,22 +44,22 @@ const CompanyDashboard: React.FC = () => {
   const [loadingSnapshot, setLoadingSnapshot] = useState(true);
 
   // Calculate system stats
-  const systems = systemsData?.items || [];
+  const systems: RmfSystemListItem[] = systemsData?.items || [];
   const authorizedStates = ['authorized', 'continuous_monitoring'];
   const pendingStates = ['system_created', 'system_context_draft', 'categorization_pending'];
 
   const stats: SystemStats = {
     total: systems.length,
     authorized: systems.filter(s => {
-      const state = s.workflow?.current_state || s.current_state || '';
+      const state = s.current_state || '';
       return authorizedStates.includes(state);
     }).length,
     inProgress: systems.filter(s => {
-      const state = s.workflow?.current_state || s.current_state || '';
+      const state = s.current_state || '';
       return state && !authorizedStates.includes(state) && !pendingStates.includes(state);
     }).length,
     pendingAction: systems.filter(s => {
-      const state = s.workflow?.current_state || s.current_state || 'system_created';
+      const state = s.current_state || 'system_created';
       return pendingStates.includes(state);
     }).length,
   };
@@ -84,8 +85,8 @@ const CompanyDashboard: React.FC = () => {
     .slice(0, 5);
 
   // Calculate workflow progress for a system
-  const getWorkflowProgress = (system: typeof systems[0]) => {
-    const state = system.workflow?.current_state || system.current_state || 'system_created';
+  const getWorkflowProgress = (system: RmfSystemListItem) => {
+    const state = system.current_state || 'system_created';
     const stateOrder = [
       'system_created', 'system_context_draft', 'categorization_pending', 'categorization_locked',
       'baseline_selected', 'baseline_locked', 'sources_connected', 'artifacts_ingested',
@@ -140,7 +141,7 @@ const CompanyDashboard: React.FC = () => {
               <h1 className="text-3xl font-bold bg-gradient-to-r from-foreground via-foreground to-foreground/70 bg-clip-text text-transparent">
                 Dashboard
               </h1>
-              <p className="text-muted-foreground">Real-time RMF compliance overview</p>
+              <p className="text-muted-foreground">Real-time Compliance Engine overview</p>
             </div>
           </div>
         </div>
@@ -275,7 +276,7 @@ const CompanyDashboard: React.FC = () => {
             ) : (
               <div className="space-y-4">
                 {recentSystems.map(system => {
-                  const state = system.workflow?.current_state || system.current_state || 'created';
+                  const state = system.current_state || 'created';
                   const progress = getWorkflowProgress(system);
                   return (
                     <Link
@@ -437,7 +438,7 @@ const CompanyDashboard: React.FC = () => {
               <Activity className="h-5 w-5 text-primary" />
             </div>
             <div>
-              <CardTitle>RMF Workflow Overview</CardTitle>
+              <CardTitle>Compliance Engine Workflow Overview</CardTitle>
               <CardDescription>
                 The Risk Management Framework guides your systems through a structured compliance process
               </CardDescription>

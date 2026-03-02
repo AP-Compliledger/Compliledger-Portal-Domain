@@ -24,15 +24,16 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { parseApiError } from '@/lib/api-error';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import { OscalArtifactViewerDialog } from '@/components/rmf/OscalArtifactViewerDialog';
 
 interface AssessmentResult {
   assessmentId: string;
   status: 'pending' | 'running' | 'complete' | 'failed';
-  totalControls: number;
-  passedControls: number;
-  failedControls: number;
-  passRate: number;
-  findings: number;
+  totalControls?: number;
+  passedControls?: number;
+  failedControls?: number;
+  passRate?: number;
+  findings?: number;
   sarId?: string;
 }
 
@@ -41,6 +42,7 @@ const EVIDENCE_SOURCES = [
   { id: 'github', label: 'GitHub Repository', description: 'Scan code repositories for compliance' },
   { id: 'iac', label: 'Infrastructure as Code', description: 'Terraform, CloudFormation configs' },
   { id: 'policies', label: 'Policy Documents', description: 'Rego/OPA policy files' },
+  { id: 'siem', label: 'SIEM / Logs', description: 'Ingest runtime/security events for evidence' },
 ];
 
 const AssessmentPage: React.FC = () => {
@@ -51,11 +53,15 @@ const AssessmentPage: React.FC = () => {
   const { data: system, isLoading: loadingSystem } = useSystem(id || '');
   const { data: gatesData } = useGatesStatus(id || '');
 
-  const [selectedSources, setSelectedSources] = useState<string[]>(['sbom', 'github', 'iac', 'policies']);
+  const [availableSources, setAvailableSources] = useState<string[]>(['sbom', 'github', 'iac', 'policies', 'siem']);
+  const [selectedSources, setSelectedSources] = useState<string[]>([]);
   const [isRunning, setIsRunning] = useState(false);
   const [assessmentResult, setAssessmentResult] = useState<AssessmentResult | null>(null);
   const [isGeneratingSAR, setIsGeneratingSAR] = useState(false);
   const [storedArtifacts, setStoredArtifacts] = useState<{ ssp_id?: string; sap_id?: string } | null>(null);
+  const [evidenceLoadError, setEvidenceLoadError] = useState<string | null>(null);
+  const [isDownloadingSar, setIsDownloadingSar] = useState(false);
+  const [sarViewerOpen, setSarViewerOpen] = useState(false);
 
   const gates = gatesData?.gates;
   const baselineLocked = gates?.baseline?.status === 'passed' || gates?.baseline?.locked === true;
@@ -66,6 +72,40 @@ const AssessmentPage: React.FC = () => {
       const stored = localStorage.getItem(`system_${id}_artifacts`);
       if (stored) {
         setStoredArtifacts(JSON.parse(stored));
+      }
+
+      const ingested = localStorage.getItem(`system_${id}_ingested_artifacts`);
+      if (ingested) {
+        try {
+          const parsed = JSON.parse(ingested);
+          if (Array.isArray(parsed)) {
+            const types = new Set<string>();
+            parsed.forEach((a: any) => {
+              const t = String(a?.type || '').toLowerCase();
+              if (t) types.add(t);
+            });
+
+            // Map backend ingest types to assess evidence source ids
+            const mapped = new Set<string>();
+            if (types.has('sbom')) mapped.add('sbom');
+            if (types.has('iac')) mapped.add('iac');
+            if (types.has('policy_docs')) mapped.add('policies');
+            if (types.has('siem_events') || types.has('siem')) mapped.add('siem');
+            // github evidence is a connection, not necessarily in ingested list, keep if user wants
+
+            const nextAvailable = Array.from(new Set(['github', ...Array.from(mapped)])).filter(Boolean);
+            setAvailableSources(nextAvailable);
+            setSelectedSources(nextAvailable);
+          }
+        } catch (e: any) {
+          setEvidenceLoadError(e?.message || 'Failed to parse ingested artifacts from storage');
+          setSelectedSources(['github']);
+          setAvailableSources(['github']);
+        }
+      } else {
+        // If we cannot detect ingestion, do not fabricate evidence. Allow user to choose.
+        setSelectedSources(['github']);
+        setAvailableSources(['github']);
       }
     }
   }, [id]);
@@ -80,6 +120,33 @@ const AssessmentPage: React.FC = () => {
     );
   };
 
+  const downloadSar = async () => {
+    const sarId = assessmentResult?.sarId;
+    if (!sarId) return;
+
+    setIsDownloadingSar(true);
+    try {
+      const artifact = await rmfSystemsApi.getArtifact(sarId);
+      const blob = new Blob([JSON.stringify(artifact.oscal_json ?? artifact, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `sar-${sarId.substring(0, 8)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (error: unknown) {
+      toast({
+        title: 'SAR download failed',
+        description: parseApiError(error),
+        variant: 'destructive',
+      });
+    } finally {
+      setIsDownloadingSar(false);
+    }
+  };
+
   const runAssessment = async () => {
     if (!id || !storedArtifacts?.sap_id) return;
 
@@ -87,11 +154,11 @@ const AssessmentPage: React.FC = () => {
     setAssessmentResult({
       assessmentId: '',
       status: 'running',
-      totalControls: 0,
-      passedControls: 0,
-      failedControls: 0,
-      passRate: 0,
-      findings: 0,
+      totalControls: undefined,
+      passedControls: undefined,
+      failedControls: undefined,
+      passRate: undefined,
+      findings: undefined,
     });
 
     try {
@@ -101,20 +168,27 @@ const AssessmentPage: React.FC = () => {
         evidence_sources: selectedSources,
       });
 
-      // Simulated detailed results (backend may return more details)
-      const totalControls = 325; // Based on MODERATE baseline
-      const passRate = result.pass_rate || 0.85;
-      const passedControls = Math.round(totalControls * passRate);
-      const failedControls = totalControls - passedControls;
+      const passRate = typeof result.pass_rate === 'number' ? result.pass_rate : undefined;
+      const findingsCount = typeof result.findings_count === 'number' ? result.findings_count : undefined;
+
+      const backendStatus = String(result.status || '').toLowerCase();
+      const status: AssessmentResult['status'] =
+        backendStatus === 'completed' || backendStatus === 'complete'
+          ? 'complete'
+          : backendStatus === 'running'
+            ? 'running'
+            : backendStatus === 'failed'
+              ? 'failed'
+              : 'pending';
 
       setAssessmentResult({
         assessmentId: result.assessment_id,
-        status: 'complete',
-        totalControls,
-        passedControls,
-        failedControls,
-        passRate: passRate * 100,
-        findings: result.findings_count || failedControls,
+        status,
+        totalControls: undefined,
+        passedControls: undefined,
+        failedControls: undefined,
+        passRate: typeof passRate === 'number' ? passRate * 100 : undefined,
+        findings: findingsCount,
       });
 
       // Store assessment ID
@@ -125,7 +199,9 @@ const AssessmentPage: React.FC = () => {
 
       toast({
         title: 'Assessment Complete ✓',
-        description: `${passedControls}/${totalControls} controls passed (${Math.round(passRate * 100)}%)`,
+        description: typeof passRate === 'number'
+          ? `Pass rate: ${Math.round(passRate * 100)}%`
+          : 'Assessment completed (backend did not provide pass rate)',
       });
     } catch (error: unknown) {
       setAssessmentResult(prev => prev ? { ...prev, status: 'failed' } : null);
@@ -258,7 +334,16 @@ const AssessmentPage: React.FC = () => {
             <CardDescription>Select the evidence sources to include in the assessment</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {EVIDENCE_SOURCES.map(source => (
+            {evidenceLoadError && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>
+                  Could not determine ingested evidence sources: {evidenceLoadError}
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {EVIDENCE_SOURCES.filter(s => availableSources.includes(s.id)).map(source => (
               <div key={source.id} className="flex items-start space-x-3">
                 <Checkbox
                   id={source.id}
@@ -273,6 +358,12 @@ const AssessmentPage: React.FC = () => {
                 </div>
               </div>
             ))}
+
+            {EVIDENCE_SOURCES.filter(s => !availableSources.includes(s.id)).length > 0 && (
+              <div className="text-sm text-muted-foreground">
+                Some evidence sources are hidden because no ingested artifacts were detected for them.
+              </div>
+            )}
           </CardContent>
         </Card>
       )}
@@ -307,19 +398,21 @@ const AssessmentPage: React.FC = () => {
               ) : assessmentResult.status === 'complete' ? (
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <div className="text-center p-4 bg-muted rounded-lg">
-                    <p className="text-3xl font-bold">{assessmentResult.totalControls}</p>
+                    <p className="text-3xl font-bold">{assessmentResult.totalControls ?? '—'}</p>
                     <p className="text-sm text-muted-foreground">Total Controls</p>
                   </div>
                   <div className="text-center p-4 bg-green-50 rounded-lg">
-                    <p className="text-3xl font-bold text-green-600">{assessmentResult.passedControls}</p>
+                    <p className="text-3xl font-bold text-green-600">{assessmentResult.passedControls ?? '—'}</p>
                     <p className="text-sm text-green-700">Passed</p>
                   </div>
                   <div className="text-center p-4 bg-red-50 rounded-lg">
-                    <p className="text-3xl font-bold text-red-600">{assessmentResult.failedControls}</p>
+                    <p className="text-3xl font-bold text-red-600">{assessmentResult.failedControls ?? '—'}</p>
                     <p className="text-sm text-red-700">Failed</p>
                   </div>
                   <div className="text-center p-4 bg-blue-50 rounded-lg">
-                    <p className="text-3xl font-bold text-blue-600">{Math.round(assessmentResult.passRate)}%</p>
+                    <p className="text-3xl font-bold text-blue-600">
+                      {typeof assessmentResult.passRate === 'number' ? `${Math.round(assessmentResult.passRate)}%` : '—'}
+                    </p>
                     <p className="text-sm text-blue-700">Pass Rate</p>
                   </div>
                 </div>
@@ -350,6 +443,22 @@ const AssessmentPage: React.FC = () => {
             </Card>
           )}
 
+          {assessmentResult.status === 'complete' && (assessmentResult.findings === undefined) && (
+            <Card className="border-amber-200 bg-amber-50/50">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-amber-800">
+                  <AlertTriangle className="h-5 w-5" />
+                  Findings count not provided
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-amber-700">
+                  Backend did not provide `findings_count` for this assessment run.
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
           {/* SAR Generation */}
           {assessmentResult.status === 'complete' && (
             <Card>
@@ -369,9 +478,29 @@ const AssessmentPage: React.FC = () => {
                     <div>
                       <p className="font-medium text-green-800">SAR Generated Successfully</p>
                       <p className="text-sm text-green-700">
-                        Artifact ID: <code className="bg-green-100 px-1 rounded">{assessmentResult.sarId.substring(0, 20)}...</code>
+                        Artifact ID:{' '}
+                        <button
+                          type="button"
+                          className="underline"
+                          onClick={() => setSarViewerOpen(true)}
+                        >
+                          <code className="bg-green-100 px-1 rounded">{assessmentResult.sarId.substring(0, 20)}...</code>
+                        </button>
                       </p>
                     </div>
+                    <Button variant="outline" size="sm" onClick={() => setSarViewerOpen(true)}>
+                      View
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={downloadSar} disabled={isDownloadingSar}>
+                      {isDownloadingSar ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Downloading...
+                        </>
+                      ) : (
+                        'Download'
+                      )}
+                    </Button>
                   </div>
                 ) : (
                   <Button
@@ -430,6 +559,13 @@ const AssessmentPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      <OscalArtifactViewerDialog
+        open={sarViewerOpen}
+        onOpenChange={setSarViewerOpen}
+        artifactId={assessmentResult?.sarId || null}
+        title="Security Assessment Report (SAR)"
+      />
     </div>
   );
 };

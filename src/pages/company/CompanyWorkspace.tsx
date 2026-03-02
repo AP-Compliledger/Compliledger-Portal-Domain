@@ -18,7 +18,7 @@ import QuickVerifyLegacy from './QuickVerifyLegacy';
 
 const navItems = [
   { to: '/company/dashboard', label: 'Dashboard', icon: LayoutDashboard, description: 'Overview & metrics' },
-  { to: '/company/systems', label: 'Systems', icon: Server, description: 'Manage RMF systems' },
+  { to: '/company/systems', label: 'Systems', icon: Server, description: 'Manage Compliance Engine systems' },
   { to: '/company/quick-verify', label: 'Quick Verify', icon: Zap, description: 'Legacy verification', badge: 'Legacy' },
 ];
 
@@ -51,7 +51,7 @@ const CompanyWorkspace: React.FC = () => {
               </h2>
               <p className="text-xs text-muted-foreground flex items-center gap-1">
                 <Sparkles className="h-3 w-3 text-primary" />
-                RMF Compliance Suite
+                Compliance Engine Suite
               </p>
             </div>
           </div>

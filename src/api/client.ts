@@ -1,7 +1,10 @@
 import axios, { AxiosError, AxiosInstance, AxiosRequestConfig } from 'axios';
 
 // API Base URL - defaults to production Railway deployment
-export const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://rmf-backend-production.up.railway.app';
+export const API_BASE_URL =
+  import.meta.env.VITE_API_URL ||
+  import.meta.env.VITE_API_BASE_URL ||
+  'https://rmf-backend-production.up.railway.app';
 
 // Create axios instance with default config
 export const apiClient: AxiosInstance = axios.create({

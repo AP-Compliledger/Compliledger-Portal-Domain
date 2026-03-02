@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 const PROD_FALLBACK = 'https://rmf-backend-production.up.railway.app';
-export const BASE_URL =
+export let BASE_URL =
   (import.meta.env.VITE_API_BASE_URL && import.meta.env.VITE_API_BASE_URL.trim()) ||
   PROD_FALLBACK;
 
@@ -19,7 +19,15 @@ export const GH_SENTI_BASE_URL =
   'https://gh-senti-production.up.railway.app';
 
 // Optional alias for BASE_URL
-export const BASEURL = BASE_URL;
+export let BASEURL = BASE_URL;
+
+export function setApiBaseUrl(nextBaseUrl: string) {
+  const trimmed = String(nextBaseUrl || '').trim();
+  const normalized = trimmed.endsWith('/') ? trimmed.slice(0, -1) : trimmed;
+  if (!normalized) return;
+  BASE_URL = normalized;
+  BASEURL = normalized;
+}
 
 // --------------------
 // Types (from backend docs)
@@ -77,6 +85,39 @@ async function reqOscal<T>(path: string, init?: (RequestInit & { suppressErrorLo
       console.error('[oscal-api] request failed', { method, path, url, error: err?.message, stack: err?.stack });
     }
     throw err;
+  } finally {
+    clearTimeout(id);
+  }
+}
+
+async function reqBlob(path: string, init?: (RequestInit & { suppressErrorLog?: boolean; timeoutMs?: number })): Promise<{ blob: Blob; contentType: string | null }> {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), init?.timeoutMs ?? 300000);
+  try {
+    const url = `${BASE_URL}${path}`;
+    const method = (init?.method || 'GET').toUpperCase();
+    try {
+      console.debug('[api] request(blob)', { method, path, url });
+    } catch {}
+    const hdrs: Record<string, string> = { ...(init?.headers as Record<string, string> | undefined) };
+    const res = await fetch(url, {
+      headers: hdrs,
+      signal: controller.signal,
+      ...(init || {}),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      if (!init?.suppressErrorLog) {
+        console.error('[api] response error(blob)', { method, path, status: res.status, statusText: res.statusText, body: text.slice(0, 500) });
+      }
+      throw new Error(`${res.status} ${res.statusText}${text ? `: ${text}` : ''}`);
+    }
+    const ct = res.headers.get('content-type');
+    const b = await res.blob();
+    try {
+      console.debug('[api] response ok(blob)', { method, path, status: res.status, ct });
+    } catch {}
+    return { blob: b, contentType: ct };
   } finally {
     clearTimeout(id);
   }
@@ -1135,7 +1176,7 @@ export const verificationApi = {
 
   submitByArtifact: async (artifact_id: string, profile_id: string, skipOracle = false) => {
     const base = `/api/v1/verification/blockchain-integration/by-artifact/${artifact_id}`;
-    const payload: any = { profile_id, baseline: 'high', skip_chain: Boolean(skipOracle) };
+    const payload: any = { profile_id, baseline: 'high', skip_oracle: Boolean(skipOracle) };
     try {
       return await req<BlockchainIntegrationResponse>(
         base,
@@ -1164,6 +1205,21 @@ export const verificationApi = {
       }
       throw e;
     }
+  },
+
+  // Request-scoped results (authoritative)
+  results: (request_id: string) => req<any>(`/api/v1/verification/${request_id}/results`, { timeoutMs: 300000 }),
+
+  // Request-scoped download (usually a zip)
+  download: (request_id: string) => reqBlob(`/api/v1/verification/${request_id}/download`, { timeoutMs: 300000 }),
+
+  // Generate FedRAMP POA&M CSV and pin to IPFS
+  poamFedramp: (body: any) => req<any>(`/api/v1/verification/poam/fedramp`, { method: 'POST', body: JSON.stringify(body), timeoutMs: 300000 }),
+
+  // Aggregated dashboard view model for auditors
+  auditorDashboard: (artifact_hash: string, prefer_gateway?: string) => {
+    const qs = prefer_gateway ? `?prefer_gateway=${encodeURIComponent(prefer_gateway)}` : '';
+    return req<any>(`/api/v1/verification/auditor/dashboard/${artifact_hash}${qs}`, { timeoutMs: 300000 });
   },
 };
 

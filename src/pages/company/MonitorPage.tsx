@@ -23,6 +23,7 @@ import { rmfSystemsApi } from '@/api';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -55,8 +56,12 @@ const MonitorPage: React.FC = () => {
 
   const [isEnabled, setIsEnabled] = useState(false);
   const [isEnabling, setIsEnabling] = useState(false);
+  const [isRunningCheck, setIsRunningCheck] = useState(false);
   const [cadence, setCadence] = useState('continuous');
   const [selectedSignals, setSelectedSignals] = useState<string[]>(MONITORING_SIGNALS.map(s => s.id));
+  const [repoOwner, setRepoOwner] = useState('openai');
+  const [repoName, setRepoName] = useState('openai-python');
+  const [repoBranch, setRepoBranch] = useState('main');
   const [monitoringStatus, setMonitoringStatus] = useState<{
     enabled: boolean;
     lastCheck?: string;
@@ -72,7 +77,16 @@ const MonitorPage: React.FC = () => {
       if (!id) return;
       try {
         const status = await rmfSystemsApi.getMonitoringStatus(id);
-        setMonitoringStatus(status);
+        const lastCheck = (status.latest_check as any)?.monitored_at as string | undefined;
+        const vulns = (status.latest_check as any)?.new_vulnerabilities as number | undefined;
+        const secrets = (status.latest_check as any)?.new_secrets as number | undefined;
+        const findings = (vulns ?? 0) + (secrets ?? 0);
+
+        setMonitoringStatus({
+          enabled: status.enabled,
+          lastCheck,
+          findings: lastCheck ? findings : undefined,
+        });
         setIsEnabled(status.enabled);
         if (status.cadence) setCadence(status.cadence);
         if (status.signals) setSelectedSignals(status.signals);
@@ -105,9 +119,9 @@ const MonitorPage: React.FC = () => {
         signals: selectedSignals,
       });
 
-      setIsEnabled(result.monitoring_enabled);
+      setIsEnabled(result.enabled);
       setMonitoringStatus({
-        enabled: result.monitoring_enabled,
+        enabled: result.enabled,
         lastCheck: new Date().toISOString(),
         findings: 0,
       });
@@ -124,6 +138,55 @@ const MonitorPage: React.FC = () => {
       });
     } finally {
       setIsEnabling(false);
+    }
+  };
+
+  const runManualCheck = async () => {
+    if (!id) return;
+    const owner = repoOwner.trim();
+    const repo = repoName.trim();
+    const branch = repoBranch.trim();
+    if (!owner || !repo) {
+      toast({
+        title: 'Repository required',
+        description: 'Please provide repository owner and name.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    const checkDrift = selectedSignals.includes('sbom_drift') || selectedSignals.includes('iac_drift');
+    const checkVulnerabilities = selectedSignals.includes('runtime_findings') || selectedSignals.includes('repo_events');
+    const checkSecrets = selectedSignals.includes('credential_monitoring');
+
+    setIsRunningCheck(true);
+    try {
+      const result = await rmfSystemsApi.runMonitoring(id, {
+        repositories: [{ owner, repo, branch: branch || undefined }],
+        check_drift: checkDrift,
+        check_vulnerabilities: checkVulnerabilities,
+        check_secrets: checkSecrets,
+      });
+
+      const findings = (result.new_vulnerabilities ?? 0) + (result.new_secrets ?? 0);
+      setMonitoringStatus({
+        enabled: true,
+        lastCheck: result.monitored_at,
+        findings,
+      });
+
+      toast({
+        title: 'Monitoring check complete',
+        description: `Status: ${result.status}`,
+      });
+    } catch (error: any) {
+      toast({
+        title: 'Manual check failed',
+        description: error?.response?.data?.detail || error?.message || 'Could not run monitoring check',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsRunningCheck(false);
     }
   };
 
@@ -373,13 +436,40 @@ const MonitorPage: React.FC = () => {
                     'Disable Monitoring'
                   )}
                 </Button>
-                <Button variant="secondary" disabled>
-                  <RefreshCw className="h-4 w-4 mr-2" />
-                  Run Manual Check
+                <Button variant="secondary" onClick={runManualCheck} disabled={isRunningCheck}>
+                  {isRunningCheck ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Running...
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      Run Manual Check
+                    </>
+                  )}
                 </Button>
               </>
             )}
           </div>
+
+          {/* Manual check target */}
+          {isEnabled && (
+            <div className="grid grid-cols-3 gap-4 pt-2">
+              <div className="space-y-2">
+                <Label htmlFor="repoOwner">Repo Owner</Label>
+                <Input id="repoOwner" value={repoOwner} onChange={(e) => setRepoOwner(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="repoName">Repo Name</Label>
+                <Input id="repoName" value={repoName} onChange={(e) => setRepoName(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="repoBranch">Branch</Label>
+                <Input id="repoBranch" value={repoBranch} onChange={(e) => setRepoBranch(e.target.value)} />
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -392,9 +482,9 @@ const MonitorPage: React.FC = () => {
                 <CheckCircle2 className="h-8 w-8 text-green-600" />
               </div>
               <div>
-                <h3 className="text-lg font-semibold text-green-800">RMF Workflow Complete</h3>
+                <h3 className="text-lg font-semibold text-green-800">Compliance Engine Workflow Complete</h3>
                 <p className="text-green-700">
-                  {system?.name} has successfully completed all RMF phases and is now under continuous monitoring.
+                  {system?.name} has successfully completed all Compliance Engine phases and is now under continuous monitoring.
                 </p>
               </div>
             </div>

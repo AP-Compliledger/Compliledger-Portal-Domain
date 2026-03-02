@@ -157,6 +157,14 @@ const Header = () => {
               </Link>
             );
           })}
+          <a
+            href="https://devsync.compliledger.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3 py-1.5 rounded-md transition-colors text-muted-foreground hover:text-foreground hover:bg-muted/50"
+          >
+            DevSync
+          </a>
         </nav>
 
         {/* Right controls */}

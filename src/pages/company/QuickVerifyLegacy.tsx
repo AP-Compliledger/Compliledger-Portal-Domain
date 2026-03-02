@@ -1,10 +1,15 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Info, ArrowRight } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { setApiBaseUrl } from '@/lib/api';
 import CompanyPortal from '../CompanyPortal';
 
 const QuickVerifyLegacy: React.FC = () => {
+  useEffect(() => {
+    setApiBaseUrl('https://poc-test-production.up.railway.app');
+  }, []);
+
   return (
     <div className="space-y-4">
       <Alert className="bg-blue-500/10 border-blue-500/20">
@@ -17,7 +22,7 @@ const QuickVerifyLegacy: React.FC = () => {
             to="/company/systems"
             className="text-primary hover:underline inline-flex items-center gap-1 ml-4"
           >
-            Use Systems for RMF workflow
+            Use Systems for Compliance Engine workflow
             <ArrowRight className="h-3 w-3" />
           </Link>
         </AlertDescription>

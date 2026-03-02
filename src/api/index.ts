@@ -7,6 +7,7 @@ export { apiClient, formDataClient, parseApiError, checkHealth, API_BASE_URL } f
 export { rmfSystemsApi } from './endpoints/rmf-systems';
 export { artifactsApi } from './endpoints/artifacts';
 export { verificationApi } from './endpoints/verification';
+export { sentinelApi } from './endpoints/sentinel';
 
 // Types - Systems
 export type {
@@ -19,6 +20,8 @@ export type {
   RmfSystemListResponse,
   SystemCreateRequest,
   SystemUpdateRequest,
+  SystemContextRequest,
+  SystemContextResponse,
   CategorizationData,
   CategorizationResponse,
   LockRequest,
@@ -34,6 +37,17 @@ export type {
   AuthorizationReviewPackage,
   AuthorizationDecisionRequest,
   AuthorizationResponse,
+  MonitoringRepositoryRef,
+  MonitoringEnableRequest,
+  MonitoringEnableResponse,
+  MonitoringRunRequest,
+  MonitoringRunResponse,
+  MonitoringStatusResponse,
+  AgentsRegistryResponse,
+  AgentsStatusResponse,
+  AgentsPhaseResponse,
+  AgentHealthResponse,
+  AgentExecutionLogResponse,
   PaginatedResponse,
   ListParams,
 } from './types/systems';
@@ -60,3 +74,23 @@ export type {
   BlockchainProof,
   VerificationSummary,
 } from './types/verification';
+
+// Types - Sentinel
+export type {
+  SentinelStatusResponse,
+  SentinelRepository,
+  SentinelRepositoriesResponse,
+  SentinelRepositoryRef,
+  CollectEvidenceRequest,
+  CollectEvidenceResponse,
+  EvidenceArtifactsResponse,
+  EvidenceSecretsResponse,
+  EvidenceVulnerabilitiesResponse,
+  DriftBaselinesResponse,
+  DriftDetailsResponse,
+  ComplianceFrameworksResponse,
+  ComplianceCoverageResponse,
+  RiskFindingCounts,
+  RiskDashboardResponse,
+  RepoRiskResponse,
+} from './types/sentinel';

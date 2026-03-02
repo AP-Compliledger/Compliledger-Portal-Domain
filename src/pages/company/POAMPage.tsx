@@ -32,53 +32,42 @@ interface POAMItem {
   status: 'open' | 'in_progress' | 'complete';
 }
 
-const SAMPLE_POAM_ITEMS: POAMItem[] = [
-  {
-    id: '1',
-    controlId: 'AC-2',
-    finding: 'Account management procedures need documentation updates',
-    risk: 'moderate',
-    milestone: 'Update account management SOP',
-    targetDate: '2026-02-15',
-    status: 'open',
-  },
-  {
-    id: '2',
-    controlId: 'AU-6',
-    finding: 'Audit log review frequency below requirement',
-    risk: 'high',
-    milestone: 'Implement automated log analysis',
-    targetDate: '2026-02-28',
-    status: 'in_progress',
-  },
-  {
-    id: '3',
-    controlId: 'CM-6',
-    finding: 'Configuration baseline needs update',
-    risk: 'low',
-    milestone: 'Update configuration baseline documentation',
-    targetDate: '2026-03-15',
-    status: 'open',
-  },
-  {
-    id: '4',
-    controlId: 'IA-5',
-    finding: 'Password complexity requirements need enforcement',
-    risk: 'high',
-    milestone: 'Deploy password policy enforcement',
-    targetDate: '2026-02-01',
-    status: 'in_progress',
-  },
-  {
-    id: '5',
-    controlId: 'SC-8',
-    finding: 'Transmission confidentiality gaps identified',
-    risk: 'moderate',
-    milestone: 'Enable TLS 1.3 on all endpoints',
-    targetDate: '2026-02-20',
-    status: 'open',
-  },
-];
+const parsePoamItemsFromOscal = (oscalJson: any): POAMItem[] => {
+  const poam = oscalJson?.['plan-of-action-and-milestones'];
+  const items = poam?.['poam-items'];
+  if (!Array.isArray(items)) return [];
+
+  return items.map((it: any, idx: number) => {
+    const id = String(it?.uuid || it?.id || idx);
+    const controlId = String(it?.['control-id'] || it?.control_id || it?.controlId || 'UNKNOWN');
+    const finding = String(
+      it?.description ||
+      it?.['description'] ||
+      it?.title ||
+      it?.['title'] ||
+      it?.finding ||
+      'No description provided by backend'
+    );
+
+    const rawRisk = String(it?.risk || it?.severity || it?.['risk-level'] || '').toLowerCase();
+    const risk: POAMItem['risk'] = rawRisk.includes('high') ? 'high' : rawRisk.includes('moderate') ? 'moderate' : 'low';
+
+    const milestone = String(it?.milestone || it?.['milestone'] || it?.remediation || it?.['remediation'] || '');
+    const targetDate = String(it?.['target-date'] || it?.target_date || it?.due_date || it?.['due-date'] || '');
+    const rawStatus = String(it?.status || it?.state || '').toLowerCase();
+    const status: POAMItem['status'] = rawStatus.includes('progress') ? 'in_progress' : rawStatus.includes('complete') ? 'complete' : 'open';
+
+    return {
+      id,
+      controlId,
+      finding,
+      risk,
+      milestone,
+      targetDate,
+      status,
+    };
+  });
+};
 
 const POAMPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -92,6 +81,7 @@ const POAMPage: React.FC = () => {
   const [isGenerating, setIsGenerating] = useState(false);
   const [poamId, setPoamId] = useState<string | null>(null);
   const [poamItems, setPoamItems] = useState<POAMItem[]>([]);
+  const [poamLoadError, setPoamLoadError] = useState<string | null>(null);
   const [storedArtifacts, setStoredArtifacts] = useState<{ ssp_id?: string; sar_id?: string } | null>(null);
 
   const gates = gatesData?.gates;
@@ -106,11 +96,30 @@ const POAMPage: React.FC = () => {
         setStoredArtifacts(parsed);
         if (parsed.poam_id) {
           setPoamId(parsed.poam_id);
-          setPoamItems(SAMPLE_POAM_ITEMS);
         }
       }
     }
   }, [id]);
+
+  useEffect(() => {
+    const loadPoam = async () => {
+      if (!poamId) return;
+      setPoamLoadError(null);
+      try {
+        const artifact = await rmfSystemsApi.getArtifact(poamId);
+        const items = parsePoamItemsFromOscal(artifact.oscal_json);
+        setPoamItems(items);
+        if (items.length === 0) {
+          setPoamLoadError('Backend returned a POA&M artifact, but it contains 0 poam-items.');
+        }
+      } catch (error: unknown) {
+        setPoamItems([]);
+        setPoamLoadError(parseApiError(error));
+      }
+    };
+
+    loadPoam();
+  }, [poamId]);
 
   const hasRequiredArtifacts = storedArtifacts?.ssp_id && storedArtifacts?.sar_id;
 
@@ -155,7 +164,7 @@ const POAMPage: React.FC = () => {
       });
 
       setPoamId(result.artifact_id);
-      setPoamItems(SAMPLE_POAM_ITEMS);
+      setPoamItems([]);
 
       // Store POA&M ID
       localStorage.setItem(`system_${id}_artifacts`, JSON.stringify({
@@ -385,30 +394,51 @@ const POAMPage: React.FC = () => {
               <CardDescription>Remediation tasks and milestones</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4">
-                {poamItems.map(item => (
-                  <div
-                    key={item.id}
-                    className="flex items-start justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="font-mono">{item.controlId}</Badge>
-                        {getRiskBadge(item.risk)}
-                        {getStatusBadge(item.status)}
+              {poamLoadError && (
+                <Alert variant="destructive">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>
+                    Failed to load POA&M items: {poamLoadError}
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              {!poamLoadError && poamItems.length === 0 && (
+                <div className="text-sm text-muted-foreground">
+                  No POA&M items returned by backend.
+                </div>
+              )}
+
+              {poamItems.length > 0 && (
+                <div className="space-y-4">
+                  {poamItems.map(item => (
+                    <div
+                      key={item.id}
+                      className="flex items-start justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline" className="font-mono">{item.controlId}</Badge>
+                          {getRiskBadge(item.risk)}
+                          {getStatusBadge(item.status)}
+                        </div>
+                        <p className="font-medium">{item.finding}</p>
+                        {item.milestone && (
+                          <p className="text-sm text-muted-foreground">
+                            <strong>Milestone:</strong> {item.milestone}
+                          </p>
+                        )}
                       </div>
-                      <p className="font-medium">{item.finding}</p>
-                      <p className="text-sm text-muted-foreground">
-                        <strong>Milestone:</strong> {item.milestone}
-                      </p>
+                      {item.targetDate && (
+                        <div className="text-right text-sm text-muted-foreground flex items-center gap-1">
+                          <Calendar className="h-4 w-4" />
+                          {item.targetDate}
+                        </div>
+                      )}
                     </div>
-                    <div className="text-right text-sm text-muted-foreground flex items-center gap-1">
-                      <Calendar className="h-4 w-4" />
-                      {item.targetDate}
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         </>

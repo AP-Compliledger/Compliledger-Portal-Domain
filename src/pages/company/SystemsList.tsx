@@ -104,7 +104,7 @@ const SystemsList: React.FC = () => {
       <div className="max-w-5xl">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-2xl font-bold">RMF Dashboard</h1>
+            <h1 className="text-2xl font-bold">Compliance Engine Dashboard</h1>
             <p className="text-muted-foreground">Manage your system workspaces</p>
           </div>
         </div>
@@ -137,7 +137,7 @@ const SystemsList: React.FC = () => {
       <div className="max-w-5xl">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-2xl font-bold">RMF Dashboard</h1>
+            <h1 className="text-2xl font-bold">Compliance Engine Dashboard</h1>
             <p className="text-muted-foreground">Manage your system workspaces</p>
           </div>
           <Badge variant="outline" className="text-amber-600">
@@ -169,7 +169,7 @@ const SystemsList: React.FC = () => {
       <div className="max-w-5xl">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-2xl font-bold">RMF Dashboard</h1>
+            <h1 className="text-2xl font-bold">Compliance Engine Dashboard</h1>
             <p className="text-muted-foreground">Manage your system workspaces</p>
           </div>
           <Badge variant="outline" className="text-green-600">
@@ -183,7 +183,7 @@ const SystemsList: React.FC = () => {
             </div>
             <h3 className="text-lg font-semibold mb-2">No systems yet</h3>
             <p className="text-muted-foreground mb-6 max-w-sm">
-              Create a system workspace to begin the RMF workflow.
+              Create a system workspace to begin the Compliance Engine workflow.
             </p>
             <Button asChild>
               <Link to="/company/systems/new">
@@ -210,7 +210,7 @@ const SystemsList: React.FC = () => {
               <h1 className="text-3xl font-bold bg-gradient-to-r from-foreground via-foreground to-foreground/70 bg-clip-text text-transparent">
                 Systems
               </h1>
-              <p className="text-muted-foreground">Manage your RMF system workspaces</p>
+              <p className="text-muted-foreground">Manage your Compliance Engine system workspaces</p>
             </div>
           </div>
         </div>

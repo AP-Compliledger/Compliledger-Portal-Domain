@@ -941,15 +941,40 @@ const CompanyPortal = () => {
               if (oscalLinks?.directory_url) progressPct = Math.max(progressPct, 85);
             }
             const overall = String((s as any)?.overall_status || '').toLowerCase();
-            // As soon as we have a score, drive progress to 100
-            if (earlyScore !== null && !Number.isNaN(earlyScore)) {
-              progressPct = 100;
-            }
             if (overall === 'completed' || overall === 'failed') progressPct = 100;
             // Feed target for the smooth ticker; avoid regressions
             progressTargetRef.current = Math.max(progressTargetRef.current || 0, Math.min(progressPct, 100));
           } catch {}
         } catch {}
+
+        // Prefer authoritative request-scoped results when we have a request_id
+        try {
+          const reqId = String((s as any)?.request_id || verificationRequestIdRef.current || '').trim();
+          if (reqId) {
+            const r = await verificationApi.results(reqId);
+            // Ignore stale run
+            if (activeArtifactRef.current && activeArtifactRef.current !== hash) {
+              return;
+            }
+            // Populate UI from authoritative results
+            try {
+              const score = (r as any)?.compliance_score ?? (r as any)?.score ?? (r as any)?.overall?.score;
+              if (typeof score === 'number' && Number.isFinite(score)) setComplianceScore(score);
+            } catch {}
+            try {
+              const p = (r as any)?.controls_passed ?? (r as any)?.overall?.passed;
+              const f = (r as any)?.controls_failed ?? (r as any)?.overall?.failed;
+              if (typeof p === 'number' && Number.isFinite(p)) setControlsPassed(p);
+              if (typeof f === 'number' && Number.isFinite(f)) setControlsFailed(f);
+            } catch {}
+            try {
+              const findingsArr = (r as any)?.findings;
+              if (Array.isArray(findingsArr)) setFindings(findingsArr);
+            } catch {}
+          }
+        } catch {
+          // If results is not ready yet, continue polling summary
+        }
         // Prefer bundle -> verified -> initial URLs; handle multiple shapes and CID-only cases
         let dirUrl: string | null = null;
         const os = (s as any)?.oscal || {};
@@ -1030,90 +1055,7 @@ const CompanyPortal = () => {
             }
           }
         } catch {}
-        // Early finalize: as soon as we have score, mark completed once and write metrics (sets verified_at via Edge Fn)
-        try {
-          if (!completeOrFailed && hasScoreNow) {
-            const reqId2 = (s as any)?.request_id || verificationRequestIdRef.current;
-            if (reqId2 && metricsSyncDoneForHashRef.current !== (hash || null)) {
-              const selectedProfileName = (profiles.find((p) => p.id === complianceStandard)?.name) || complianceStandard;
-              await syncVerificationEdge({
-                user_email: getAuthedEmail(),
-                wallet_address: getAuthedWallet(),
-                artifact_id: artifactId,
-                artifact_hash: hash,
-                verification_request_id: reqId2,
-                status: 'completed',
-                compliance_profile: selectedProfileName,
-                score: (typeof (s as any)?.ai?.score === 'number' ? (s as any).ai.score : complianceScore ?? undefined),
-                controls_passed: (typeof (s as any)?.ai?.controls_passed === 'number' ? (s as any).ai.controls_passed : controlsPassed ?? undefined),
-                controls_failed: (typeof (s as any)?.ai?.controls_failed === 'number' ? (s as any).ai.controls_failed : controlsFailed ?? undefined),
-                oscal: {
-                  directory_url: dirUrl || oscalLinks?.directory_url || null,
-                  component_definition: (dirUrl ? resolveUrl('component-definition.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.component_definition) || null,
-                  assessment_plan: (dirUrl ? resolveUrl('assessment-plan.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.assessment_plan) || null,
-                  assessment_results: (dirUrl ? resolveUrl('assessment-results.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.assessment_results) || null,
-                  poam: (dirUrl ? resolveUrl('poam.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.poam) || null,
-                  system_security_plan: (dirUrl ? resolveUrl('system-security-plan.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.system_security_plan) || null,
-                },
-                chain: {
-                  registry_tx_url: (s as any)?.chain?.registry_tx_url ?? statusData?.registry_tx_url ?? null,
-                  registry_tx_id: (s as any)?.chain?.registry_tx_id ?? statusData?.registry_tx_id ?? null,
-                  oracle_tx_url: (s as any)?.chain?.oracle_tx_url ?? statusData?.oracle_tx_url ?? null,
-                  oracle_tx_id: (s as any)?.chain?.oracle_tx_id ?? statusData?.oracle_tx_id ?? null,
-                },
-              });
-              // Visually complete immediately
-              try {
-                progressTargetRef.current = 100;
-                setAnalysisProgress(100);
-              } catch {}
-              try { setVerificationStatus('verified'); } catch {}
-              try { stopProgressTicker(); } catch {}
-              try { setIsAnalyzing(false); } catch {}
-              metricsSyncDoneForHashRef.current = hash || null;
-            }
-          }
-        } catch {}
-        // Fast-complete: if we have both score and directory links, finalize as completed immediately
-        try {
-          if (!completeOrFailed && hasScoreNow && hasDirNow) {
-            const reqId3 = (s as any)?.request_id || verificationRequestIdRef.current;
-            if (reqId3 && runSyncDoneForHashRef.current !== (hash || null)) {
-              const selectedProfileName = (profiles.find((p) => p.id === complianceStandard)?.name) || complianceStandard;
-              await syncVerificationEdge({
-                user_email: getAuthedEmail(),
-                wallet_address: getAuthedWallet(),
-                artifact_id: artifactId,
-                artifact_hash: hash,
-                verification_request_id: reqId3,
-                status: 'completed',
-                compliance_profile: selectedProfileName,
-                score: (typeof (s as any)?.ai?.score === 'number' ? (s as any).ai.score : complianceScore ?? undefined),
-                controls_passed: (typeof (s as any)?.ai?.controls_passed === 'number' ? (s as any).ai.controls_passed : controlsPassed ?? undefined),
-                controls_failed: (typeof (s as any)?.ai?.controls_failed === 'number' ? (s as any).ai.controls_failed : controlsFailed ?? undefined),
-                oscal: {
-                  directory_url: dirUrl || oscalLinks?.directory_url || null,
-                  component_definition: (dirUrl ? resolveUrl('component-definition.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.component_definition) || null,
-                  assessment_plan: (dirUrl ? resolveUrl('assessment-plan.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.assessment_plan) || null,
-                  assessment_results: (dirUrl ? resolveUrl('assessment-results.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.assessment_results) || null,
-                  poam: (dirUrl ? resolveUrl('poam.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.poam) || null,
-                  system_security_plan: (dirUrl ? resolveUrl('system-security-plan.json', (dirUrl.endsWith('/') ? dirUrl : dirUrl + '/')) : oscalLinks?.system_security_plan) || null,
-                },
-                chain: {
-                  registry_tx_url: (s as any)?.chain?.registry_tx_url ?? statusData?.registry_tx_url ?? null,
-                  registry_tx_id: (s as any)?.chain?.registry_tx_id ?? statusData?.registry_tx_id ?? null,
-                  oracle_tx_url: (s as any)?.chain?.oracle_tx_url ?? statusData?.oracle_tx_url ?? null,
-                  oracle_tx_id: (s as any)?.chain?.oracle_tx_id ?? statusData?.oracle_tx_id ?? null,
-                },
-              });
-              runSyncDoneForHashRef.current = hash || null;
-            }
-          }
-        } catch {}
-        // If we have both links and score, show Verified independent of on-chain pending steps
-        if (!completeOrFailed && hasScoreNow && hasDirNow) {
-          setVerificationStatus('verified');
-        }
+        // Do not mark the run completed early; only finalize when the backend reports a terminal overall status.
         // Shift to slow polling if we have both score and directory but overall is not yet completed/failed
         if (!completeOrFailed && hasScoreNow && hasDirNow) {
           summarySlowModeRef.current = true;
@@ -1176,6 +1118,22 @@ const CompanyPortal = () => {
   // Download all verification files using request_id download links
   const downloadAllVerificationFiles = async () => {
     try {
+      // Prefer authoritative request-scoped download when request_id is known
+      const reqId = String(verificationRequestIdRef.current || '').trim();
+      if (reqId) {
+        try {
+          console.debug('[ui] download verification bundle', { request_id: reqId, url: `${BASE_URL}/api/v1/verification/${reqId}/download` });
+        } catch {}
+        const pending = toast({ title: 'Preparing download…', description: 'Fetching verification bundle (zip).' });
+        const dl = await verificationApi.download(reqId);
+        const ct = (dl as any)?.contentType || '';
+        const ext = /zip/i.test(String(ct)) ? 'zip' : 'bin';
+        const filename = `verification-${reqId}.${ext}`;
+        saveBlob((dl as any).blob as Blob, filename);
+        pending.update({ title: 'Download ready', description: filename } as any);
+        return;
+      }
+
       // Use existing links in state only. Do not call /reports here to avoid repeated requests.
       const links = oscalLinks;
       if (!links) {
@@ -1941,7 +1899,7 @@ const CompanyPortal = () => {
       // Persist a pending verification run in Supabase via Edge Function
       try {
         if (!verificationRequestIdRef.current) {
-          verificationRequestIdRef.current = (res as any)?.request_id || null;
+          verificationRequestIdRef.current = (res as any)?.request_id || (res as any)?.verification_request_id || null;
         }
         const selectedProfileName = (profiles.find((p) => p.id === complianceStandard)?.name) || complianceStandard;
         await syncVerificationEdge({

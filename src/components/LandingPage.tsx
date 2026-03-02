@@ -83,7 +83,7 @@ const LandingPage: React.FC = () => {
   }, []);
 
   const features = [
-    { icon: Shield, title: 'NIST RMF Compliant', description: 'Full Risk Management Framework workflow from categorization to monitoring.' },
+    { icon: Shield, title: 'Compliance Engine Ready', description: 'Full Risk Management Framework workflow from categorization to monitoring.' },
     { icon: FileText, title: 'OSCAL Integration', description: 'Auto-generate machine-readable compliance artifacts in NIST OSCAL format.' },
     { icon: Lock, title: 'Blockchain Anchored', description: 'Cryptographic proof of compliance evidence anchored on-chain.' },
     { icon: Zap, title: 'AI-Powered Assessment', description: 'Intelligent control validation and gap analysis powered by ML.' },
@@ -206,10 +206,15 @@ const LandingPage: React.FC = () => {
                 <Globe className="h-5 w-5 mr-2" /> Auditor Portal
               </a>
             </Button>
+            <Button asChild variant="outline" size="lg" className="group h-12 px-8 text-base border-white/20 hover:bg-white/5 hover:border-white/30 transition-all duration-300">
+              <a href="https://devsync.compliledger.com" target="_blank" rel="noopener noreferrer">
+                <GitBranch className="h-5 w-5 mr-2" /> DevSync
+              </a>
+            </Button>
           </div>
 
           <div className="flex flex-wrap justify-center gap-4 pt-6 text-sm text-muted-foreground">
-            {['Blockchain-verified', 'OSCAL-compliant', 'FedRAMP Ready', 'NIST RMF'].map((item, i) => (
+            {['Blockchain-verified', 'OSCAL-compliant', 'FedRAMP Ready', 'Compliance Engine'].map((item, i) => (
               <span key={i} className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-muted/30 border border-border/30 backdrop-blur-sm">
                 <CheckCircle2 className="h-4 w-4 text-green-500" />{item}
               </span>
@@ -285,7 +290,7 @@ const LandingPage: React.FC = () => {
               <Workflow className="h-4 w-4" /> How It Works
             </span>
             <h2 className="text-3xl md:text-4xl font-bold mt-2">
-              Streamlined <span className="text-white">RMF Workflow</span>
+              Streamlined <span className="text-white">Compliance Engine Workflow</span>
             </h2>
             <p className="text-base text-muted-foreground mt-4 max-w-2xl mx-auto">
               Follow the NIST Risk Management Framework with guided automation at every step.
@@ -416,7 +421,7 @@ const LandingPage: React.FC = () => {
                 Ready to transform your <span className="text-white text-glow">compliance</span>?
               </h2>
               <p className="text-base text-muted-foreground mb-8 max-w-xl mx-auto">
-                Join organizations that trust CompliLedger for their FedRAMP and NIST RMF compliance needs.
+                Join organizations that trust CompliLedger for their FedRAMP and Compliance Engine needs.
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Button asChild size="lg" className="h-12 px-8 text-base bg-white text-black hover:bg-white/90 shadow-xl shadow-white/10 hover:scale-105 transition-all">

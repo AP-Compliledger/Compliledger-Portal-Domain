@@ -378,7 +378,7 @@ const SystemOverview: React.FC = () => {
               <Activity className="h-5 w-5 text-primary" />
             </div>
             <div>
-              <CardTitle>RMF Workflow Progress</CardTitle>
+              <CardTitle>Compliance Engine Workflow Progress</CardTitle>
               <CardDescription>Track your system through the Risk Management Framework steps</CardDescription>
             </div>
           </div>

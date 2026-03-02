@@ -52,6 +52,23 @@ export interface SystemUpdateRequest {
   metadata?: Record<string, unknown>;
 }
 
+export interface SystemContextRequest {
+  description?: string;
+  system_boundary?: string;
+  deployment_model?: 'cloud' | 'on-prem' | 'hybrid' | string;
+  data_types?: string[];
+  user_types?: string[];
+  interconnections?: string[];
+  artifact_sources_expected?: string[];
+}
+
+export interface SystemContextResponse {
+  message: string;
+  system_id: string;
+  current_state?: RmfState;
+  next_action?: string;
+}
+
 // Workflow object from system response
 export interface SystemWorkflow {
   current_state: RmfState;
@@ -221,6 +238,87 @@ export interface GatesApiResponse {
     baseline: GateDetail;
     authorization: GateDetail;
   };
+}
+
+export interface MonitoringRepositoryRef {
+  owner: string;
+  repo: string;
+  branch?: string;
+}
+
+export interface MonitoringEnableRequest {
+  enabled: boolean;
+  cadence?: string;
+  signals?: string[];
+}
+
+export interface MonitoringEnableResponse {
+  message?: string;
+  config_id?: string;
+  system_id: string;
+  enabled: boolean;
+  cadence?: string;
+  signals?: string[];
+  github_sentinel_enabled?: boolean;
+  repositories_count?: number;
+}
+
+export interface MonitoringRunRequest {
+  repositories: MonitoringRepositoryRef[];
+  check_drift?: boolean;
+  check_vulnerabilities?: boolean;
+  check_secrets?: boolean;
+}
+
+export interface MonitoringRunResponse {
+  system_id: string;
+  monitored_at: string;
+  status: string;
+  drift_detected: boolean;
+  new_vulnerabilities: number;
+  new_secrets: number;
+  repositories: Array<Record<string, unknown>>;
+  alerts: Array<Record<string, unknown>>;
+  agent_monitoring?: Record<string, unknown>;
+  agents_called?: Array<Record<string, unknown>>;
+}
+
+export interface MonitoringStatusResponse {
+  config_id?: string;
+  system_id: string;
+  enabled: boolean;
+  cadence?: string;
+  signals?: string[];
+  repositories?: unknown[];
+  created_at?: string;
+  github_sentinel_enabled?: boolean;
+  latest_check?: Record<string, unknown>;
+}
+
+export interface AgentsRegistryResponse {
+  agents: Array<Record<string, unknown>>;
+}
+
+export interface AgentsStatusResponse {
+  agents: Array<Record<string, unknown>>;
+}
+
+export interface AgentsPhaseResponse {
+  phase: string;
+  agents: Array<Record<string, unknown>>;
+}
+
+export interface AgentHealthResponse {
+  agent: string;
+  healthy: boolean;
+  url?: string;
+  checked_at?: string;
+}
+
+export interface AgentExecutionLogResponse {
+  system_id: string;
+  entries: Array<Record<string, unknown>>;
+  total?: number;
 }
 
 // Legacy GatesStatus for backwards compatibility

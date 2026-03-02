@@ -1,8 +1,11 @@
 import { apiClient } from '../client';
 import type {
   RmfSystem,
+  RmfSystemListItem,
   SystemCreateRequest,
   SystemUpdateRequest,
+  SystemContextRequest,
+  SystemContextResponse,
   CategorizationData,
   CategorizationResponse,
   LockRequest,
@@ -17,6 +20,16 @@ import type {
   AuthorizationReviewPackage,
   AuthorizationDecisionRequest,
   AuthorizationResponse,
+  MonitoringEnableRequest,
+  MonitoringEnableResponse,
+  MonitoringStatusResponse,
+  MonitoringRunRequest,
+  MonitoringRunResponse,
+  AgentsRegistryResponse,
+  AgentsStatusResponse,
+  AgentsPhaseResponse,
+  AgentHealthResponse,
+  AgentExecutionLogResponse,
   PaginatedResponse,
   ListParams,
 } from '../types/systems';
@@ -31,9 +44,15 @@ export const rmfSystemsApi = {
     return response.data;
   },
 
+  // Submit system context (PREPARE)
+  submitSystemContext: async (systemId: string, data: SystemContextRequest): Promise<SystemContextResponse> => {
+    const response = await apiClient.post<SystemContextResponse>(`${BASE_PATH}/${systemId}/context`, data);
+    return response.data;
+  },
+
   // List all systems
-  list: async (params?: ListParams): Promise<PaginatedResponse<RmfSystem>> => {
-    const response = await apiClient.get<PaginatedResponse<RmfSystem>>(`${BASE_PATH}/`, { params });
+  list: async (params?: ListParams): Promise<PaginatedResponse<RmfSystemListItem>> => {
+    const response = await apiClient.get<PaginatedResponse<RmfSystemListItem>>(`${BASE_PATH}/`, { params });
     return response.data;
   },
 
@@ -172,10 +191,11 @@ export const rmfSystemsApi = {
   },
 
   // Upload artifact directly
-  uploadArtifact: async (file: File, description?: string): Promise<{ artifact_id: string; artifact_hash: string; type: string; status: string; filename: string }> => {
+  uploadArtifact: async (file: File, description?: string, artifactType?: string): Promise<{ artifact_id: string; artifact_hash: string; type: string; status: string; filename: string }> => {
     const formData = new FormData();
     formData.append('file', file);
     if (description) formData.append('description', description);
+    if (artifactType) formData.append('artifact_type', artifactType);
     const response = await apiClient.post<{ artifact_id: string; artifact_hash: string; type: string; status: string; filename: string }>('/api/v1/artifacts/upload', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
@@ -191,40 +211,67 @@ export const rmfSystemsApi = {
   // === OSCAL DOCUMENT GENERATION (AutoDoc) ===
 
   // Generate Component Definition
-  generateComponentDefinition: async (systemId: string, data: { controlhub_snapshot_id: string; controlhub_snapshot_hash: string; include_inventory?: boolean; include_dependencies?: boolean }): Promise<{ artifact_id: string; artifact_type: string; status: string }> => {
-    const response = await apiClient.post<{ artifact_id: string; artifact_type: string; status: string }>(`/api/v1/autodoc/systems/${systemId}/oscal/component-definition`, data);
+  generateComponentDefinition: async (
+    systemId: string,
+    data: { controlhub_snapshot_id: string; controlhub_snapshot_hash: string; include_inventory?: boolean; include_dependencies?: boolean }
+  ): Promise<{ message?: string; artifact_id: string; cd_id?: string; system_id?: string; artifact_type?: string; status?: string }> => {
+    const response = await apiClient.post<{ message?: string; artifact_id: string; cd_id?: string; system_id?: string; artifact_type?: string; status?: string }>(
+      `/api/v1/autodoc/systems/${systemId}/oscal/component-definition`,
+      data
+    );
     return response.data;
   },
 
   // Generate SSP (System Security Plan)
-  generateSSP: async (systemId: string, data: { baseline: string; controlhub_snapshot_id: string; controlhub_snapshot_hash: string; component_definition_id?: string }): Promise<{ artifact_id: string; artifact_type: string; status: string }> => {
-    const response = await apiClient.post<{ artifact_id: string; artifact_type: string; status: string }>(`/api/v1/autodoc/systems/${systemId}/oscal/ssp`, data);
+  generateSSP: async (
+    systemId: string,
+    data: { baseline: string; controlhub_snapshot_id: string; controlhub_snapshot_hash: string; component_definition_id?: string }
+  ): Promise<{ message?: string; artifact_id: string; ssp_id?: string; system_id?: string; artifact_type?: string; status?: string }> => {
+    const response = await apiClient.post<{ message?: string; artifact_id: string; ssp_id?: string; system_id?: string; artifact_type?: string; status?: string }>(
+      `/api/v1/autodoc/systems/${systemId}/oscal/ssp`,
+      data
+    );
     return response.data;
   },
 
   // Generate SAP (Security Assessment Plan)
-  generateSAP: async (systemId: string, data: { baseline: string; controlhub_snapshot_id: string; controlhub_snapshot_hash: string; ssp_id: string; assessment_scope?: { include_all_controls?: boolean; sampling?: string } }): Promise<{ artifact_id: string; artifact_type: string; status: string }> => {
-    const response = await apiClient.post<{ artifact_id: string; artifact_type: string; status: string }>(`/api/v1/autodoc/systems/${systemId}/oscal/sap`, data);
+  generateSAP: async (
+    systemId: string,
+    data: { baseline: string; controlhub_snapshot_id: string; controlhub_snapshot_hash: string; ssp_id: string; assessment_scope?: { include_all_controls?: boolean; sampling?: string; notes?: string } }
+  ): Promise<{ message?: string; artifact_id: string; sap_id?: string; system_id?: string; artifact_type?: string; status?: string }> => {
+    const response = await apiClient.post<{ message?: string; artifact_id: string; sap_id?: string; system_id?: string; artifact_type?: string; status?: string }>(
+      `/api/v1/autodoc/systems/${systemId}/oscal/sap`,
+      data
+    );
     return response.data;
   },
 
   // === ASSESSMENT ===
 
   // Run assessment
-  runAssessment: async (systemId: string, data: { sap_id: string; execution_mode?: string; evidence_sources?: string[] }): Promise<{ assessment_id: string; status: string; findings_count?: number; pass_rate?: number }> => {
-    const response = await apiClient.post<{ assessment_id: string; status: string; findings_count?: number; pass_rate?: number }>(`/api/v1/autodoc/systems/${systemId}/assess/run`, data);
+  runAssessment: async (systemId: string, data: { sap_id: string; execution_mode?: string; evidence_sources?: string[] }): Promise<{ message?: string; assessment_id: string; id?: string; system_id?: string; sap_id?: string; status: string; agents?: Record<string, unknown>; findings_count?: number; pass_rate?: number }> => {
+    const response = await apiClient.post<{ message?: string; assessment_id: string; id?: string; system_id?: string; sap_id?: string; status: string; agents?: Record<string, unknown>; findings_count?: number; pass_rate?: number }>(
+      `/api/v1/autodoc/systems/${systemId}/assess/run`,
+      data
+    );
     return response.data;
   },
 
   // Generate SAR (Security Assessment Report)
-  generateSAR: async (systemId: string, data: { assessment_id: string; ssp_id: string; sap_id: string }): Promise<{ artifact_id: string; artifact_type: string; status: string }> => {
-    const response = await apiClient.post<{ artifact_id: string; artifact_type: string; status: string }>(`/api/v1/autodoc/systems/${systemId}/oscal/sar`, data);
+  generateSAR: async (systemId: string, data: { assessment_id: string; ssp_id: string; sap_id: string }): Promise<{ message?: string; artifact_id: string; sar_id?: string; system_id?: string; artifact_type?: string; status?: string }> => {
+    const response = await apiClient.post<{ message?: string; artifact_id: string; sar_id?: string; system_id?: string; artifact_type?: string; status?: string }>(
+      `/api/v1/autodoc/systems/${systemId}/oscal/sar`,
+      data
+    );
     return response.data;
   },
 
   // Generate POA&M (Plan of Action & Milestones)
-  generatePOAM: async (systemId: string, data: { sar_id: string; ssp_id: string; baseline: string; controlhub_snapshot_id?: string; controlhub_snapshot_hash?: string }): Promise<{ artifact_id: string; artifact_type: string; status: string }> => {
-    const response = await apiClient.post<{ artifact_id: string; artifact_type: string; status: string }>(`/api/v1/autodoc/systems/${systemId}/oscal/poam`, data);
+  generatePOAM: async (systemId: string, data: { sar_id: string; ssp_id: string; baseline: string; controlhub_snapshot_id?: string; controlhub_snapshot_hash?: string }): Promise<{ message?: string; artifact_id: string; poam_id?: string; system_id?: string; artifact_type?: string; status?: string }> => {
+    const response = await apiClient.post<{ message?: string; artifact_id: string; poam_id?: string; system_id?: string; artifact_type?: string; status?: string }>(
+      `/api/v1/autodoc/systems/${systemId}/oscal/poam`,
+      data
+    );
     return response.data;
   },
 
@@ -245,14 +292,52 @@ export const rmfSystemsApi = {
   // === MONITORING ===
 
   // Enable continuous monitoring
-  enableMonitoring: async (systemId: string, data: { enabled: boolean; cadence?: string; signals?: string[] }): Promise<{ success: boolean; monitoring_enabled: boolean }> => {
-    const response = await apiClient.post<{ success: boolean; monitoring_enabled: boolean }>(`${BASE_PATH}/${systemId}/monitor/enable`, data);
+  enableMonitoring: async (systemId: string, data: MonitoringEnableRequest): Promise<MonitoringEnableResponse> => {
+    const response = await apiClient.post<MonitoringEnableResponse>(`${BASE_PATH}/${systemId}/monitor/enable`, data);
     return response.data;
   },
 
   // Get monitoring status
-  getMonitoringStatus: async (systemId: string): Promise<{ enabled: boolean; cadence?: string; signals?: string[]; last_check?: string; findings?: number }> => {
-    const response = await apiClient.get<{ enabled: boolean; cadence?: string; signals?: string[]; last_check?: string; findings?: number }>(`${BASE_PATH}/${systemId}/monitor/status`);
+  getMonitoringStatus: async (systemId: string): Promise<MonitoringStatusResponse> => {
+    const response = await apiClient.get<MonitoringStatusResponse>(`${BASE_PATH}/${systemId}/monitor/status`);
+    return response.data;
+  },
+
+  // Run monitoring checks (MONITOR)
+  runMonitoring: async (systemId: string, data: MonitoringRunRequest): Promise<MonitoringRunResponse> => {
+    const response = await apiClient.post<MonitoringRunResponse>(`${BASE_PATH}/${systemId}/monitor/run`, data);
+    return response.data;
+  },
+
+  // === AGENTS ===
+
+  // Agents registry
+  getAgentsRegistry: async (): Promise<AgentsRegistryResponse> => {
+    const response = await apiClient.get<AgentsRegistryResponse>('/api/v1/agents/registry');
+    return response.data;
+  },
+
+  // Agents health summary
+  getAgentsStatus: async (): Promise<AgentsStatusResponse> => {
+    const response = await apiClient.get<AgentsStatusResponse>('/api/v1/agents/status');
+    return response.data;
+  },
+
+  // Agents for a phase (PREPARE|ASSESS|AUTHORIZE|MONITOR)
+  getAgentsPhase: async (phase: string): Promise<AgentsPhaseResponse> => {
+    const response = await apiClient.get<AgentsPhaseResponse>(`/api/v1/agents/phase/${phase}`);
+    return response.data;
+  },
+
+  // Agent health
+  getAgentHealth: async (agent: string): Promise<AgentHealthResponse> => {
+    const response = await apiClient.get<AgentHealthResponse>(`/api/v1/agents/health/${agent}`);
+    return response.data;
+  },
+
+  // Agent execution log for a system
+  getAgentExecutionLog: async (systemId: string): Promise<AgentExecutionLogResponse> => {
+    const response = await apiClient.get<AgentExecutionLogResponse>(`/api/v1/agents/execution-log/${systemId}`);
     return response.data;
   },
 

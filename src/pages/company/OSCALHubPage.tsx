@@ -11,6 +11,7 @@ import {
   ClipboardList,
   Lock,
   Download,
+  Eye,
   RefreshCw,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,7 @@ import { useSystem, useGatesStatus, useBaseline } from '@/hooks/useSystems';
 import { rmfSystemsApi } from '@/api';
 import { Skeleton } from '@/components/ui/skeleton';
 import { parseApiError } from '@/lib/api-error';
+import { OscalArtifactViewerDialog } from '@/components/rmf/OscalArtifactViewerDialog';
 
 interface GeneratedArtifact {
   id: string;
@@ -80,6 +82,9 @@ const OSCALHubPage: React.FC = () => {
   const [snapshot, setSnapshot] = useState<{ snapshot_id: string; snapshot_hash: string } | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [viewerArtifactId, setViewerArtifactId] = useState<string | null>(null);
+  const [viewerTitle, setViewerTitle] = useState<string>('Artifact');
 
   const gates = gatesData?.gates;
   const baselineLocked = gates?.baseline?.status === 'passed' || gates?.baseline?.locked === true;
@@ -110,6 +115,27 @@ const OSCALHubPage: React.FC = () => {
 
   const updateArtifact = (type: string, updates: Partial<GeneratedArtifact>) => {
     setArtifacts(prev => prev.map(a => a.type === type ? { ...a, ...updates } : a));
+  };
+
+  const downloadArtifactJson = async (artifactId: string, filenamePrefix: string) => {
+    try {
+      const artifact = await rmfSystemsApi.getArtifact(artifactId);
+      const blob = new Blob([JSON.stringify(artifact.oscal_json ?? artifact, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${filenamePrefix}-${artifactId.substring(0, 8)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (error: unknown) {
+      toast({
+        title: 'Download failed',
+        description: parseApiError(error),
+        variant: 'destructive',
+      });
+    }
   };
 
   const generateAllArtifacts = async () => {
@@ -231,6 +257,22 @@ const OSCALHubPage: React.FC = () => {
     );
   }
 
+  if (!ingestionComplete) {
+    return (
+      <div className="max-w-3xl mx-auto space-y-6">
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            Ingestion must be completed before generating OSCAL artifacts.
+            <Link to={`/company/systems/${id}/ingestion`} className="ml-2 underline">
+              Go to Ingestion →
+            </Link>
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       {/* Breadcrumb */}
@@ -322,7 +364,21 @@ const OSCALHubPage: React.FC = () => {
                       }`} />
                     </div>
                     <div>
-                      <CardTitle className="text-lg">{config.name}</CardTitle>
+                      <CardTitle className="text-lg">
+                        <button
+                          type="button"
+                          className={artifact.artifactId && artifact.status === 'complete' ? 'hover:underline text-left' : 'text-left'}
+                          disabled={!artifact.artifactId || artifact.status !== 'complete'}
+                          onClick={() => {
+                            if (!artifact.artifactId || artifact.status !== 'complete') return;
+                            setViewerArtifactId(artifact.artifactId);
+                            setViewerTitle(config.name);
+                            setViewerOpen(true);
+                          }}
+                        >
+                          {config.name}
+                        </button>
+                      </CardTitle>
                       <CardDescription>{config.description}</CardDescription>
                     </div>
                   </div>
@@ -333,8 +389,28 @@ const OSCALHubPage: React.FC = () => {
                           <CheckCircle2 className="h-3 w-3 mr-1" />
                           Generated
                         </Badge>
-                        <Button variant="ghost" size="sm">
-                          <Download className="h-4 w-4" />
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            if (!artifact.artifactId) return;
+                            setViewerArtifactId(artifact.artifactId);
+                            setViewerTitle(config.name);
+                            setViewerOpen(true);
+                          }}
+                          disabled={!artifact.artifactId}
+                        >
+                          <Eye className="h-4 w-4 mr-2" />
+                          View
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => artifact.artifactId && downloadArtifactJson(artifact.artifactId, config.type)}
+                          disabled={!artifact.artifactId}
+                        >
+                          <Download className="h-4 w-4 mr-2" />
+                          Download
                         </Button>
                       </>
                     )}
@@ -359,9 +435,21 @@ const OSCALHubPage: React.FC = () => {
               {(artifact.artifactId || artifact.error) && (
                 <CardContent className="pt-0">
                   {artifact.artifactId && (
-                    <p className="text-sm text-muted-foreground">
-                      Artifact ID: <code className="bg-muted px-1 rounded">{artifact.artifactId.substring(0, 20)}...</code>
-                    </p>
+                    <div className="text-sm text-muted-foreground flex items-center gap-2">
+                      <span>Artifact ID:</span>
+                      <button
+                        type="button"
+                        className="hover:underline"
+                        onClick={() => {
+                          if (!artifact.artifactId) return;
+                          setViewerArtifactId(artifact.artifactId);
+                          setViewerTitle(config.name);
+                          setViewerOpen(true);
+                        }}
+                      >
+                        <code className="bg-muted px-2 py-1 rounded">{artifact.artifactId.substring(0, 20)}...</code>
+                      </button>
+                    </div>
                   )}
                   {artifact.error && (
                     <p className="text-sm text-red-600">{artifact.error}</p>
@@ -405,6 +493,12 @@ const OSCALHubPage: React.FC = () => {
           )}
         </div>
       </div>
+      <OscalArtifactViewerDialog
+        open={viewerOpen}
+        onOpenChange={setViewerOpen}
+        artifactId={viewerArtifactId}
+        title={viewerTitle}
+      />
     </div>
   );
 };

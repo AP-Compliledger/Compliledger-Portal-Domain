@@ -368,8 +368,8 @@ export function useEnableMonitoring(systemId: string) {
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: [...systemsKeys.detail(systemId), 'monitoring'] });
       toast({
-        title: result.monitoring_enabled ? 'Monitoring Enabled' : 'Monitoring Disabled',
-        description: result.monitoring_enabled
+        title: result.enabled ? 'Monitoring Enabled' : 'Monitoring Disabled',
+        description: result.enabled
           ? 'Continuous monitoring is now active.'
           : 'Continuous monitoring has been paused.',
       });

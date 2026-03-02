@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
+  RefreshCw,
   FolderOpen,
   Link as LinkIcon,
   Cloud,
@@ -38,6 +39,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { UploadedFileViewerDialog } from '@/components/rmf/UploadedFileViewerDialog';
 
 interface UploadedFile {
   id: string;
@@ -47,6 +49,7 @@ interface UploadedFile {
   status: 'uploading' | 'processing' | 'complete' | 'error';
   progress: number;
   uploadedAt?: string;
+  fileObj?: File;
 }
 
 interface ConnectedSource {
@@ -58,13 +61,20 @@ interface ConnectedSource {
   artifactCount: number;
 }
 
+type IngestedArtifact = {
+  type: string;
+  status?: string;
+  artifact_id: string;
+  normalized?: boolean;
+};
+
 const IngestionPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
 
   // Backend API hooks
-  const { data: system, isLoading: loadingSystem } = useSystem(id || '');
+  const { data: system, isLoading: loadingSystem, refetch: refetchSystem } = useSystem(id || '');
   const { data: gatesData } = useGatesStatus(id || '');
 
   // Local state
@@ -72,6 +82,11 @@ const IngestionPage: React.FC = () => {
   const [connectedSources, setConnectedSources] = useState<ConnectedSource[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const [isRefreshingStatus, setIsRefreshingStatus] = useState(false);
+  const [ingestedArtifacts, setIngestedArtifacts] = useState<IngestedArtifact[]>([]);
+
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [viewerFile, setViewerFile] = useState<UploadedFile | null>(null);
 
   // GitHub connection state
   const [showGitHubDialog, setShowGitHubDialog] = useState(false);
@@ -89,6 +104,40 @@ const IngestionPage: React.FC = () => {
   const gates = gatesData?.gates;
   const categorizationLocked = gates?.categorization?.status === 'passed' || gates?.categorization?.locked === true;
   const baselineLocked = gates?.baseline?.status === 'passed' || gates?.baseline?.locked === true;
+
+  const currentState = system?.workflow?.current_state || system?.current_state || '';
+  const INGESTION_COMPLETE_STATES = [
+    'artifacts_ingested', 'cd_generation_in_progress', 'cd_generated',
+    'ssp_generation_in_progress', 'ssp_generated', 'sap_generation_in_progress',
+    'sap_generated', 'assessment_ready', 'assessment_in_progress',
+    'assessment_complete', 'sar_generated', 'poam_generated',
+    'authorization_pending', 'authorized', 'not_authorized', 'continuous_monitoring',
+  ];
+  const ingestionComplete = INGESTION_COMPLETE_STATES.includes(currentState);
+
+  const refreshStatus = async () => {
+    setIsRefreshingStatus(true);
+    try {
+      await refetchSystem();
+    } finally {
+      setIsRefreshingStatus(false);
+    }
+  };
+
+  React.useEffect(() => {
+    if (!id) return;
+    const stored = localStorage.getItem(`system_${id}_ingested_artifacts`);
+    if (stored) {
+      try {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          setIngestedArtifacts(parsed);
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }, [id]);
 
   // Handle file drop
   const handleDrag = useCallback((e: React.DragEvent) => {
@@ -117,67 +166,42 @@ const IngestionPage: React.FC = () => {
     }
   };
 
-  // Helper to read file content as text
-  const readFileContent = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = () => reject(reader.error);
-      reader.readAsText(file);
-    });
+  const classifyEvidenceType = (file: File): Array<'sbom' | 'iac' | 'policy_docs' | 'pipeline'> => {
+    const name = (file.name || '').toLowerCase();
+    const ext = name.includes('.') ? name.split('.').pop() || '' : '';
+
+    if (name.includes('sbom') || name.includes('cyclonedx') || name.includes('spdx') || ext === 'cdx' || name.endsWith('.cdx.json')) {
+      return ['sbom'];
+    }
+    if (ext === 'tf' || ext === 'tfvars' || name.includes('terraform') || name.includes('cloudformation') || name.includes('cfn')) {
+      return ['iac'];
+    }
+    if (ext === 'rego' || name.includes('policy') || name.includes('opa') || name.includes('rego')) {
+      return ['policy_docs'];
+    }
+    if (name.includes('pipeline') || name.includes('.github/workflows') || name.includes('ci') || name.includes('cd')) {
+      return ['pipeline'];
+    }
+
+    return [];
   };
 
-  // Extract artifact identifiers from file content (e.g., component names, dependencies)
-  const extractArtifactIdentifiers = (content: string, fileName: string): string[] => {
-    const identifiers: string[] = [];
+  const guessArtifactTypeForUpload = (file: File): string => {
+    const t = classifyEvidenceType(file);
+    if (t.includes('sbom')) return 'sbom';
+    if (t.includes('iac')) return 'iac';
+    if (t.includes('policy_docs')) return 'policy';
+    if (t.includes('pipeline')) return 'other';
 
-    try {
-      // Try to parse as JSON (SBOM, package.json, etc.)
-      const parsed = JSON.parse(content);
-
-      // Extract from SBOM (CycloneDX format)
-      if (parsed.components && Array.isArray(parsed.components)) {
-        parsed.components.forEach((comp: { name?: string; version?: string }) => {
-          if (comp.name) identifiers.push(comp.name);
-        });
-      }
-
-      // Extract from package.json
-      if (parsed.dependencies) {
-        Object.keys(parsed.dependencies).forEach(dep => identifiers.push(dep));
-      }
-      if (parsed.devDependencies) {
-        Object.keys(parsed.devDependencies).forEach(dep => identifiers.push(dep));
-      }
-
-      // Extract from requirements.txt style (if parsed as JSON with packages array)
-      if (parsed.packages && Array.isArray(parsed.packages)) {
-        parsed.packages.forEach((pkg: string | { name?: string }) => {
-          if (typeof pkg === 'string') identifiers.push(pkg);
-          else if (pkg.name) identifiers.push(pkg.name);
-        });
-      }
-    } catch {
-      // Not JSON - try line-by-line parsing (requirements.txt, etc.)
-      const lines = content.split('\n').filter(line => line.trim() && !line.startsWith('#'));
-      lines.forEach(line => {
-        // Extract package name before version specifier
-        const match = line.match(/^([a-zA-Z0-9_-]+)/);
-        if (match) identifiers.push(match[1]);
-      });
-    }
-
-    // If no identifiers found, use the filename as identifier
-    if (identifiers.length === 0) {
-      identifiers.push(fileName.replace(/\.[^/.]+$/, '')); // Remove extension
-    }
-
-    return identifiers.slice(0, 50); // Limit to 50 identifiers
+    const name = (file.name || '').toLowerCase();
+    if (name.endsWith('.sol') || name.endsWith('.move')) return 'smart_contract';
+    if (name.endsWith('.pdf') || name.endsWith('.doc') || name.endsWith('.docx')) return 'policy';
+    return 'other';
   };
 
   const handleFiles = async (files: File[]) => {
     setIsUploading(true);
-    const allExtractedArtifacts: string[] = [];
+    const evidenceTypes = new Set<string>();
 
     for (const file of files) {
       const fileId = `file-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
@@ -190,21 +214,18 @@ const IngestionPage: React.FC = () => {
         type: file.type || 'application/octet-stream',
         status: 'uploading',
         progress: 0,
+        fileObj: file,
       };
 
       setUploadedFiles(prev => [...prev, newFile]);
 
       try {
-        // Read file content to extract artifact identifiers
-        let fileContent = '';
-        try {
-          fileContent = await readFileContent(file);
-          const extractedIds = extractArtifactIdentifiers(fileContent, file.name);
-          allExtractedArtifacts.push(...extractedIds);
-        } catch {
-          // If reading fails, just use filename
-          allExtractedArtifacts.push(file.name.replace(/\.[^/.]+$/, ''));
+        const lower = (file.name || '').toLowerCase();
+        if (lower.endsWith('.doc')) {
+          throw new Error('DOC format is not supported. Please upload .docx or PDF instead.');
         }
+
+        classifyEvidenceType(file).forEach(t => evidenceTypes.add(t));
 
         // Show progress while uploading
         setUploadedFiles(prev =>
@@ -212,7 +233,11 @@ const IngestionPage: React.FC = () => {
         );
 
         // Actually upload to backend: POST /api/v1/artifacts/upload
-        const response = await rmfSystemsApi.uploadArtifact(file, `Artifact for ${system?.name || 'system'}`);
+        const response = await rmfSystemsApi.uploadArtifact(
+          file,
+          `Artifact for ${system?.name || 'system'}`,
+          guessArtifactTypeForUpload(file)
+        );
 
         setUploadedFiles(prev =>
           prev.map(f => f.id === fileId ? { ...f, progress: 80, status: 'processing' } : f)
@@ -238,31 +263,57 @@ const IngestionPage: React.FC = () => {
         setUploadedFiles(prev =>
           prev.map(f => f.id === fileId ? { ...f, status: 'error', progress: 0 } : f)
         );
+
+        const rawMsg = parseApiError(error);
+        const friendly = /utf-8|codec can't decode|invalid continuation byte/i.test(rawMsg)
+          ? 'Backend failed to process this document. PDF/DOCX are binary formats; the backend currently appears to parse uploads as UTF-8 text. Please upload a text-based policy format (.txt/.md/.json) or ask backend to add PDF/DOCX extraction support.'
+          : rawMsg;
+
         toast({
           title: 'Upload failed',
-          description: error?.response?.data?.detail || error?.message || 'Could not upload file',
+          description: friendly,
           variant: 'destructive',
         });
       }
     }
 
-    // After all files uploaded, call ingestSources with extracted artifact identifiers
-    if (id && allExtractedArtifacts.length > 0) {
+    // After uploads, connect+ingest known evidence types (backend uses type-based ingestion)
+    if (id && evidenceTypes.size > 0) {
       try {
-        const uniqueArtifacts = [...new Set(allExtractedArtifacts)]; // Remove duplicates
-        await rmfSystemsApi.ingestSources(id, {
+        const expectedArtifacts = Array.from(evidenceTypes);
+
+        const connectSourcesPayload: Array<{ type: string; mode: string; repo?: string; path?: string }> = [];
+        if (expectedArtifacts.includes('sbom')) connectSourcesPayload.push({ type: 'sbom', mode: 'upload' });
+        if (expectedArtifacts.includes('iac')) connectSourcesPayload.push({ type: 'iac', mode: 'upload' });
+        if (expectedArtifacts.includes('policy_docs')) connectSourcesPayload.push({ type: 'policies', mode: 'upload' });
+
+        if (connectSourcesPayload.length > 0) {
+          await rmfSystemsApi.connectSources(id, { sources: connectSourcesPayload });
+        }
+
+        const ingestResult = await rmfSystemsApi.ingestSources(id, {
           ingestion_mode: 'async',
           normalize: true,
-          expected_artifacts: uniqueArtifacts,
+          expected_artifacts: expectedArtifacts,
         });
+
+        const next = (ingestResult.artifacts || []) as IngestedArtifact[];
+        setIngestedArtifacts(next);
+        localStorage.setItem(`system_${id}_ingested_artifacts`, JSON.stringify(next));
+
+        await refetchSystem();
 
         toast({
           title: 'Ingestion Triggered',
-          description: `${uniqueArtifacts.length} artifact identifiers sent for ingestion processing.`,
+          description: `${next.length} artifacts reported by backend ingestion.`,
         });
       } catch (error: any) {
         console.error('Ingestion failed:', error);
-        // Don't show error toast - upload was successful, ingestion is secondary
+        toast({
+          title: 'Ingestion Failed',
+          description: parseApiError(error),
+          variant: 'destructive',
+        });
       }
     }
 
@@ -281,6 +332,15 @@ const IngestionPage: React.FC = () => {
 
   const handleProceedToOSCAL = () => {
     if (!system) return;
+
+    if (!ingestionComplete) {
+      toast({
+        title: 'Ingestion still processing',
+        description: 'Wait for ingestion to complete, then proceed to OSCAL generation.',
+        variant: 'destructive',
+      });
+      return;
+    }
 
     toast({
       title: 'Ingestion Complete',
@@ -332,6 +392,8 @@ const IngestionPage: React.FC = () => {
           ...(gitHubForm.scanPolicies ? ['policies'] : []),
         ],
       });
+
+      await refetchSystem();
 
       setShowGitHubDialog(false);
       setGitHubForm({
@@ -421,7 +483,7 @@ const IngestionPage: React.FC = () => {
   }
 
   const completedFiles = uploadedFiles.filter(f => f.status === 'complete').length;
-  const totalArtifacts = completedFiles + connectedSources.reduce((sum, s) => sum + s.artifactCount, 0);
+  const totalArtifacts = ingestedArtifacts.length || (completedFiles + connectedSources.reduce((sum, s) => sum + s.artifactCount, 0));
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -453,21 +515,45 @@ const IngestionPage: React.FC = () => {
 
       {/* Progress Card */}
       {totalArtifacts > 0 && (
-        <Card className="border-green-500/30 bg-green-500/5">
+        <Card className={ingestionComplete ? 'border-green-500/30 bg-green-500/5' : 'border-blue-500/30 bg-blue-500/5'}>
           <CardContent className="py-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <CheckCircle2 className="h-5 w-5 text-green-600" />
+                {ingestionComplete
+                  ? <CheckCircle2 className="h-5 w-5 text-green-600" />
+                  : <Loader2 className="h-5 w-5 text-blue-600 animate-spin" />
+                }
                 <div>
-                  <p className="font-medium text-green-600">Artifacts Ingested</p>
+                  <p className={ingestionComplete ? 'font-medium text-green-600' : 'font-medium text-blue-600'}>
+                    {ingestionComplete ? 'Ingestion Complete' : 'Ingestion In Progress'}
+                  </p>
                   <p className="text-sm text-muted-foreground">
-                    {totalArtifacts} artifact{totalArtifacts !== 1 ? 's' : ''} ready for OSCAL generation
+                    {ingestionComplete
+                      ? `${totalArtifacts} artifact${totalArtifacts !== 1 ? 's' : ''} ready for OSCAL generation`
+                      : 'Processing sources and normalizing artifacts...'}
                   </p>
                 </div>
               </div>
-              <Button onClick={handleProceedToOSCAL}>
-                Proceed to OSCAL Hub →
-              </Button>
+              <div className="flex gap-2">
+                {!ingestionComplete && (
+                  <Button variant="outline" onClick={refreshStatus} disabled={isRefreshingStatus}>
+                    {isRefreshingStatus ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Refreshing...
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCw className="h-4 w-4 mr-2" />
+                        Refresh Status
+                      </>
+                    )}
+                  </Button>
+                )}
+                <Button onClick={handleProceedToOSCAL} disabled={!ingestionComplete}>
+                  Proceed to OSCAL Hub →
+                </Button>
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -496,7 +582,7 @@ const IngestionPage: React.FC = () => {
             <CardHeader>
               <CardTitle className="text-lg">Upload Compliance Artifacts</CardTitle>
               <CardDescription>
-                Upload SSP documents, security policies, configuration files, or any compliance-related artifacts
+                Upload evidence artifacts (SBOM, IaC, policies, smart contracts, configs, logs, and other compliance evidence)
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -518,7 +604,7 @@ const IngestionPage: React.FC = () => {
                   className="hidden"
                   multiple
                   onChange={handleFileInput}
-                  accept=".pdf,.doc,.docx,.json,.xml,.yaml,.yml,.txt,.md,.xlsx,.xls,.csv"
+                  accept=".pdf,.docx,.json,.xml,.yaml,.yml,.txt,.md,.xlsx,.xls,.csv,.sol,.move,.rs,.ts,.js,.py,.go,.java,.kt,.c,.cpp,.h,.tf,.tfvars,.rego,.zip"
                 />
                 <FolderOpen className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
                 <p className="text-lg font-medium mb-2">
@@ -533,7 +619,7 @@ const IngestionPage: React.FC = () => {
                   </label>
                 </Button>
                 <p className="text-xs text-muted-foreground mt-4">
-                  Supported: PDF, Word, JSON, XML, YAML, Excel, CSV, TXT, Markdown
+                  Supported: documents, configs, code, SBOMs, IaC, policies, and archives
                 </p>
               </div>
 
@@ -548,7 +634,16 @@ const IngestionPage: React.FC = () => {
                     >
                       <FileText className="h-5 w-5 text-muted-foreground flex-shrink-0" />
                       <div className="flex-1 min-w-0">
-                        <p className="font-medium text-sm truncate">{file.name}</p>
+                        <button
+                          type="button"
+                          className="text-left font-medium text-sm truncate hover:underline"
+                          onClick={() => {
+                            setViewerFile(file);
+                            setViewerOpen(true);
+                          }}
+                        >
+                          {file.name}
+                        </button>
                         <p className="text-xs text-muted-foreground">
                           {formatFileSize(file.size)}
                         </p>
@@ -747,32 +842,62 @@ const IngestionPage: React.FC = () => {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {uploadedFiles.filter(f => f.status === 'complete').length === 0 ? (
+              {uploadedFiles.filter(f => f.status === 'complete').length === 0 && ingestedArtifacts.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
                   <FileText className="h-12 w-12 mx-auto mb-4 opacity-50" />
                   <p>No artifacts ingested yet</p>
                   <p className="text-sm">Upload files or connect sources to get started</p>
                 </div>
               ) : (
-                <div className="space-y-2">
-                  {uploadedFiles
-                    .filter(f => f.status === 'complete')
-                    .map(file => (
-                      <div key={file.id} className="flex items-center justify-between p-3 rounded-lg border">
-                        <div className="flex items-center gap-3">
-                          <FileText className="h-5 w-5 text-muted-foreground" />
-                          <div>
-                            <p className="font-medium text-sm">{file.name}</p>
-                            <p className="text-xs text-muted-foreground">
-                              {formatFileSize(file.size)} • Uploaded {file.uploadedAt ? new Date(file.uploadedAt).toLocaleString() : 'Unknown'}
-                            </p>
+                <div className="space-y-4">
+                  {ingestedArtifacts.length > 0 && (
+                    <div className="space-y-2">
+                      <h4 className="font-medium text-sm">Backend Ingestion Results</h4>
+                      {ingestedArtifacts.map(a => (
+                        <div key={a.artifact_id} className="flex items-center justify-between p-3 rounded-lg border">
+                          <div className="flex items-center gap-3">
+                            <Database className="h-5 w-5 text-muted-foreground" />
+                            <div>
+                              <p className="font-medium text-sm">{a.type}</p>
+                              <p className="text-xs text-muted-foreground">
+                                Artifact ID: <code className="bg-muted px-1 rounded">{a.artifact_id.substring(0, 20)}...</code>
+                              </p>
+                            </div>
                           </div>
+                          <Badge variant={a.status === 'ingested' ? 'default' : 'outline'} className={a.status === 'ingested' ? 'bg-green-600' : ''}>
+                            {a.status || 'unknown'}
+                          </Badge>
                         </div>
-                        <Badge variant="default" className="bg-green-600">
-                          Processed
-                        </Badge>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
+                  )}
+
+                  {uploadedFiles.filter(f => f.status === 'complete').length > 0 && (
+                    <div className="space-y-2">
+                      <h4 className="font-medium text-sm">Uploaded Evidence Artifacts</h4>
+                      {uploadedFiles
+                        .filter(f => f.status === 'complete')
+                        .map(file => (
+                          <div key={file.id} className="flex items-center justify-between p-3 rounded-lg border">
+                            <div className="flex items-center gap-3">
+                              <FileText className="h-5 w-5 text-muted-foreground" />
+                              <div>
+                                <p className="font-medium text-sm">{file.name}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {formatFileSize(file.size)} • Uploaded {file.uploadedAt ? new Date(file.uploadedAt).toLocaleString() : 'Unknown'}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  Artifact ID: <code className="bg-muted px-1 rounded">{file.id.substring(0, 20)}...</code>
+                                </p>
+                              </div>
+                            </div>
+                            <Badge variant="default" className="bg-green-600">
+                              Uploaded
+                            </Badge>
+                          </div>
+                        ))}
+                    </div>
+                  )}
                 </div>
               )}
             </CardContent>
@@ -895,6 +1020,13 @@ const IngestionPage: React.FC = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <UploadedFileViewerDialog
+        open={viewerOpen}
+        onOpenChange={setViewerOpen}
+        file={viewerFile?.fileObj || null}
+        title={viewerFile?.name || 'File'}
+      />
     </div>
   );
 };
