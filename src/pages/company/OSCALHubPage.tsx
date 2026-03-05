@@ -25,6 +25,8 @@ import { rmfSystemsApi } from '@/api';
 import { Skeleton } from '@/components/ui/skeleton';
 import { parseApiError } from '@/lib/api-error';
 import { OscalArtifactViewerDialog } from '@/components/rmf/OscalArtifactViewerDialog';
+import { getCachedOscalJson, setCachedOscalJson } from '@/lib/oscal-artifact-cache';
+import { generateOscalArtifactPDF } from '@/lib/oscal-pdf-generator';
 
 interface GeneratedArtifact {
   id: string;
@@ -85,6 +87,7 @@ const OSCALHubPage: React.FC = () => {
   const [viewerOpen, setViewerOpen] = useState(false);
   const [viewerArtifactId, setViewerArtifactId] = useState<string | null>(null);
   const [viewerTitle, setViewerTitle] = useState<string>('Artifact');
+  const [downloadingPdfId, setDownloadingPdfId] = useState<string | null>(null);
 
   const gates = gatesData?.gates;
   const baselineLocked = gates?.baseline?.status === 'passed' || gates?.baseline?.locked === true;
@@ -98,6 +101,26 @@ const OSCALHubPage: React.FC = () => {
   ];
   const ingestionComplete = INGESTION_COMPLETE_STATES.includes(currentState);
 
+  useEffect(() => {
+    if (!id) return;
+    try {
+      const storedRaw = localStorage.getItem(`system_${id}_artifacts`);
+      if (!storedRaw) return;
+      const stored = JSON.parse(storedRaw);
+
+      if (stored?.cd_id) {
+        updateArtifact('component-definition', { status: 'complete', artifactId: String(stored.cd_id) });
+      }
+      if (stored?.ssp_id) {
+        updateArtifact('ssp', { status: 'complete', artifactId: String(stored.ssp_id) });
+      }
+      if (stored?.sap_id) {
+        updateArtifact('sap', { status: 'complete', artifactId: String(stored.sap_id) });
+      }
+    } catch {
+    }
+  }, [id]);
+
   // Fetch ControlHub snapshot on mount
   useEffect(() => {
     const fetchSnapshot = async () => {
@@ -107,20 +130,46 @@ const OSCALHubPage: React.FC = () => {
       } catch (err) {
         console.error('Failed to fetch snapshot:', err);
       }
-    };
+    }
     if (baselineLocked) {
       fetchSnapshot();
     }
   }, [baselineLocked]);
 
-  const updateArtifact = (type: string, updates: Partial<GeneratedArtifact>) => {
-    setArtifacts(prev => prev.map(a => a.type === type ? { ...a, ...updates } : a));
-  };
+  useEffect(() => {
+    if (!id) return;
+    if (!baselineLocked || !ingestionComplete || !snapshot || !baseline) return;
+    if (isGenerating) return;
+
+    const cd = artifacts.find(a => a.type === 'component-definition')?.artifactId;
+    const ssp = artifacts.find(a => a.type === 'ssp')?.artifactId;
+    const sap = artifacts.find(a => a.type === 'sap')?.artifactId;
+    const allPresent = Boolean(cd && ssp && sap);
+    if (allPresent) return;
+
+    const attemptedKey = `system_${id}_oscal_autogen_attempted`;
+    if (localStorage.getItem(attemptedKey)) return;
+
+    try {
+      localStorage.setItem(attemptedKey, 'true');
+    } catch {
+    }
+
+    generateAllArtifacts();
+  }, [id, baselineLocked, ingestionComplete, snapshot, baseline, isGenerating, artifacts]);
+
+  function updateArtifact(type: string, updates: Partial<GeneratedArtifact>) {
+    setArtifacts((prev) => prev.map((a) => (a.type === type ? { ...a, ...updates } : a)));
+  }
 
   const downloadArtifactJson = async (artifactId: string, filenamePrefix: string) => {
     try {
-      const artifact = await rmfSystemsApi.getArtifact(artifactId);
-      const blob = new Blob([JSON.stringify(artifact.oscal_json ?? artifact, null, 2)], { type: 'application/json' });
+      const cached = getCachedOscalJson(artifactId);
+      const json = cached || (await rmfSystemsApi.getArtifact(artifactId)).oscal_json;
+      if (!cached) {
+        setCachedOscalJson(artifactId, json as Record<string, unknown>);
+      }
+      const blob = new Blob([JSON.stringify(json, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -138,7 +187,38 @@ const OSCALHubPage: React.FC = () => {
     }
   };
 
-  const generateAllArtifacts = async () => {
+  const downloadArtifactPdf = async (artifactId: string, artifactLabel: string) => {
+    setDownloadingPdfId(artifactId);
+    try {
+      let json = getCachedOscalJson(artifactId);
+      if (!json) {
+        const artifact = await rmfSystemsApi.getArtifact(artifactId);
+        json = (artifact.oscal_json as Record<string, unknown>) || (artifact as unknown as Record<string, unknown>);
+        setCachedOscalJson(artifactId, json);
+      }
+
+      await generateOscalArtifactPDF(
+        {
+          title: artifactLabel,
+          artifactLabel,
+          artifactId,
+          systemName: system?.name || undefined,
+          oscalJson: json,
+        },
+        'download'
+      );
+    } catch (error: unknown) {
+      toast({
+        title: 'PDF download failed',
+        description: parseApiError(error),
+        variant: 'destructive',
+      });
+    } finally {
+      setDownloadingPdfId(null);
+    }
+  };
+
+  async function generateAllArtifacts() {
     if (!id || !snapshot || !baseline) return;
 
     setIsGenerating(true);
@@ -410,7 +490,16 @@ const OSCALHubPage: React.FC = () => {
                           disabled={!artifact.artifactId}
                         >
                           <Download className="h-4 w-4 mr-2" />
-                          Download
+                          JSON
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => artifact.artifactId && downloadArtifactPdf(artifact.artifactId, config.name)}
+                          disabled={!artifact.artifactId || downloadingPdfId === artifact.artifactId}
+                        >
+                          <Download className="h-4 w-4 mr-2" />
+                          {downloadingPdfId === artifact.artifactId ? 'PDF...' : 'PDF'}
                         </Button>
                       </>
                     )}

@@ -21,6 +21,9 @@ import { useSystem, useGatesStatus, useBaseline } from '@/hooks/useSystems';
 import { rmfSystemsApi } from '@/api';
 import { Skeleton } from '@/components/ui/skeleton';
 import { parseApiError } from '@/lib/api-error';
+import { OscalArtifactViewerDialog } from '@/components/rmf/OscalArtifactViewerDialog';
+import { getCachedOscalJson, setCachedOscalJson } from '@/lib/oscal-artifact-cache';
+import { generateOscalArtifactPDF } from '@/lib/oscal-pdf-generator';
 
 interface POAMItem {
   id: string;
@@ -39,22 +42,27 @@ const parsePoamItemsFromOscal = (oscalJson: any): POAMItem[] => {
 
   return items.map((it: any, idx: number) => {
     const id = String(it?.uuid || it?.id || idx);
-    const controlId = String(it?.['control-id'] || it?.control_id || it?.controlId || 'UNKNOWN');
-    const finding = String(
-      it?.description ||
-      it?.['description'] ||
-      it?.title ||
-      it?.['title'] ||
-      it?.finding ||
-      'No description provided by backend'
-    );
 
-    const rawRisk = String(it?.risk || it?.severity || it?.['risk-level'] || '').toLowerCase();
-    const risk: POAMItem['risk'] = rawRisk.includes('high') ? 'high' : rawRisk.includes('moderate') ? 'moderate' : 'low';
+    const props = Array.isArray(it?.props) ? it.props : [];
+    const propMap = new Map<string, string>();
+    props.forEach((p: any) => {
+      const k = String(p?.name || '');
+      const v = String(p?.value || '');
+      if (k) propMap.set(k, v);
+    });
 
-    const milestone = String(it?.milestone || it?.['milestone'] || it?.remediation || it?.['remediation'] || '');
-    const targetDate = String(it?.['target-date'] || it?.target_date || it?.due_date || it?.['due-date'] || '');
-    const rawStatus = String(it?.status || it?.state || '').toLowerCase();
+    const controlId = propMap.get('control-id') || 'UNKNOWN';
+    const finding = String(it?.description || it?.['description'] || it?.title || it?.['title'] || 'No description provided by backend');
+
+    const rawRisk = String(propMap.get('severity') || '').toLowerCase();
+    const risk: POAMItem['risk'] = rawRisk.includes('high') ? 'high' : rawRisk.includes('medium') || rawRisk.includes('moderate') ? 'moderate' : 'low';
+
+    const milestones = Array.isArray(it?.milestones) ? it.milestones : [];
+    const firstMilestone = milestones[0];
+    const milestone = String(firstMilestone?.title || '');
+    const targetDate = String(firstMilestone?.schedule?.['task-date'] || firstMilestone?.schedule?.task_date || '');
+
+    const rawStatus = String(propMap.get('status') || '').toLowerCase();
     const status: POAMItem['status'] = rawStatus.includes('progress') ? 'in_progress' : rawStatus.includes('complete') ? 'complete' : 'open';
 
     return {
@@ -83,6 +91,9 @@ const POAMPage: React.FC = () => {
   const [poamItems, setPoamItems] = useState<POAMItem[]>([]);
   const [poamLoadError, setPoamLoadError] = useState<string | null>(null);
   const [storedArtifacts, setStoredArtifacts] = useState<{ ssp_id?: string; sar_id?: string } | null>(null);
+  const [poamJson, setPoamJson] = useState<Record<string, unknown> | null>(null);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
 
   const gates = gatesData?.gates;
   const baselineLocked = gates?.baseline?.status === 'passed' || gates?.baseline?.locked === true;
@@ -105,15 +116,31 @@ const POAMPage: React.FC = () => {
     const loadPoam = async () => {
       if (!poamId) return;
       setPoamLoadError(null);
+
+      const cached = getCachedOscalJson(poamId);
+      if (cached) {
+        setPoamJson(cached);
+        const items = parsePoamItemsFromOscal(cached);
+        setPoamItems(items);
+        if (items.length === 0) {
+          setPoamLoadError('Backend returned a POA&M artifact, but it contains 0 poam-items.');
+        }
+        return;
+      }
+
       try {
         const artifact = await rmfSystemsApi.getArtifact(poamId);
-        const items = parsePoamItemsFromOscal(artifact.oscal_json);
+        const json = (artifact.oscal_json as Record<string, unknown>) || (artifact as unknown as Record<string, unknown>);
+        setPoamJson(json);
+        setCachedOscalJson(poamId, json);
+        const items = parsePoamItemsFromOscal(json);
         setPoamItems(items);
         if (items.length === 0) {
           setPoamLoadError('Backend returned a POA&M artifact, but it contains 0 poam-items.');
         }
       } catch (error: unknown) {
         setPoamItems([]);
+        setPoamJson(null);
         setPoamLoadError(parseApiError(error));
       }
     };
@@ -145,6 +172,70 @@ const POAMPage: React.FC = () => {
         description: parseApiError(error),
         variant: 'destructive',
       });
+    }
+  };
+
+  const downloadPoamJson = async () => {
+    if (!poamId) return;
+    try {
+      const json = poamJson || getCachedOscalJson(poamId) || (await rmfSystemsApi.getArtifact(poamId)).oscal_json;
+      const blob = new Blob([JSON.stringify(json, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `poam-${poamId.substring(0, 8)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast({
+        title: 'Download Started',
+        description: 'POA&M downloaded as JSON.',
+      });
+    } catch (error: unknown) {
+      toast({
+        title: 'Download Failed',
+        description: parseApiError(error),
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const downloadPoamPdf = async () => {
+    if (!poamId) return;
+    setIsDownloadingPdf(true);
+    try {
+      let json = poamJson || getCachedOscalJson(poamId);
+      if (!json) {
+        const artifact = await rmfSystemsApi.getArtifact(poamId);
+        json = (artifact.oscal_json as Record<string, unknown>) || (artifact as unknown as Record<string, unknown>);
+        setPoamJson(json);
+        setCachedOscalJson(poamId, json);
+      }
+
+      await generateOscalArtifactPDF(
+        {
+          title: 'Plan of Action & Milestones (POA&M)',
+          artifactLabel: 'POA&M',
+          artifactId: poamId,
+          systemName: system?.name || undefined,
+          oscalJson: json,
+        },
+        'download'
+      );
+
+      toast({
+        title: 'Download Started',
+        description: 'POA&M downloaded as PDF.',
+      });
+    } catch (error: unknown) {
+      toast({
+        title: 'PDF Download Failed',
+        description: parseApiError(error),
+        variant: 'destructive',
+      });
+    } finally {
+      setIsDownloadingPdf(false);
     }
   };
 
@@ -186,6 +277,24 @@ const POAMPage: React.FC = () => {
       setIsGenerating(false);
     }
   };
+
+  useEffect(() => {
+    if (!id) return;
+    if (!baselineLocked) return;
+    if (!hasRequiredArtifacts) return;
+    if (poamId) return;
+    if (isGenerating) return;
+
+    const attemptedKey = `system_${id}_poam_autogen_attempted`;
+    if (localStorage.getItem(attemptedKey)) return;
+
+    try {
+      localStorage.setItem(attemptedKey, 'true');
+    } catch {
+    }
+
+    generatePOAM();
+  }, [id, baselineLocked, hasRequiredArtifacts, poamId, isGenerating]);
 
   const getRiskBadge = (risk: string) => {
     switch (risk) {
@@ -340,15 +449,35 @@ const POAMPage: React.FC = () => {
                     Artifact ID: <code className="bg-green-100 px-1 rounded">{poamId.substring(0, 20)}...</code>
                   </p>
                 </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleDownloadArtifact(poamId, 'poam')}
-                  className="text-green-700 border-green-300 hover:bg-green-100"
-                >
-                  <Download className="h-4 w-4 mr-1" />
-                  Download
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setViewerOpen(true)}
+                    className="text-green-700 border-green-300 hover:bg-green-100"
+                  >
+                    View
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={downloadPoamJson}
+                    className="text-green-700 border-green-300 hover:bg-green-100"
+                  >
+                    <Download className="h-4 w-4 mr-1" />
+                    JSON
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={downloadPoamPdf}
+                    disabled={isDownloadingPdf}
+                    className="text-green-700 border-green-300 hover:bg-green-100"
+                  >
+                    <Download className="h-4 w-4 mr-1" />
+                    {isDownloadingPdf ? 'PDF...' : 'PDF'}
+                  </Button>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -455,6 +584,13 @@ const POAMPage: React.FC = () => {
           </Button>
         )}
       </div>
+
+      <OscalArtifactViewerDialog
+        open={viewerOpen}
+        onOpenChange={setViewerOpen}
+        artifactId={poamId}
+        title="Plan of Action & Milestones (POA&M)"
+      />
     </div>
   );
 };

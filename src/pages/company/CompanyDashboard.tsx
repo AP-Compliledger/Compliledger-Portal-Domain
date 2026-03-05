@@ -20,7 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useSystems } from '@/hooks/useSystems';
+import { useAllSystems } from '@/hooks/useSystems';
 import { rmfSystemsApi } from '@/api';
 import type { RmfSystemListItem } from '@/api';
 
@@ -39,7 +39,7 @@ interface ControlSnapshot {
 }
 
 const CompanyDashboard: React.FC = () => {
-  const { data: systemsData, isLoading: loadingSystems } = useSystems();
+  const { data: systemsData, isLoading: loadingSystems } = useAllSystems();
   const [controlSnapshot, setControlSnapshot] = useState<ControlSnapshot | null>(null);
   const [loadingSnapshot, setLoadingSnapshot] = useState(true);
 

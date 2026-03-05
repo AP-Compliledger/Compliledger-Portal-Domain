@@ -446,12 +446,20 @@ export interface AuthorizationResponse {
 export interface PaginatedResponse<T> {
   items: T[];
   total: number;
-  page: number;
-  page_size: number;
-  total_pages: number;
+  // Backend commonly uses skip/limit
+  skip?: number;
+  limit?: number;
+  // Some endpoints may use page/page_size
+  page?: number;
+  page_size?: number;
+  total_pages?: number;
 }
 
 export interface ListParams {
+  // Backend commonly uses skip/limit
+  skip?: number;
+  limit?: number;
+  // Some endpoints may use page/page_size
   page?: number;
   page_size?: number;
   sort_by?: string;

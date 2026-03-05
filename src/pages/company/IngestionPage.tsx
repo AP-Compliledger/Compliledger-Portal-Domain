@@ -179,6 +179,9 @@ const IngestionPage: React.FC = () => {
     if (ext === 'rego' || name.includes('policy') || name.includes('opa') || name.includes('rego')) {
       return ['policy_docs'];
     }
+    if (ext === 'pdf' || ext === 'docx' || ext === 'doc') {
+      return ['policy_docs'];
+    }
     if (name.includes('pipeline') || name.includes('.github/workflows') || name.includes('ci') || name.includes('cd')) {
       return ['pipeline'];
     }
@@ -202,6 +205,7 @@ const IngestionPage: React.FC = () => {
   const handleFiles = async (files: File[]) => {
     setIsUploading(true);
     const evidenceTypes = new Set<string>();
+    const uploadedArtifactIds: string[] = [];
 
     for (const file of files) {
       const fileId = `file-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
@@ -239,6 +243,8 @@ const IngestionPage: React.FC = () => {
           guessArtifactTypeForUpload(file)
         );
 
+        uploadedArtifactIds.push(response.artifact_id);
+
         setUploadedFiles(prev =>
           prev.map(f => f.id === fileId ? { ...f, progress: 80, status: 'processing' } : f)
         );
@@ -266,7 +272,7 @@ const IngestionPage: React.FC = () => {
 
         const rawMsg = parseApiError(error);
         const friendly = /utf-8|codec can't decode|invalid continuation byte/i.test(rawMsg)
-          ? 'Backend failed to process this document. PDF/DOCX are binary formats; the backend currently appears to parse uploads as UTF-8 text. Please upload a text-based policy format (.txt/.md/.json) or ask backend to add PDF/DOCX extraction support.'
+          ? 'Backend failed to process this document due to an encoding/decoding error. Try a different file (or format) and check backend logs for the exact parser failure.'
           : rawMsg;
 
         toast({
@@ -278,14 +284,19 @@ const IngestionPage: React.FC = () => {
     }
 
     // After uploads, connect+ingest known evidence types (backend uses type-based ingestion)
-    if (id && evidenceTypes.size > 0) {
+    if (id && (evidenceTypes.size > 0 || uploadedArtifactIds.length > 0)) {
       try {
         const expectedArtifacts = Array.from(evidenceTypes);
+
+        if (uploadedArtifactIds.length > 0) {
+          await rmfSystemsApi.attachEvidenceUploads(id, { artifact_ids: uploadedArtifactIds });
+        }
 
         const connectSourcesPayload: Array<{ type: string; mode: string; repo?: string; path?: string }> = [];
         if (expectedArtifacts.includes('sbom')) connectSourcesPayload.push({ type: 'sbom', mode: 'upload' });
         if (expectedArtifacts.includes('iac')) connectSourcesPayload.push({ type: 'iac', mode: 'upload' });
         if (expectedArtifacts.includes('policy_docs')) connectSourcesPayload.push({ type: 'policies', mode: 'upload' });
+        if (expectedArtifacts.includes('pipeline')) connectSourcesPayload.push({ type: 'pipeline', mode: 'upload' });
 
         if (connectSourcesPayload.length > 0) {
           await rmfSystemsApi.connectSources(id, { sources: connectSourcesPayload });
@@ -295,6 +306,7 @@ const IngestionPage: React.FC = () => {
           ingestion_mode: 'async',
           normalize: true,
           expected_artifacts: expectedArtifacts,
+          artifact_ids: uploadedArtifactIds,
         });
 
         const next = (ingestResult.artifacts || []) as IngestedArtifact[];
@@ -360,20 +372,20 @@ const IngestionPage: React.FC = () => {
       const repoPath = repoMatch ? `${repoMatch[1]}/${repoMatch[2]}` : gitHubForm.repoUrl;
 
       // Connect the source
+      const connectSourcesPayload: Array<{ type: string; mode: string; repo?: string; branch?: string }> = [];
+      if (gitHubForm.scanSbom) connectSourcesPayload.push({ type: 'sbom', mode: 'github', repo: repoPath, branch: gitHubForm.branch });
+      if (gitHubForm.scanIac) connectSourcesPayload.push({ type: 'iac', mode: 'github', repo: repoPath, branch: gitHubForm.branch });
+      if (gitHubForm.scanPolicies) connectSourcesPayload.push({ type: 'policies', mode: 'github', repo: repoPath, branch: gitHubForm.branch });
+
       const result = await rmfSystemsApi.connectSources(id, {
-        sources: [
-          {
-            type: 'github',
-            mode: gitHubForm.enableWebhook ? 'webhook' : 'manual',
-            repo: repoPath,
-            path: gitHubForm.branch,
-          },
-        ],
+        sources: connectSourcesPayload.length > 0
+          ? connectSourcesPayload
+          : [{ type: 'github', mode: 'github', repo: repoPath, branch: gitHubForm.branch }],
       });
 
       // Add to connected sources
       const newSource: ConnectedSource = {
-        id: result.connections?.[0]?.connection_id || crypto.randomUUID(),
+        id: result.connections?.[0]?.source_id || result.connections?.[0]?.connection_id || crypto.randomUUID(),
         name: repoPath,
         type: 'repository',
         status: 'connected',

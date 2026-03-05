@@ -16,6 +16,7 @@ export const systemsKeys = {
   all: ['systems'] as const,
   lists: () => [...systemsKeys.all, 'list'] as const,
   list: (params?: ListParams) => [...systemsKeys.lists(), params] as const,
+  listAll: () => [...systemsKeys.lists(), 'all'] as const,
   details: () => [...systemsKeys.all, 'detail'] as const,
   detail: (id: string) => [...systemsKeys.details(), id] as const,
   categorization: (id: string) => [...systemsKeys.detail(id), 'categorization'] as const,
@@ -30,6 +31,36 @@ export function useSystems(params?: ListParams) {
   return useQuery({
     queryKey: systemsKeys.list(params),
     queryFn: () => rmfSystemsApi.list(params),
+  });
+}
+
+export function useAllSystems() {
+  return useQuery({
+    queryKey: systemsKeys.listAll(),
+    queryFn: async () => {
+      const chunkSize = 100;
+      const first = await rmfSystemsApi.list({ skip: 0, limit: chunkSize });
+      const total = typeof first.total === 'number' ? first.total : first.items.length;
+      const items = [...(first.items || [])];
+
+      let safety = 0;
+      while (items.length < total) {
+        safety += 1;
+        if (safety > 100) break;
+        const next = await rmfSystemsApi.list({ skip: items.length, limit: chunkSize });
+        const nextItems = next.items || [];
+        if (nextItems.length === 0) break;
+        items.push(...nextItems);
+      }
+
+      return {
+        ...first,
+        items,
+        total,
+        skip: 0,
+        limit: items.length,
+      };
+    },
   });
 }
 

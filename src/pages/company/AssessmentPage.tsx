@@ -25,6 +25,8 @@ import { parseApiError } from '@/lib/api-error';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { OscalArtifactViewerDialog } from '@/components/rmf/OscalArtifactViewerDialog';
+import { getCachedOscalJson, setCachedOscalJson } from '@/lib/oscal-artifact-cache';
+import { generateOscalArtifactPDF } from '@/lib/oscal-pdf-generator';
 
 interface AssessmentResult {
   assessmentId: string;
@@ -62,6 +64,7 @@ const AssessmentPage: React.FC = () => {
   const [evidenceLoadError, setEvidenceLoadError] = useState<string | null>(null);
   const [isDownloadingSar, setIsDownloadingSar] = useState(false);
   const [sarViewerOpen, setSarViewerOpen] = useState(false);
+  const [isDownloadingSarPdf, setIsDownloadingSarPdf] = useState(false);
 
   const gates = gatesData?.gates;
   const baselineLocked = gates?.baseline?.status === 'passed' || gates?.baseline?.locked === true;
@@ -72,6 +75,28 @@ const AssessmentPage: React.FC = () => {
       const stored = localStorage.getItem(`system_${id}_artifacts`);
       if (stored) {
         setStoredArtifacts(JSON.parse(stored));
+      }
+
+      try {
+        const summaryRaw = localStorage.getItem(`system_${id}_assessment_summary`);
+        if (summaryRaw) {
+          const parsed = JSON.parse(summaryRaw);
+          const next: AssessmentResult = {
+            assessmentId: String(parsed?.assessmentId || parsed?.assessment_id || ''),
+            status: (parsed?.status as AssessmentResult['status']) || 'complete',
+            totalControls: typeof parsed?.totalControls === 'number' ? parsed.totalControls : undefined,
+            passedControls: typeof parsed?.passedControls === 'number' ? parsed.passedControls : undefined,
+            failedControls: typeof parsed?.failedControls === 'number' ? parsed.failedControls : undefined,
+            passRate: typeof parsed?.passRate === 'number' ? parsed.passRate : undefined,
+            findings: typeof parsed?.findings === 'number' ? parsed.findings : undefined,
+            sarId: typeof parsed?.sarId === 'string' ? parsed.sarId : undefined,
+          };
+          if (next.assessmentId) {
+            setAssessmentResult(next);
+          }
+        }
+      } catch {
+        // ignore
       }
 
       const ingested = localStorage.getItem(`system_${id}_ingested_artifacts`);
@@ -110,6 +135,15 @@ const AssessmentPage: React.FC = () => {
     }
   }, [id]);
 
+  useEffect(() => {
+    if (!id || !assessmentResult) return;
+    try {
+      localStorage.setItem(`system_${id}_assessment_summary`, JSON.stringify(assessmentResult));
+    } catch {
+      // ignore
+    }
+  }, [id, assessmentResult]);
+
   const hasRequiredArtifacts = storedArtifacts?.ssp_id && storedArtifacts?.sap_id;
 
   const toggleSource = (sourceId: string) => {
@@ -126,8 +160,12 @@ const AssessmentPage: React.FC = () => {
 
     setIsDownloadingSar(true);
     try {
-      const artifact = await rmfSystemsApi.getArtifact(sarId);
-      const blob = new Blob([JSON.stringify(artifact.oscal_json ?? artifact, null, 2)], { type: 'application/json' });
+      const cached = getCachedOscalJson(sarId);
+      const json = cached || (await rmfSystemsApi.getArtifact(sarId)).oscal_json;
+      if (!cached) {
+        setCachedOscalJson(sarId, json as Record<string, unknown>);
+      }
+      const blob = new Blob([JSON.stringify(json, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -144,6 +182,60 @@ const AssessmentPage: React.FC = () => {
       });
     } finally {
       setIsDownloadingSar(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!id) return;
+    if (!baselineLocked) return;
+    if (!hasRequiredArtifacts) return;
+    if (!assessmentResult?.assessmentId) return;
+    if (assessmentResult?.status !== 'complete') return;
+    if (assessmentResult?.sarId) return;
+    if (isGeneratingSAR) return;
+
+    const attemptedKey = `system_${id}_sar_autogen_attempted`;
+    if (localStorage.getItem(attemptedKey)) return;
+
+    try {
+      localStorage.setItem(attemptedKey, 'true');
+    } catch {
+    }
+
+    generateSAR();
+  }, [id, baselineLocked, hasRequiredArtifacts, assessmentResult, isGeneratingSAR]);
+
+  const downloadSarPdf = async () => {
+    const sarId = assessmentResult?.sarId;
+    if (!sarId) return;
+
+    setIsDownloadingSarPdf(true);
+    try {
+      let json = getCachedOscalJson(sarId);
+      if (!json) {
+        const artifact = await rmfSystemsApi.getArtifact(sarId);
+        json = (artifact.oscal_json as Record<string, unknown>) || (artifact as unknown as Record<string, unknown>);
+        setCachedOscalJson(sarId, json);
+      }
+
+      await generateOscalArtifactPDF(
+        {
+          title: 'Security Assessment Report (SAR)',
+          artifactLabel: 'SAR',
+          artifactId: sarId,
+          systemName: system?.name || undefined,
+          oscalJson: json,
+        },
+        'download'
+      );
+    } catch (error: unknown) {
+      toast({
+        title: 'SAR PDF download failed',
+        description: parseApiError(error),
+        variant: 'destructive',
+      });
+    } finally {
+      setIsDownloadingSarPdf(false);
     }
   };
 
@@ -170,6 +262,9 @@ const AssessmentPage: React.FC = () => {
 
       const passRate = typeof result.pass_rate === 'number' ? result.pass_rate : undefined;
       const findingsCount = typeof result.findings_count === 'number' ? result.findings_count : undefined;
+      const totalControls = typeof result.total_controls === 'number' ? result.total_controls : undefined;
+      const passedControls = typeof result.passed_controls === 'number' ? result.passed_controls : undefined;
+      const failedControls = typeof result.failed_controls === 'number' ? result.failed_controls : undefined;
 
       const backendStatus = String(result.status || '').toLowerCase();
       const status: AssessmentResult['status'] =
@@ -184,9 +279,9 @@ const AssessmentPage: React.FC = () => {
       setAssessmentResult({
         assessmentId: result.assessment_id,
         status,
-        totalControls: undefined,
-        passedControls: undefined,
-        failedControls: undefined,
+        totalControls,
+        passedControls,
+        failedControls,
         passRate: typeof passRate === 'number' ? passRate * 100 : undefined,
         findings: findingsCount,
       });
@@ -215,7 +310,7 @@ const AssessmentPage: React.FC = () => {
     }
   };
 
-  const generateSAR = async () => {
+  async function generateSAR() {
     if (!id || !assessmentResult?.assessmentId || !storedArtifacts) return;
 
     setIsGeneratingSAR(true);
@@ -249,7 +344,7 @@ const AssessmentPage: React.FC = () => {
     } finally {
       setIsGeneratingSAR(false);
     }
-  };
+  }
 
   if (loadingSystem) {
     return (
@@ -498,7 +593,17 @@ const AssessmentPage: React.FC = () => {
                           Downloading...
                         </>
                       ) : (
-                        'Download'
+                        'JSON'
+                      )}
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={downloadSarPdf} disabled={isDownloadingSarPdf}>
+                      {isDownloadingSarPdf ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          PDF...
+                        </>
+                      ) : (
+                        'PDF'
                       )}
                     </Button>
                   </div>

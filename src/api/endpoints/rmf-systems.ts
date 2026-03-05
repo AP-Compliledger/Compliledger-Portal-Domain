@@ -168,25 +168,81 @@ export const rmfSystemsApi = {
   // === INGESTION (Sources & Artifacts) ===
 
   // Connect artifact sources
-  connectSources: async (systemId: string, data: { sources: Array<{ type: string; mode: string; repo?: string; path?: string }> }): Promise<{
+  connectSources: async (
+    systemId: string,
+    data: {
+      sources: Array<{
+        type: string;
+        mode: string;
+        repo?: string;
+        org?: string;
+        branch?: string;
+        path?: string;
+        token_ref?: string;
+      }>;
+    }
+  ): Promise<{
     message: string;
     system_id: string;
     sources_connected: number;
-    connections: Array<{ type: string; mode: string; status: string; connection_id: string }>
+    total_sources?: number;
+    connections: Array<{
+      source_id?: string;
+      connection_id?: string;
+      type: string;
+      mode: string;
+      repo?: string | null;
+      org?: string | null;
+      branch?: string | null;
+      path?: string | null;
+      token_ref?: string | null;
+      status: string;
+      connected_at?: string;
+      produces_expected_artifacts?: string[];
+    }>;
   }> => {
     const response = await apiClient.post(`${BASE_PATH}/${systemId}/sources/connect`, data);
     return response.data;
   },
 
   // Ingest from connected sources
-  ingestSources: async (systemId: string, data?: { ingestion_mode?: string; normalize?: boolean; expected_artifacts?: string[] }): Promise<{
+  ingestSources: async (
+    systemId: string,
+    data?: {
+      ingestion_mode?: string;
+      normalize?: boolean;
+      expected_artifacts?: string[];
+      artifact_ids?: string[];
+    }
+  ): Promise<{
     message: string;
     system_id: string;
+    ingest_run_id?: string;
     ingestion_mode: string;
+    status?: string;
     artifacts_ingested: number;
-    artifacts: Array<{ artifact_id: string; type: string }>
+    artifacts: Array<{
+      artifact_id: string;
+      type: string;
+      status?: string;
+      original_type?: string;
+      normalized?: boolean;
+      source_uploads?: string[];
+      source_filename?: string | null;
+    }>;
   }> => {
     const response = await apiClient.post(`${BASE_PATH}/${systemId}/sources/ingest`, data || {});
+    return response.data;
+  },
+
+  attachEvidenceUploads: async (
+    systemId: string,
+    data: { artifact_ids: string[] }
+  ): Promise<{ message?: string; system_id?: string; attached?: number }> => {
+    const response = await apiClient.post<{ message?: string; system_id?: string; attached?: number }>(
+      `${BASE_PATH}/${systemId}/evidence/attach`,
+      data
+    );
     return response.data;
   },
 
@@ -249,8 +305,34 @@ export const rmfSystemsApi = {
   // === ASSESSMENT ===
 
   // Run assessment
-  runAssessment: async (systemId: string, data: { sap_id: string; execution_mode?: string; evidence_sources?: string[] }): Promise<{ message?: string; assessment_id: string; id?: string; system_id?: string; sap_id?: string; status: string; agents?: Record<string, unknown>; findings_count?: number; pass_rate?: number }> => {
-    const response = await apiClient.post<{ message?: string; assessment_id: string; id?: string; system_id?: string; sap_id?: string; status: string; agents?: Record<string, unknown>; findings_count?: number; pass_rate?: number }>(
+  runAssessment: async (systemId: string, data: { sap_id: string; execution_mode?: string; evidence_sources?: string[] }): Promise<{
+    message?: string;
+    assessment_id: string;
+    id?: string;
+    system_id?: string;
+    sap_id?: string;
+    status: string;
+    agents?: Record<string, unknown>;
+    findings_count?: number;
+    total_controls?: number;
+    passed_controls?: number;
+    failed_controls?: number;
+    pass_rate?: number;
+  }> => {
+    const response = await apiClient.post<{
+      message?: string;
+      assessment_id: string;
+      id?: string;
+      system_id?: string;
+      sap_id?: string;
+      status: string;
+      agents?: Record<string, unknown>;
+      findings_count?: number;
+      total_controls?: number;
+      passed_controls?: number;
+      failed_controls?: number;
+      pass_rate?: number;
+    }>(
       `/api/v1/autodoc/systems/${systemId}/assess/run`,
       data
     );
