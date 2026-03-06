@@ -158,12 +158,12 @@ const Header = () => {
             );
           })}
           <a
-            href="https://devsync.compliledger.com"
+            href="https://devsync.compliledger.com/portal/dashboard"
             target="_blank"
             rel="noopener noreferrer"
             className="px-3 py-1.5 rounded-md transition-colors text-muted-foreground hover:text-foreground hover:bg-muted/50"
           >
-            DevSync
+            Devloper Portal
           </a>
         </nav>
 

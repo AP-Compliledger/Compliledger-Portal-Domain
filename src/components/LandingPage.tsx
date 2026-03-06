@@ -202,13 +202,13 @@ const LandingPage: React.FC = () => {
               </Link>
             </Button>
             <Button asChild variant="outline" size="lg" className="group h-12 px-8 text-base border-white/20 hover:bg-white/5 hover:border-white/30 transition-all duration-300">
-              <a href="https://auditsync.compliledger.com" target="_blank" rel="noopener noreferrer">
+              <a href="https://auditsync.compliledger.com/portal" target="_blank" rel="noopener noreferrer">
                 <Globe className="h-5 w-5 mr-2" /> Auditor Portal
               </a>
             </Button>
             <Button asChild variant="outline" size="lg" className="group h-12 px-8 text-base border-white/20 hover:bg-white/5 hover:border-white/30 transition-all duration-300">
-              <a href="https://devsync.compliledger.com" target="_blank" rel="noopener noreferrer">
-                <GitBranch className="h-5 w-5 mr-2" /> DevSync
+              <a href="https://devsync.compliledger.com/portal/dashboard" target="_blank" rel="noopener noreferrer">
+                <GitBranch className="h-5 w-5 mr-2" /> Devloper Portal
               </a>
             </Button>
           </div>
@@ -428,7 +428,7 @@ const LandingPage: React.FC = () => {
                   <Link to="/company">Start Free Trial <ArrowRight className="ml-2 h-5 w-5" /></Link>
                 </Button>
                 <Button asChild variant="outline" size="lg" className="h-12 px-8 text-base border-white/20 hover:bg-white/5 hover:border-white/30 transition-all">
-                  <a href="https://auditsync.compliledger.com" target="_blank" rel="noopener noreferrer"><Play className="h-5 w-5 mr-2" /> Watch Demo</a>
+                  <a href="https://auditsync.compliledger.com/portal" target="_blank" rel="noopener noreferrer"><Play className="h-5 w-5 mr-2" /> Watch Demo</a>
                 </Button>
               </div>
             </div>
@@ -469,7 +469,7 @@ const LandingPage: React.FC = () => {
               <h4 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">Platform</h4>
               <ul className="space-y-3">
                 <li><Link to="/company" className="text-sm text-muted-foreground hover:text-primary transition-colors">Company Portal</Link></li>
-                <li><a href="https://auditsync.compliledger.com" target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-primary transition-colors flex items-center gap-1">Auditor Portal <ExternalLink className="h-3 w-3" /></a></li>
+                <li><a href="https://auditsync.compliledger.com/portal" target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-primary transition-colors flex items-center gap-1">Auditor Portal <ExternalLink className="h-3 w-3" /></a></li>
                 <li><a href="https://compliledger.com/platform" target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-primary transition-colors flex items-center gap-1">Platform <ExternalLink className="h-3 w-3" /></a></li>
                 {/* <li><a href="https://compliledger.com/products" target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-primary transition-colors flex items-center gap-1">Products <ExternalLink className="h-3 w-3" /></a></li> */}
               </ul>
