@@ -163,7 +163,7 @@ const Header = () => {
             rel="noopener noreferrer"
             className="px-3 py-1.5 rounded-md transition-colors text-muted-foreground hover:text-foreground hover:bg-muted/50"
           >
-            DevPortal
+            Devloper Portal
           </a>
         </nav>
 

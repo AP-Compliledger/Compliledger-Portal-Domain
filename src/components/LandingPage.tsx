@@ -208,7 +208,7 @@ const LandingPage: React.FC = () => {
             </Button>
             <Button asChild variant="outline" size="lg" className="group h-12 px-8 text-base border-white/20 hover:bg-white/5 hover:border-white/30 transition-all duration-300">
               <a href="https://devsync.compliledger.com/portal/dashboard" target="_blank" rel="noopener noreferrer">
-                <GitBranch className="h-5 w-5 mr-2" /> Devloper Portal
+                <GitBranch className="h-5 w-5 mr-2" /> DevSync
               </a>
             </Button>
           </div>
