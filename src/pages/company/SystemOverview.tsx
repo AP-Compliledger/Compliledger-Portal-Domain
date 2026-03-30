@@ -14,7 +14,6 @@ import {
   FileWarning,
   Award,
   Activity,
-  Sparkles,
   Server,
   Zap,
 } from 'lucide-react';
@@ -295,75 +294,94 @@ const SystemOverview: React.FC = () => {
   const nextAction = getNextAction();
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="mx-auto max-w-6xl space-y-6">
       {/* Premium Header */}
-      <div className="flex items-start justify-between">
-        <div>
-          <div className="flex items-center gap-2 text-sm mb-3">
-            <Link to="/company/systems" className="text-muted-foreground hover:text-primary transition-colors">
-              Systems
-            </Link>
-            <ChevronRight className="h-4 w-4 text-muted-foreground" />
-            <span className="font-medium text-foreground">{system.name}</span>
+      <Card className="border-border/50 bg-gradient-to-br from-card via-card to-card/70 backdrop-blur-sm">
+        <CardContent className="p-5 md:p-6">
+          <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+            <div className="min-w-0 flex-1">
+              <div className="mb-3 flex items-center gap-2 text-sm">
+                <Link to="/company/systems" className="text-muted-foreground hover:text-primary transition-colors">
+                  Systems
+                </Link>
+                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                <span className="font-medium text-foreground">{system.name}</span>
+              </div>
+              <div className="flex items-start gap-4">
+                <div className="rounded-xl border border-primary/20 bg-primary/10 p-3">
+                  <Server className="h-6 w-6 text-primary" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+                    System workspace
+                  </p>
+                  <h1 className="text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
+                    {system.name}
+                  </h1>
+                  {system.description && (
+                    <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+                      {system.description}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 xl:w-[340px] xl:grid-cols-1">
+              <div className="rounded-2xl border border-border/60 bg-background/30 p-4">
+                <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                  Overall status
+                </p>
+                <div className="mt-3 flex items-center justify-between gap-3">
+                  <p className="text-2xl font-semibold text-foreground">{overallStatus}</p>
+                  <Badge
+                    variant={overallStatus === 'Draft' ? 'outline' : 'default'}
+                    className={overallStatus === 'Authorized' ? 'bg-green-500/20 text-green-600 border-green-500/30' : ''}
+                  >
+                    {overallStatus}
+                  </Badge>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-border/60 bg-background/30 p-4">
+                <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                  Control baseline
+                </p>
+                {controlSnapshot ? (
+                  <>
+                    <div className="mt-3 flex items-end gap-2">
+                      <p className="text-3xl font-semibold text-foreground">{controlSnapshot.control_count}</p>
+                      <p className="pb-1 text-sm text-muted-foreground">controls</p>
+                    </div>
+                    <p className="mt-2 text-xs text-muted-foreground">{controlSnapshot.baseline} baseline</p>
+                  </>
+                ) : (
+                  <p className="mt-3 text-sm text-muted-foreground">Control baseline snapshot unavailable.</p>
+                )}
+              </div>
+            </div>
           </div>
-          <div className="flex items-center gap-4">
-            <div className="p-3 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20">
-              <Server className="h-7 w-7 text-primary" />
-            </div>
-            <div>
-              <h1 className="text-3xl font-bold bg-gradient-to-r from-foreground via-foreground to-foreground/70 bg-clip-text text-transparent">
-                {system.name}
-              </h1>
-              {system.description && (
-                <p className="text-muted-foreground mt-1">{system.description}</p>
-              )}
-            </div>
-          </div>
-        </div>
-        <div className="flex flex-col items-end gap-2">
-          <Badge
-            variant={overallStatus === 'Draft' ? 'outline' : 'default'}
-            className={overallStatus === 'Authorized' ? 'bg-green-500/20 text-green-600 border-green-500/30' : ''}
-          >
-            {overallStatus}
-          </Badge>
-          {controlSnapshot && (
-            <div className="text-xs text-muted-foreground flex items-center gap-1">
-              <Shield className="h-3 w-3" />
-              {controlSnapshot.baseline} ({controlSnapshot.control_count} controls)
-            </div>
-          )}
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       {/* Premium Next Action Card */}
-      <Card className="group relative overflow-hidden border-primary/30 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent hover:shadow-lg hover:shadow-primary/10 transition-all duration-300">
-        <div className="absolute inset-0 bg-gradient-to-r from-primary/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+      <Card className="border-border/50 bg-gradient-to-br from-card to-card/70 backdrop-blur-sm">
         <CardHeader className="pb-3">
-          <CardTitle className="text-lg flex items-center gap-2">
-            <div className="p-2 rounded-lg bg-primary/20 animate-pulse">
-              <Zap className="h-5 w-5 text-primary" />
-            </div>
-            <span className="bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent font-bold">
-              Next Action
-            </span>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Zap className="h-4 w-4 text-primary" />
+            Next action
           </CardTitle>
+          <CardDescription>Move the workspace through the next required RMF checkpoint.</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center justify-between">
-            <div className="flex-1">
-              <h3 className="font-semibold text-xl">{nextAction.title}</h3>
-              <p className="text-muted-foreground text-sm mt-1">{nextAction.description}</p>
-              <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
-                <Sparkles className="h-3 w-3 text-primary" />
-                <strong>Why:</strong> {nextAction.reason}
-              </p>
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+            <div className="space-y-2">
+              <h2 className="text-xl font-semibold text-foreground">{nextAction.title}</h2>
+              <p className="text-sm text-muted-foreground">{nextAction.description}</p>
+              <p className="text-xs text-muted-foreground">{nextAction.reason}</p>
             </div>
-            <Button
-              onClick={() => navigate(nextAction.route)}
-              className="shadow-lg shadow-primary/20 hover:shadow-primary/30 hover:scale-105 transition-all"
-            >
-              {nextAction.title.split(' ')[0]}
+            <Button onClick={() => navigate(nextAction.route)} className="w-full xl:w-auto">
+              Open next step
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           </div>
@@ -371,20 +389,20 @@ const SystemOverview: React.FC = () => {
       </Card>
 
       {/* Premium RMF Stepper */}
-      <Card className="border-border/50 bg-gradient-to-br from-card to-card/50 backdrop-blur-sm">
+      <Card className="border-border/50 bg-gradient-to-br from-card to-card/70 backdrop-blur-sm">
         <CardHeader>
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20">
+            <div className="rounded-xl border border-primary/20 bg-primary/10 p-2">
               <Activity className="h-5 w-5 text-primary" />
             </div>
             <div>
-              <CardTitle>Compliance Engine Workflow Progress</CardTitle>
-              <CardDescription>Track your system through the Risk Management Framework steps</CardDescription>
+              <CardTitle>Workflow progress</CardTitle>
+              <CardDescription>Track the current RMF stage and unblock the next gate.</CardDescription>
             </div>
           </div>
         </CardHeader>
         <CardContent>
-          <div className="space-y-1">
+          <div className="space-y-2">
             {RMF_STEPS.map((step, index) => {
               const state = stepStates[step.id];
               const Icon = step.icon;
@@ -395,40 +413,40 @@ const SystemOverview: React.FC = () => {
               return (
                 <div key={step.id}>
                   <div
-                    className={`group flex items-center gap-4 p-4 rounded-xl transition-all duration-300 ${
-                      isClickable ? 'hover:bg-gradient-to-r hover:from-primary/10 hover:to-transparent cursor-pointer hover:shadow-md hover:shadow-primary/5' : ''
-                    } ${state.status === 'blocked' ? 'opacity-50' : ''} ${isComplete ? 'bg-green-500/5 border border-green-500/20' : ''} ${isInProgress ? 'bg-primary/5 border border-primary/20' : ''}`}
+                    className={`flex items-center gap-4 rounded-xl border border-border/60 bg-background/25 p-4 transition-colors ${
+                      isClickable ? 'cursor-pointer hover:border-primary/30 hover:bg-primary/5' : ''
+                    } ${state.status === 'blocked' ? 'opacity-60' : ''} ${isComplete ? 'border-green-500/20 bg-green-500/5' : ''} ${isInProgress ? 'border-primary/20 bg-primary/5' : ''}`}
                     onClick={() => isClickable && step.route && navigate(`/company/systems/${system.system_id}/${step.route}`)}
                   >
-                    <div className={`flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-300 group-hover:scale-110 ${
-                      isComplete ? 'bg-gradient-to-br from-green-500/20 to-green-500/5 border border-green-500/30' :
-                      isInProgress ? 'bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/30' :
-                      'bg-muted'
+                    <div className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border ${
+                      isComplete ? 'border-green-500/30 bg-green-500/10' :
+                      isInProgress ? 'border-primary/30 bg-primary/10' :
+                      'border-border/60 bg-background/40'
                     }`}>
                       <Icon className={`h-5 w-5 ${isComplete ? 'text-green-600' : isInProgress ? 'text-primary' : 'text-muted-foreground'}`} />
                     </div>
-                    <div className="flex-1 min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className={`font-semibold ${isComplete ? 'text-green-600' : isInProgress ? 'text-primary' : ''}`}>{step.title}</span>
+                        <span className={`font-semibold ${isComplete ? 'text-green-600' : isInProgress ? 'text-primary' : 'text-foreground'}`}>{step.title}</span>
                         {step.lockRequired && (
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 border border-amber-500/20">
+                          <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-600">
                             Gate
                           </span>
                         )}
                       </div>
-                      <p className="text-sm text-muted-foreground truncate">{step.description}</p>
+                      <p className="truncate text-sm text-muted-foreground">{step.description}</p>
                     </div>
                     <div className="flex items-center gap-3">
                       <div className="text-right">
                         <div className="flex items-center gap-2">
                           {getStatusIcon(state.status)}
-                          <span className={`text-sm font-medium ${isComplete ? 'text-green-600' : isInProgress ? 'text-primary' : ''}`}>{state.statusText}</span>
+                          <span className={`text-sm font-medium ${isComplete ? 'text-green-600' : isInProgress ? 'text-primary' : 'text-foreground'}`}>{state.statusText}</span>
                         </div>
                         {state.blockedBy && (
                           <p className="text-xs text-muted-foreground">{state.blockedBy}</p>
                         )}
                       </div>
-                      {isClickable && <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all" />}
+                      {isClickable && <ChevronRight className="h-4 w-4 text-muted-foreground" />}
                     </div>
                   </div>
                   {index < RMF_STEPS.length - 1 && (
@@ -443,12 +461,12 @@ const SystemOverview: React.FC = () => {
 
       {/* System Snapshot */}
       <div className="grid gap-4 md:grid-cols-2">
-        <Card>
+        <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
           <CardHeader>
-            <CardTitle className="text-base">System Snapshot</CardTitle>
+            <CardTitle className="text-base">System snapshot</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex justify-between items-center">
+            <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">Categorization</span>
               <div className="text-right">
                 <Badge variant={categorizationLocked ? 'default' : 'outline'}>
@@ -457,7 +475,7 @@ const SystemOverview: React.FC = () => {
               </div>
             </div>
             <Separator />
-            <div className="flex justify-between items-center">
+            <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">Baseline</span>
               <div className="text-right">
                 <Badge variant={baselineLocked ? 'default' : 'outline'}>
@@ -466,41 +484,41 @@ const SystemOverview: React.FC = () => {
               </div>
             </div>
             <Separator />
-            <div className="flex justify-between items-center">
-              <span className="text-sm text-muted-foreground">Current State</span>
-              <span className="font-medium text-sm">{(currentState || 'system_created').replace(/_/g, ' ')}</span>
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-muted-foreground">Current state</span>
+              <span className="text-sm font-medium">{(currentState || 'system_created').replace(/_/g, ' ')}</span>
             </div>
             <Separator />
-            <div className="flex justify-between items-center">
-              <span className="text-sm text-muted-foreground">Next Action</span>
-              <span className="font-medium text-sm">{system.next_action_required || 'None'}</span>
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-muted-foreground">Next action</span>
+              <span className="text-sm font-medium">{system.next_action_required || 'None'}</span>
             </div>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
           <CardHeader>
-            <CardTitle className="text-base">System Details</CardTitle>
+            <CardTitle className="text-base">System details</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex justify-between items-center">
+            <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">Owner</span>
-              <span className="font-medium text-sm">{system.owner_name || 'Not set'}</span>
+              <span className="text-sm font-medium">{system.owner_name || 'Not set'}</span>
             </div>
             <Separator />
-            <div className="flex justify-between items-center">
+            <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">Deployment</span>
-              <span className="font-medium text-sm">{system.deployment_model || 'Not set'}</span>
+              <span className="text-sm font-medium">{system.deployment_model || 'Not set'}</span>
             </div>
             <Separator />
-            <div className="flex justify-between items-center">
+            <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">Created</span>
-              <span className="font-medium text-sm">{new Date(system.created_at).toLocaleDateString()}</span>
+              <span className="text-sm font-medium">{new Date(system.created_at).toLocaleDateString()}</span>
             </div>
             <Separator />
-            <div className="flex justify-between items-center">
+            <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">Updated</span>
-              <span className="font-medium text-sm">{new Date(system.updated_at).toLocaleDateString()}</span>
+              <span className="text-sm font-medium">{new Date(system.updated_at).toLocaleDateString()}</span>
             </div>
           </CardContent>
         </Card>

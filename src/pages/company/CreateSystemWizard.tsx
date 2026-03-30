@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, Check, AlertCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, AlertCircle, Server } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -89,50 +89,98 @@ const CreateSystemWizard: React.FC = () => {
   };
 
   return (
-    <div className="max-w-2xl mx-auto">
-      <Button variant="ghost" onClick={() => navigate('/company/systems')} className="mb-4">
-        <ArrowLeft className="mr-2 h-4 w-4" />
-        Back to Systems
-      </Button>
-
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold">Create System</h1>
-        <p className="text-muted-foreground">Set up a new system workspace for Compliance Engine compliance</p>
-      </div>
-
-      {/* Stepper */}
-      <div className="flex items-center justify-between mb-8">
-        {STEPS.map((s, i) => (
-          <React.Fragment key={s.id}>
-            <div className="flex items-center">
-              <div
-                className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
-                  step > s.id
-                    ? 'bg-primary text-primary-foreground'
-                    : step === s.id
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-muted text-muted-foreground'
-                }`}
-              >
-                {step > s.id ? <Check className="h-4 w-4" /> : s.id}
-              </div>
-              <div className="ml-2 hidden sm:block">
-                <div className="text-sm font-medium">{s.title}</div>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <Card className="border-border/50 bg-gradient-to-br from-card via-card to-card/70 backdrop-blur-sm">
+        <CardContent className="p-5 md:p-6">
+          <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+            <div className="space-y-3">
+              <Button variant="ghost" onClick={() => navigate('/company/systems')} className="-ml-3 w-fit text-muted-foreground hover:text-foreground">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back to systems
+              </Button>
+              <div className="flex items-start gap-4">
+                <div className="rounded-xl border border-primary/20 bg-primary/10 p-3">
+                  <Server className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+                    System onboarding
+                  </p>
+                  <h1 className="text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
+                    Create system
+                  </h1>
+                  <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+                    Create a new system workspace with the minimum information required to start the RMF workflow.
+                  </p>
+                </div>
               </div>
             </div>
-            {i < STEPS.length - 1 && (
-              <div className={`flex-1 h-0.5 mx-4 ${step > s.id ? 'bg-primary' : 'bg-muted'}`} />
-            )}
-          </React.Fragment>
-        ))}
-      </div>
+
+            <div className="rounded-2xl border border-border/60 bg-background/30 p-4 xl:w-[320px]">
+              <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                Workflow step
+              </p>
+              <div className="mt-3 flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
+                  {step}
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-foreground">{STEPS[step - 1].title}</p>
+                  <p className="text-xs text-muted-foreground">{STEPS[step - 1].description}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Stepper */}
+      <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
+        <CardContent className="p-5">
+          <div className="grid gap-3 md:grid-cols-2">
+            {STEPS.map((s) => {
+              const isComplete = step > s.id;
+              const isActive = step === s.id;
+
+              return (
+                <div
+                  key={s.id}
+                  className={`rounded-2xl border p-4 ${
+                    isComplete
+                      ? 'border-green-500/20 bg-green-500/5'
+                      : isActive
+                        ? 'border-primary/20 bg-primary/5'
+                        : 'border-border/60 bg-background/25'
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className={`flex h-9 w-9 items-center justify-center rounded-xl border text-sm font-medium ${
+                      isComplete
+                        ? 'border-green-500/30 bg-green-500/10 text-green-600'
+                        : isActive
+                          ? 'border-primary/30 bg-primary/10 text-primary'
+                          : 'border-border/60 bg-background/40 text-muted-foreground'
+                    }`}>
+                      {isComplete ? <Check className="h-4 w-4" /> : s.id}
+                    </div>
+                    <div>
+                      <p className="font-medium text-foreground">{s.title}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">{s.description}</p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Step 1: System Context */}
       {step === 1 && (
-        <Card>
+        <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
           <CardHeader>
             <CardTitle>System Context</CardTitle>
-            <CardDescription>Provide basic information about your system</CardDescription>
+            <CardDescription>Provide the primary ownership, deployment, and boundary details for this workspace.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
@@ -154,7 +202,7 @@ const CreateSystemWizard: React.FC = () => {
                 rows={3}
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="environment">Environment *</Label>
                 <Select value={environment} onValueChange={setEnvironment}>
@@ -188,7 +236,7 @@ const CreateSystemWizard: React.FC = () => {
                 rows={2}
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="dataTypes">Data Types (comma-separated)</Label>
                 <Input
@@ -208,7 +256,7 @@ const CreateSystemWizard: React.FC = () => {
                 />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="interconnections">Interconnections (comma-separated)</Label>
                 <Input
@@ -228,9 +276,9 @@ const CreateSystemWizard: React.FC = () => {
                 />
               </div>
             </div>
-            <div className="flex justify-end pt-4">
+            <div className="flex justify-end pt-2">
               <Button onClick={() => setStep(2)} disabled={!canProceedStep1}>
-                Next
+                Review details
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </div>
@@ -240,34 +288,32 @@ const CreateSystemWizard: React.FC = () => {
 
       {/* Step 3: Review & Create */}
       {step === 2 && (
-        <Card>
+        <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
           <CardHeader>
             <CardTitle>Review & Create</CardTitle>
-            <CardDescription>Confirm your system details</CardDescription>
+            <CardDescription>Confirm the workspace details before creation.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="space-y-3">
-              <div className="flex justify-between py-2 border-b">
-                <span className="text-muted-foreground">System Name</span>
-                <span className="font-medium">{name}</span>
+            <div className="grid gap-3 md:grid-cols-2">
+              <div className="rounded-2xl border border-border/60 bg-background/25 p-4">
+                <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">System name</p>
+                <p className="mt-2 text-lg font-semibold text-foreground">{name}</p>
               </div>
-              {description && (
-                <div className="flex justify-between py-2 border-b">
-                  <span className="text-muted-foreground">Description</span>
-                  <span className="font-medium text-right max-w-[60%]">{description}</span>
-                </div>
-              )}
-              <div className="flex justify-between py-2 border-b">
-                <span className="text-muted-foreground">Environment</span>
-                <span className="font-medium capitalize">{environment}</span>
+              <div className="rounded-2xl border border-border/60 bg-background/25 p-4">
+                <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Environment</p>
+                <p className="mt-2 text-lg font-semibold capitalize text-foreground">{environment}</p>
               </div>
-              <div className="flex justify-between py-2 border-b">
-                <span className="text-muted-foreground">Owner</span>
-                <span className="font-medium">{owner}</span>
+              <div className="rounded-2xl border border-border/60 bg-background/25 p-4">
+                <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Owner</p>
+                <p className="mt-2 text-lg font-semibold text-foreground">{owner}</p>
+              </div>
+              <div className="rounded-2xl border border-border/60 bg-background/25 p-4">
+                <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Description</p>
+                <p className="mt-2 text-sm text-muted-foreground">{description || 'No description provided.'}</p>
               </div>
             </div>
 
-            <Alert>
+            <Alert className="border-border/60 bg-background/25">
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>
                 After creation, you'll proceed through the Compliance Engine workflow: Categorization → Baseline → Ingestion → Assessment.

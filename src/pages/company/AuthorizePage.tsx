@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
-  ChevronRight,
   Shield,
   CheckCircle2,
   AlertCircle,
@@ -43,6 +42,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import WorkflowPageHeader from '@/components/company/WorkflowPageHeader';
 
 type AuthorizationDecision = 'AUTHORIZED' | 'AUTHORIZED_WITH_CONDITIONS' | 'NOT_AUTHORIZED';
 
@@ -62,12 +62,12 @@ interface ReviewPackage {
     availability: string;
   };
   assessmentSummary: {
-    totalControls: number;
-    passed: number;
-    failed: number;
-    passRate: number;
+    totalControls: number | null;
+    passed: number | null;
+    failed: number | null;
+    passRate: number | null;
   };
-  openPoamItems: number;
+  openPoamItems: number | null;
   riskLevel: string;
   artifacts: {
     // Flat format
@@ -145,20 +145,20 @@ const AuthorizePage: React.FC = () => {
 
         setReviewPackage({
           systemName: pkg.system_name || system?.name || 'System',
-          baseline: pkg.baseline || 'MODERATE',
-          categorization: pkg.categorization || {
-            confidentiality: 'Moderate',
-            integrity: 'High',
-            availability: 'Moderate',
+          baseline: pkg.baseline || 'Unavailable',
+          categorization: {
+            confidentiality: pkg.categorization?.confidentiality || 'Unavailable',
+            integrity: pkg.categorization?.integrity || 'Unavailable',
+            availability: pkg.categorization?.availability || 'Unavailable',
           },
           assessmentSummary: {
-            totalControls: pkg.assessment_summary?.total_controls || 325,
-            passed: pkg.assessment_summary?.passed || 280,
-            failed: pkg.assessment_summary?.failed || 45,
-            passRate: pkg.assessment_summary?.pass_rate || 86,
+            totalControls: pkg.assessment_summary?.total_controls ?? null,
+            passed: pkg.assessment_summary?.passed ?? null,
+            failed: pkg.assessment_summary?.failed ?? null,
+            passRate: pkg.assessment_summary?.pass_rate ?? null,
           },
-          openPoamItems: pkg.open_poam_items || 5,
-          riskLevel: pkg.risk_level || 'MODERATE',
+          openPoamItems: pkg.open_poam_items ?? null,
+          riskLevel: pkg.risk_level || 'Unavailable',
           artifacts: extractedArtifacts,
           controlhub_snapshot: pkg.controlhub_snapshot,
         });
@@ -189,20 +189,20 @@ const AuthorizePage: React.FC = () => {
           const artifacts = JSON.parse(stored);
           setReviewPackage({
             systemName: system?.name || 'System',
-            baseline: 'MODERATE',
+            baseline: 'Unavailable',
             categorization: {
-              confidentiality: 'Moderate',
-              integrity: 'High',
-              availability: 'Moderate',
+              confidentiality: 'Unavailable',
+              integrity: 'Unavailable',
+              availability: 'Unavailable',
             },
             assessmentSummary: {
-              totalControls: 325,
-              passed: 280,
-              failed: 45,
-              passRate: 86,
+              totalControls: null,
+              passed: null,
+              failed: null,
+              passRate: null,
             },
-            openPoamItems: 5,
-            riskLevel: 'MODERATE',
+            openPoamItems: null,
+            riskLevel: 'Unavailable',
             artifacts,
           });
         }
@@ -336,50 +336,36 @@ const AuthorizePage: React.FC = () => {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm">
-        <Link to="/company/systems" className="text-muted-foreground hover:text-foreground">
-          Systems
-        </Link>
-        <ChevronRight className="h-4 w-4 text-muted-foreground" />
-        <Link to={`/company/systems/${id}`} className="text-muted-foreground hover:text-foreground">
-          {system?.name || 'System'}
-        </Link>
-        <ChevronRight className="h-4 w-4 text-muted-foreground" />
-        <span className="font-medium">Authorization</span>
-      </div>
-
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Shield className="h-6 w-6" />
-            Authorization Decision
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Authorizing Official (AO) review for {system?.name}
-          </p>
-        </div>
-        {isAuthorized && (
-          <Badge
-            variant="default"
-            className={`text-sm ${
-              authorizationDetails?.decision === 'AUTHORIZED' ? 'bg-green-600' :
-              authorizationDetails?.decision === 'AUTHORIZED_WITH_CONDITIONS' ? 'bg-amber-600' :
-              'bg-red-600'
-            }`}
-          >
-            {authorizationDetails?.decision === 'AUTHORIZED' && <CheckCircle2 className="h-3 w-3 mr-1" />}
-            {authorizationDetails?.decision === 'AUTHORIZED_WITH_CONDITIONS' && <AlertTriangle className="h-3 w-3 mr-1" />}
-            {authorizationDetails?.decision === 'NOT_AUTHORIZED' && <XCircle className="h-3 w-3 mr-1" />}
-            {authorizationDetails?.decision?.replace(/_/g, ' ')}
-          </Badge>
-        )}
-      </div>
+    <div className="mx-auto max-w-5xl space-y-6">
+      <WorkflowPageHeader
+        systemHref={`/company/systems/${id}`}
+        systemName={system?.name || 'System'}
+        stepLabel="Authorization"
+        eyebrow="RMF gate 7"
+        title="Authorization decision"
+        description={`Present the authorization package and record the Authorizing Official decision for ${system?.name}.`}
+        icon={Shield}
+        summaryItems={[
+          {
+            label: 'Decision',
+            value: isAuthorized ? authorizationDetails?.decision?.replace(/_/g, ' ') : 'Pending',
+            detail: isAuthorized ? `Recorded by ${authorizationDetails?.ao_name || 'the Authorizing Official'}.` : 'AO attestation is required before submission.',
+          },
+          {
+            label: 'Open POA&M',
+            value: reviewPackage?.openPoamItems ?? '—',
+            detail: 'Open remediation items awaiting AO review.',
+          },
+          {
+            label: 'Pass rate',
+            value: typeof reviewPackage?.assessmentSummary.passRate === 'number' ? `${reviewPackage.assessmentSummary.passRate}%` : '—',
+            detail: 'Latest assessment summary included in the review package.',
+          },
+        ]}
+      />
 
       {/* Human Gate Warning */}
-      <Alert className="border-amber-200 bg-amber-50">
+      <Alert className="border-amber-500/20 bg-amber-500/5">
         <Lock className="h-4 w-4 text-amber-600" />
         <AlertDescription className="text-amber-800">
           <strong>Human Decision Required:</strong> This is a formal authorization decision that must be made
@@ -389,7 +375,7 @@ const AuthorizePage: React.FC = () => {
 
       {/* Already Authorized */}
       {isAuthorized && authorizationDetails && (
-        <Card className="border-green-200 bg-green-50/50">
+        <Card className="border-green-500/20 bg-green-500/5">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-green-800">
               <Stamp className="h-5 w-5" />
@@ -407,7 +393,7 @@ const AuthorizePage: React.FC = () => {
       {/* Review Package */}
       {reviewPackage && !isAuthorized && (
         <>
-          <Card>
+          <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <FileText className="h-5 w-5" />
@@ -417,21 +403,23 @@ const AuthorizePage: React.FC = () => {
             </CardHeader>
             <CardContent className="space-y-6">
               {/* System Info */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="rounded-2xl border border-border/60 bg-background/25 p-4">
                   <p className="text-sm text-muted-foreground">System Name</p>
-                  <p className="font-medium">{reviewPackage.systemName}</p>
+                  <p className="mt-2 font-medium">{reviewPackage.systemName}</p>
                 </div>
-                <div>
+                <div className="rounded-2xl border border-border/60 bg-background/25 p-4">
                   <p className="text-sm text-muted-foreground">Baseline</p>
-                  <Badge variant="outline">{reviewPackage.baseline}</Badge>
+                  <div className="mt-2">
+                    <Badge variant="outline">{reviewPackage.baseline}</Badge>
+                  </div>
                 </div>
               </div>
 
               {/* Categorization */}
               <div>
                 <p className="text-sm text-muted-foreground mb-2">Security Categorization (FIPS 199)</p>
-                <div className="flex gap-4">
+                <div className="flex flex-wrap gap-4">
                   <Badge variant="secondary">C: {reviewPackage.categorization.confidentiality}</Badge>
                   <Badge variant="secondary">I: {reviewPackage.categorization.integrity}</Badge>
                   <Badge variant="secondary">A: {reviewPackage.categorization.availability}</Badge>
@@ -441,31 +429,31 @@ const AuthorizePage: React.FC = () => {
               {/* Assessment Summary */}
               <div>
                 <p className="text-sm text-muted-foreground mb-2">Assessment Results</p>
-                <div className="grid grid-cols-4 gap-4">
-                  <div className="text-center p-3 bg-muted rounded-lg">
-                    <p className="text-2xl font-bold">{reviewPackage.assessmentSummary.totalControls}</p>
+                <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+                  <div className="rounded-2xl border border-border/60 bg-background/25 p-3 text-center">
+                    <p className="text-2xl font-bold">{reviewPackage.assessmentSummary.totalControls ?? '—'}</p>
                     <p className="text-xs text-muted-foreground">Total Controls</p>
                   </div>
-                  <div className="text-center p-3 bg-green-50 rounded-lg">
-                    <p className="text-2xl font-bold text-green-600">{reviewPackage.assessmentSummary.passed}</p>
+                  <div className="rounded-2xl border border-green-500/20 bg-green-500/5 p-3 text-center">
+                    <p className="text-2xl font-bold text-green-600">{reviewPackage.assessmentSummary.passed ?? '—'}</p>
                     <p className="text-xs text-green-700">Passed</p>
                   </div>
-                  <div className="text-center p-3 bg-red-50 rounded-lg">
-                    <p className="text-2xl font-bold text-red-600">{reviewPackage.assessmentSummary.failed}</p>
+                  <div className="rounded-2xl border border-red-500/20 bg-red-500/5 p-3 text-center">
+                    <p className="text-2xl font-bold text-red-600">{reviewPackage.assessmentSummary.failed ?? '—'}</p>
                     <p className="text-xs text-red-700">Failed</p>
                   </div>
-                  <div className="text-center p-3 bg-blue-50 rounded-lg">
-                    <p className="text-2xl font-bold text-blue-600">{reviewPackage.assessmentSummary.passRate}%</p>
+                  <div className="rounded-2xl border border-primary/20 bg-primary/5 p-3 text-center">
+                    <p className="text-2xl font-bold text-blue-600">{typeof reviewPackage.assessmentSummary.passRate === 'number' ? `${reviewPackage.assessmentSummary.passRate}%` : '—'}</p>
                     <p className="text-xs text-blue-700">Pass Rate</p>
                   </div>
                 </div>
               </div>
 
               {/* Risk Level */}
-              <div className="flex items-center justify-between p-4 border rounded-lg">
+              <div className="flex items-center justify-between rounded-2xl border border-border/60 bg-background/25 p-4">
                 <div>
                   <p className="font-medium">Overall Risk Level</p>
-                  <p className="text-sm text-muted-foreground">{reviewPackage.openPoamItems} open POA&M items</p>
+                  <p className="text-sm text-muted-foreground">{reviewPackage.openPoamItems ?? '—'} open POA&M items</p>
                 </div>
                 <Badge
                   variant="outline"
@@ -482,7 +470,7 @@ const AuthorizePage: React.FC = () => {
           </Card>
 
           {/* AO Decision Form */}
-          <Card>
+          <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <User className="h-5 w-5" />
@@ -494,7 +482,7 @@ const AuthorizePage: React.FC = () => {
             </CardHeader>
             <CardContent className="space-y-6">
               {/* AO Information */}
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="aoName">AO Name *</Label>
                   <Input
@@ -572,7 +560,7 @@ const AuthorizePage: React.FC = () => {
               </div>
 
               {/* Attestation */}
-              <div className="flex items-start space-x-3 p-4 border rounded-lg bg-muted/50">
+              <div className="flex items-start space-x-3 rounded-2xl border border-border/60 bg-background/25 p-4">
                 <Checkbox
                   id="attestation"
                   checked={attestation}
@@ -633,7 +621,7 @@ const AuthorizePage: React.FC = () => {
 
       {/* Actions */}
       <div className="flex justify-between pt-4">
-        <Button variant="outline" onClick={() => navigate(`/company/systems/${id}/poam`)}>
+        <Button variant="outline" className="border-border/70 bg-background/30" onClick={() => navigate(`/company/systems/${id}/poam`)}>
           ← Back to POA&M
         </Button>
         {isAuthorized && (

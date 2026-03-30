@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
-  ChevronRight,
   FileText,
   CheckCircle2,
   AlertCircle,
@@ -27,6 +26,7 @@ import { parseApiError } from '@/lib/api-error';
 import { OscalArtifactViewerDialog } from '@/components/rmf/OscalArtifactViewerDialog';
 import { getCachedOscalJson, setCachedOscalJson } from '@/lib/oscal-artifact-cache';
 import { generateOscalArtifactPDF } from '@/lib/oscal-pdf-generator';
+import WorkflowPageHeader from '@/components/company/WorkflowPageHeader';
 
 interface GeneratedArtifact {
   id: string;
@@ -311,6 +311,7 @@ const OSCALHubPage: React.FC = () => {
 
   const allComplete = artifacts.every(a => a.status === 'complete');
   const progress = (artifacts.filter(a => a.status === 'complete').length / artifacts.length) * 100;
+  const completedArtifactCount = artifacts.filter(a => a.status === 'complete').length;
 
   if (loadingSystem) {
     return (
@@ -354,39 +355,37 @@ const OSCALHubPage: React.FC = () => {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm">
-        <Link to="/company/systems" className="text-muted-foreground hover:text-foreground">
-          Systems
-        </Link>
-        <ChevronRight className="h-4 w-4 text-muted-foreground" />
-        <Link to={`/company/systems/${id}`} className="text-muted-foreground hover:text-foreground">
-          {system?.name || 'System'}
-        </Link>
-        <ChevronRight className="h-4 w-4 text-muted-foreground" />
-        <span className="font-medium">OSCAL Hub</span>
-      </div>
-
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <FileText className="h-6 w-6" />
-            OSCAL Document Generation
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Generate OSCAL compliance artifacts for {system?.name}
-          </p>
-        </div>
-        <Badge variant={allComplete ? 'default' : 'secondary'} className="text-sm">
-          {allComplete ? 'Complete' : `${Math.round(progress)}% Complete`}
-        </Badge>
-      </div>
+    <div className="mx-auto max-w-5xl space-y-6">
+      <WorkflowPageHeader
+        systemHref={`/company/systems/${id}`}
+        systemName={system?.name || 'System'}
+        stepLabel="OSCAL Hub"
+        eyebrow="RMF gate 4"
+        title="OSCAL document generation"
+        description={`Generate and review Component Definition, SSP, and SAP artifacts for ${system?.name}.`}
+        icon={FileText}
+        summaryItems={[
+          {
+            label: 'Progress',
+            value: `${Math.round(progress)}%`,
+            detail: `${completedArtifactCount} of ${artifacts.length} OSCAL artifacts generated.`,
+          },
+          {
+            label: 'Snapshot',
+            value: snapshot ? 'Verified' : 'Pending',
+            detail: snapshot ? 'ControlHub snapshot is attached to this generation set.' : 'Waiting for snapshot verification.',
+          },
+          {
+            label: 'Status',
+            value: allComplete ? 'Ready for assessment' : isGenerating ? 'Generating' : 'Awaiting generation',
+            detail: allComplete ? 'You can proceed to the assessment step.' : 'Complete all artifacts before continuing.',
+          },
+        ]}
+      />
 
       {/* ControlHub Snapshot Info */}
       {snapshot && (
-        <Card className="border-blue-200 bg-blue-50/50">
+        <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
           <CardContent className="pt-4">
             <div className="flex items-center gap-3">
               <Lock className="h-5 w-5 text-blue-600" />
@@ -402,13 +401,15 @@ const OSCALHubPage: React.FC = () => {
       )}
 
       {/* Progress Bar */}
-      <div className="space-y-2">
+      <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
+        <CardContent className="space-y-2 p-4">
         <div className="flex justify-between text-sm">
           <span>Generation Progress</span>
           <span>{artifacts.filter(a => a.status === 'complete').length}/{artifacts.length} artifacts</span>
         </div>
         <Progress value={progress} className="h-2" />
-      </div>
+        </CardContent>
+      </Card>
 
       {/* Artifact Cards */}
       <div className="space-y-4">
@@ -421,10 +422,10 @@ const OSCALHubPage: React.FC = () => {
             <Card
               key={config.type}
               className={`transition-all ${
-                artifact.status === 'complete' ? 'border-green-200 bg-green-50/50' :
-                artifact.status === 'generating' ? 'border-blue-200 bg-blue-50/50' :
-                artifact.status === 'error' ? 'border-red-200 bg-red-50/50' :
-                'border-gray-200'
+                artifact.status === 'complete' ? 'border-green-500/20 bg-green-500/5' :
+                artifact.status === 'generating' ? 'border-primary/20 bg-primary/5' :
+                artifact.status === 'error' ? 'border-red-500/20 bg-red-500/5' :
+                'border-border/50 bg-gradient-to-br from-card to-card/70'
               }`}
             >
               <CardHeader className="pb-3">
@@ -552,7 +553,7 @@ const OSCALHubPage: React.FC = () => {
 
       {/* Actions */}
       <div className="flex justify-between pt-4">
-        <Button variant="outline" onClick={() => navigate(`/company/systems/${id}/ingestion`)}>
+        <Button variant="outline" className="border-border/70 bg-background/30" onClick={() => navigate(`/company/systems/${id}/ingestion`)}>
           ← Back to Ingestion
         </Button>
         <div className="flex gap-3">

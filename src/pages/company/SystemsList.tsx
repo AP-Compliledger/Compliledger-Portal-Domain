@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Trash2, ChevronRight, Server, RefreshCw, Wifi, WifiOff, CheckCircle2, Clock, AlertTriangle, Activity, Shield, Sparkles, ArrowRight } from 'lucide-react';
+import { Plus, Trash2, Server, RefreshCw, Wifi, WifiOff, Clock, AlertTriangle, Activity, Shield, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -116,6 +116,15 @@ const SystemsList: React.FC = () => {
     return { total, draft, inProgress, authorized, needsAction };
   }, [backendTotal, systems]);
 
+  const recentlyUpdatedCount = useMemo(() => {
+    const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+
+    return systems.filter((system) => {
+      const updatedAt = new Date(system.updated_at).getTime();
+      return Number.isFinite(updatedAt) && updatedAt >= sevenDaysAgo;
+    }).length;
+  }, [systems]);
+
   const statusOptions = useMemo(() => {
     const values = new Set<string>();
     systems.forEach((s) => {
@@ -173,32 +182,32 @@ const SystemsList: React.FC = () => {
   // Loading state
   if (isLoading) {
     return (
-      <div className="max-w-5xl">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-2xl font-bold">Compliance Engine Dashboard</h1>
-            <p className="text-muted-foreground">Manage your system workspaces</p>
-          </div>
+      <div className="mx-auto max-w-7xl space-y-6">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight">Systems</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Loading workspace inventory and workflow state.</p>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
-            <Card key={i}>
+            <Card key={i} className="border-border/50 bg-gradient-to-br from-card to-card/70">
               <CardContent className="p-4">
                 <Skeleton className="h-12 w-full" />
               </CardContent>
             </Card>
           ))}
         </div>
-        <div className="space-y-3">
+        <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
+          <CardContent className="p-5">
+            <div className="grid gap-3">
           {[1, 2, 3].map((i) => (
-            <Card key={i}>
-              <CardContent className="p-4">
+              <div key={i} className="rounded-2xl border border-border/60 bg-background/25 p-4">
                 <Skeleton className="h-6 w-48 mb-2" />
                 <Skeleton className="h-4 w-32" />
-              </CardContent>
-            </Card>
+              </div>
           ))}
-        </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     );
   }
@@ -206,17 +215,17 @@ const SystemsList: React.FC = () => {
   // Error state
   if (isError) {
     return (
-      <div className="max-w-5xl">
-        <div className="flex items-center justify-between mb-6">
+      <div className="mx-auto max-w-7xl space-y-6">
+        <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold">Compliance Engine Dashboard</h1>
-            <p className="text-muted-foreground">Manage your system workspaces</p>
+            <h1 className="text-3xl font-semibold tracking-tight">Systems</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Manage your system workspaces.</p>
           </div>
-          <Badge variant="outline" className="text-amber-600">
+          <Badge variant="outline" className="border-amber-500/20 bg-amber-500/10 text-amber-600">
             <WifiOff className="h-3 w-3 mr-1" /> Connection Error
           </Badge>
         </div>
-        <Card>
+        <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
           <CardContent className="flex flex-col items-center justify-center py-16 text-center">
             <div className="rounded-full bg-red-100 dark:bg-red-900/30 p-4 mb-4">
               <WifiOff className="h-8 w-8 text-red-600" />
@@ -238,17 +247,17 @@ const SystemsList: React.FC = () => {
   // Empty state
   if (systems.length === 0) {
     return (
-      <div className="max-w-5xl">
-        <div className="flex items-center justify-between mb-6">
+      <div className="mx-auto max-w-7xl space-y-6">
+        <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold">Compliance Engine Dashboard</h1>
-            <p className="text-muted-foreground">Manage your system workspaces</p>
+            <h1 className="text-3xl font-semibold tracking-tight">Systems</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Manage your system workspaces.</p>
           </div>
-          <Badge variant="outline" className="text-green-600">
+          <Badge variant="outline" className="border-green-500/20 bg-green-500/10 text-green-600">
             <Wifi className="h-3 w-3 mr-1" /> Connected
           </Badge>
         </div>
-        <Card className="border-dashed">
+        <Card className="border-dashed border-border/70 bg-gradient-to-br from-card to-card/70">
           <CardContent className="flex flex-col items-center justify-center py-16 text-center">
             <div className="rounded-full bg-muted p-4 mb-4">
               <Server className="h-8 w-8 text-muted-foreground" />
@@ -270,196 +279,199 @@ const SystemsList: React.FC = () => {
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-8">
-      {/* Premium Header */}
-      <div className="flex items-center justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20">
-              <Server className="h-6 w-6 text-primary" />
+    <div className="mx-auto max-w-7xl space-y-6">
+      <Card className="border-border/50 bg-gradient-to-br from-card via-card to-card/70 backdrop-blur-sm">
+        <CardContent className="p-5 md:p-6">
+          <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+            <div className="max-w-3xl space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="rounded-xl border border-primary/20 bg-primary/10 p-3">
+                  <Server className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+                    Systems directory
+                  </p>
+                  <h1 className="text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
+                    Systems
+                  </h1>
+                </div>
+              </div>
+              <p className="max-w-2xl text-sm leading-6 text-muted-foreground md:text-base">
+                {stats.authorized} of {stats.total} workspaces are authorized or in monitoring, {stats.needsAction} require action, and {recentlyUpdatedCount} changed in the last 7 days.
+              </p>
             </div>
+
+            <div className="flex flex-wrap gap-3 xl:justify-end">
+              <Badge variant="outline" className={isError ? 'border-amber-500/20 bg-amber-500/10 text-amber-600' : 'border-green-500/20 bg-green-500/10 text-green-600'}>
+                {isError ? <WifiOff className="mr-1 h-3 w-3" /> : <Wifi className="mr-1 h-3 w-3" />}
+                {isError ? 'Connection issue' : 'Connected'}
+              </Badge>
+              <Button variant="outline" onClick={() => refetch()} className="border-border/70 bg-background/30">
+                <RefreshCw className="mr-2 h-4 w-4" />
+                Refresh
+              </Button>
+              <Button asChild>
+                <Link to="/company/systems/new">
+                  <Plus className="mr-2 h-4 w-4" />
+                  Create system
+                </Link>
+              </Button>
+            </div>
+          </div>
+
+          <div className="mt-5 grid gap-3 md:grid-cols-4">
+            {[
+              {
+                label: 'Workspaces',
+                value: stats.total,
+                hint: 'Total active RMF portfolios',
+                icon: Server,
+                accent: 'border-primary/20 bg-primary/10 text-primary',
+              },
+              {
+                label: 'In motion',
+                value: stats.inProgress,
+                hint: 'Active workflow progression',
+                icon: Activity,
+                accent: 'border-blue-500/20 bg-blue-500/10 text-blue-600',
+              },
+              {
+                label: 'Authorized',
+                value: stats.authorized,
+                hint: 'Authorized or monitoring',
+                icon: Shield,
+                accent: 'border-green-500/20 bg-green-500/10 text-green-600',
+              },
+              {
+                label: 'Needs action',
+                value: stats.needsAction,
+                hint: 'Awaiting early workflow decisions',
+                icon: AlertTriangle,
+                accent: 'border-amber-500/20 bg-amber-500/10 text-amber-600',
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+
+              return (
+                <div key={item.label} className="rounded-2xl border border-border/60 bg-background/30 p-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">{item.label}</p>
+                      <p className="mt-3 text-3xl font-semibold text-foreground">{item.value}</p>
+                      <p className="mt-2 text-xs text-muted-foreground">{item.hint}</p>
+                    </div>
+                    <div className={`rounded-xl border p-2.5 ${item.accent}`}>
+                      <Icon className="h-4 w-4" />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
+        <CardContent className="p-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <h1 className="text-3xl font-bold bg-gradient-to-r from-foreground via-foreground to-foreground/70 bg-clip-text text-transparent">
-                Systems
-              </h1>
-              <p className="text-muted-foreground">Manage your Compliance Engine system workspaces</p>
+              <h2 className="text-lg font-semibold text-foreground">All systems</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {totalFiltered} workspace{totalFiltered === 1 ? '' : 's'} matched across the current directory.
+              </p>
+            </div>
+            <div className="grid gap-3 md:grid-cols-12 lg:min-w-[640px]">
+              <div className="md:col-span-6">
+                <Input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search by name, ID, or status"
+                />
+              </div>
+              <div className="md:col-span-4">
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Filter by status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All statuses</SelectItem>
+                    {statusOptions.map((s) => (
+                      <SelectItem key={s} value={s}>{s}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="md:col-span-2 flex gap-2">
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => {
+                    setQuery('');
+                    setStatusFilter('all');
+                  }}
+                >
+                  Clear
+                </Button>
+              </div>
             </div>
           </div>
-        </div>
-        <div className="flex items-center gap-3">
-          {isError ? (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20">
-              <WifiOff className="h-3 w-3 text-amber-600" />
-              <span className="text-xs font-medium text-amber-600">Offline</span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-green-500/10 border border-green-500/20">
-              <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-              <span className="text-xs font-medium text-green-600">Connected</span>
-            </div>
-          )}
-          <Button variant="ghost" size="icon" onClick={() => refetch()} title="Refresh" className="hover:bg-primary/10 hover:text-primary transition-all">
-            <RefreshCw className="h-4 w-4" />
-          </Button>
-          <Button asChild className="shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all hover:scale-105">
-            <Link to="/company/systems/new">
-              <Plus className="mr-2 h-4 w-4" />
-              Create System
-            </Link>
-          </Button>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
-      {/* Premium Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="group relative overflow-hidden border-border/50 bg-gradient-to-br from-card to-card/50 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300 hover:-translate-y-1">
-          <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20">
-                <Server className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <p className="text-3xl font-bold">{stats.total}</p>
-                <p className="text-xs text-muted-foreground">Total Systems</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="group relative overflow-hidden border-blue-500/20 bg-gradient-to-br from-blue-500/5 to-card/50 hover:shadow-lg hover:shadow-blue-500/10 transition-all duration-300 hover:-translate-y-1">
-          <div className="absolute inset-0 bg-gradient-to-br from-blue-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-gradient-to-br from-blue-500/20 to-blue-500/5 border border-blue-500/20">
-                <Activity className="h-5 w-5 text-blue-600" />
-              </div>
-              <div>
-                <p className="text-3xl font-bold text-blue-600">{stats.inProgress}</p>
-                <p className="text-xs text-muted-foreground">In Progress</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="group relative overflow-hidden border-green-500/20 bg-gradient-to-br from-green-500/5 to-card/50 hover:shadow-lg hover:shadow-green-500/10 transition-all duration-300 hover:-translate-y-1">
-          <div className="absolute inset-0 bg-gradient-to-br from-green-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-gradient-to-br from-green-500/20 to-green-500/5 border border-green-500/20">
-                <Shield className="h-5 w-5 text-green-600" />
-              </div>
-              <div>
-                <p className="text-3xl font-bold text-green-600">{stats.authorized}</p>
-                <p className="text-xs text-muted-foreground">Authorized</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="group relative overflow-hidden border-amber-500/20 bg-gradient-to-br from-amber-500/5 to-card/50 hover:shadow-lg hover:shadow-amber-500/10 transition-all duration-300 hover:-translate-y-1">
-          <div className="absolute inset-0 bg-gradient-to-br from-amber-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-gradient-to-br from-amber-500/20 to-amber-500/5 border border-amber-500/20">
-                <AlertTriangle className="h-5 w-5 text-amber-600" />
-              </div>
-              <div>
-                <p className="text-3xl font-bold text-amber-600">{stats.needsAction}</p>
-                <p className="text-xs text-muted-foreground">Needs Action</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Systems List */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-primary" />
-            <h2 className="text-lg font-semibold">All Systems</h2>
-          </div>
-          <span className="text-sm text-muted-foreground px-3 py-1 rounded-full bg-muted/50">{totalFiltered} system(s)</span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          <div className="md:col-span-6">
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search systems by name, ID, or status"
-            />
-          </div>
-          <div className="md:col-span-4">
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger>
-                <SelectValue placeholder="Filter by status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All statuses</SelectItem>
-                {statusOptions.map((s) => (
-                  <SelectItem key={s} value={s}>{s}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="md:col-span-2 flex gap-2">
-            <Button
-              variant="outline"
-              className="w-full"
-              onClick={() => {
-                setQuery('');
-                setStatusFilter('all');
-              }}
-            >
-              Clear
-            </Button>
-          </div>
-        </div>
-
-        <div className="space-y-3">
+      <div className="space-y-3">
           {pagedSystems.map((system) => (
             <Link
               key={system.system_id}
               to={`/company/systems/${system.system_id}/overview`}
               className="block"
             >
-              <Card className="group relative overflow-hidden border-border/50 bg-gradient-to-br from-card to-card/50 hover:border-primary/30 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300 cursor-pointer">
-                <div className="absolute inset-0 bg-gradient-to-r from-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+              <Card className="group border-border/50 bg-gradient-to-br from-card to-card/70 transition-colors hover:border-primary/30 cursor-pointer">
                 <CardContent className="p-5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-start justify-between gap-4">
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-3 mb-2">
-                        <div className="p-2 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <div className="rounded-lg bg-primary/10 p-2 text-primary">
                           <Server className="h-4 w-4 text-primary" />
                         </div>
-                        <h3 className="font-semibold truncate text-lg group-hover:text-primary transition-colors">{system.name}</h3>
+                        <div className="min-w-0">
+                          <h3 className="truncate text-lg font-semibold text-foreground group-hover:text-primary">{system.name}</h3>
+                          <p className="text-xs text-muted-foreground">{system.system_id}</p>
+                        </div>
                         {getStatusBadge(system)}
                       </div>
+
                       {system.next_action_required && (
-                        <p className="text-sm text-muted-foreground mt-1 truncate pl-11">
-                          <span className="text-primary">→</span> {system.next_action_required}
+                        <p className="mt-3 text-sm text-muted-foreground">
+                          Next action: {system.next_action_required}
                         </p>
                       )}
-                      <div className="flex items-center gap-4 mt-3 text-xs text-muted-foreground pl-11">
+
+                      <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <span className="rounded-full border border-border/60 bg-background/30 px-2.5 py-1">
+                          Owner: {system.owner_name || 'Not set'}
+                        </span>
+                        <span className="rounded-full border border-border/60 bg-background/30 px-2.5 py-1 capitalize">
+                          {system.deployment_model || 'Not set'}
+                        </span>
                         <span className="flex items-center gap-1">
                           <Clock className="h-3 w-3" />
-                          {new Date(system.created_at).toLocaleDateString()}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
-                          {STATE_MAP[system.current_state] || system.current_state}
+                          Updated {new Date(system.updated_at).toLocaleDateString()}
                         </span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 ml-4">
+
+                    <div className="ml-4 flex items-center gap-2">
                       <Button
                         variant="ghost"
                         size="icon"
                         onClick={(e) => { e.preventDefault(); e.stopPropagation(); setDeleteId(system.system_id); }}
-                        className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all relative z-10"
+                        className="relative z-10 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
-                      <div className="p-2 rounded-lg hover:bg-primary/10 transition-all">
-                        <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all" />
+                      <div className="rounded-lg border border-border/60 bg-background/30 p-2">
+                        <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary" />
                       </div>
                     </div>
                   </div>
@@ -467,31 +479,30 @@ const SystemsList: React.FC = () => {
               </Card>
             </Link>
           ))}
-        </div>
+      </div>
 
-        <div className="flex items-center justify-between pt-2">
-          <div className="text-sm text-muted-foreground">
-            Showing {(safePage - 1) * pageSize + (totalFiltered === 0 ? 0 : 1)}-{Math.min(safePage * pageSize, totalFiltered)} of {totalFiltered}
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={safePage <= 1}
-            >
-              Previous
-            </Button>
-            <span className="text-sm text-muted-foreground px-2">
-              Page {safePage} / {totalPages}
-            </span>
-            <Button
-              variant="outline"
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              disabled={safePage >= totalPages}
-            >
-              Next
-            </Button>
-          </div>
+      <div className="flex items-center justify-between pt-1">
+        <div className="text-sm text-muted-foreground">
+          Showing {(safePage - 1) * pageSize + (totalFiltered === 0 ? 0 : 1)}-{Math.min(safePage * pageSize, totalFiltered)} of {totalFiltered}
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            disabled={safePage <= 1}
+          >
+            Previous
+          </Button>
+          <span className="px-2 text-sm text-muted-foreground">
+            Page {safePage} / {totalPages}
+          </span>
+          <Button
+            variant="outline"
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            disabled={safePage >= totalPages}
+          >
+            Next
+          </Button>
         </div>
       </div>
 

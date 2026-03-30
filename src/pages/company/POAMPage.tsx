@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
-  ChevronRight,
   ListChecks,
   CheckCircle2,
   AlertCircle,
@@ -24,6 +23,7 @@ import { parseApiError } from '@/lib/api-error';
 import { OscalArtifactViewerDialog } from '@/components/rmf/OscalArtifactViewerDialog';
 import { getCachedOscalJson, setCachedOscalJson } from '@/lib/oscal-artifact-cache';
 import { generateOscalArtifactPDF } from '@/lib/oscal-pdf-generator';
+import WorkflowPageHeader from '@/components/company/WorkflowPageHeader';
 
 interface POAMItem {
   id: string;
@@ -364,42 +364,37 @@ const POAMPage: React.FC = () => {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm">
-        <Link to="/company/systems" className="text-muted-foreground hover:text-foreground">
-          Systems
-        </Link>
-        <ChevronRight className="h-4 w-4 text-muted-foreground" />
-        <Link to={`/company/systems/${id}`} className="text-muted-foreground hover:text-foreground">
-          {system?.name || 'System'}
-        </Link>
-        <ChevronRight className="h-4 w-4 text-muted-foreground" />
-        <span className="font-medium">POA&M</span>
-      </div>
-
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <ListChecks className="h-6 w-6" />
-            Plan of Action & Milestones
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Track remediation activities for {system?.name}
-          </p>
-        </div>
-        {poamId && (
-          <Badge variant="default" className="text-sm bg-green-600">
-            <CheckCircle2 className="h-3 w-3 mr-1" />
-            POA&M Generated
-          </Badge>
-        )}
-      </div>
+    <div className="mx-auto max-w-5xl space-y-6">
+      <WorkflowPageHeader
+        systemHref={`/company/systems/${id}`}
+        systemName={system?.name || 'System'}
+        stepLabel="POA&M"
+        eyebrow="RMF gate 6"
+        title="Plan of action & milestones"
+        description={`Review remediation items, milestones, and document status for ${system?.name}.`}
+        icon={ListChecks}
+        summaryItems={[
+          {
+            label: 'Document',
+            value: poamId ? 'Generated' : 'Pending',
+            detail: poamId ? 'The OSCAL POA&M artifact is available.' : 'Generate the POA&M after assessment is complete.',
+          },
+          {
+            label: 'Items',
+            value: poamItems.length,
+            detail: poamLoadError ? 'Item loading failed.' : 'Open remediation items parsed from the artifact.',
+          },
+          {
+            label: 'High risk',
+            value: poamItems.filter(i => i.risk === 'high').length,
+            detail: 'High-severity findings requiring prioritized attention.',
+          },
+        ]}
+      />
 
       {/* Generate POA&M or Show Items */}
       {!poamId ? (
-        <Card>
+        <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <FileText className="h-5 w-5" />
@@ -439,7 +434,7 @@ const POAMPage: React.FC = () => {
       ) : (
         <>
           {/* POA&M Artifact Info */}
-          <Card className="border-green-200 bg-green-50/50">
+          <Card className="border-green-500/20 bg-green-500/5">
             <CardContent className="pt-4">
               <div className="flex items-center gap-3">
                 <CheckCircle2 className="h-5 w-5 text-green-600" />
@@ -483,14 +478,14 @@ const POAMPage: React.FC = () => {
           </Card>
 
           {/* Summary Stats */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Card>
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
               <CardContent className="pt-4 text-center">
                 <p className="text-3xl font-bold">{poamItems.length}</p>
                 <p className="text-sm text-muted-foreground">Total Items</p>
               </CardContent>
             </Card>
-            <Card className="border-red-200">
+            <Card className="border-red-500/20 bg-red-500/5">
               <CardContent className="pt-4 text-center">
                 <p className="text-3xl font-bold text-red-600">
                   {poamItems.filter(i => i.risk === 'high').length}
@@ -498,7 +493,7 @@ const POAMPage: React.FC = () => {
                 <p className="text-sm text-red-700">High Risk</p>
               </CardContent>
             </Card>
-            <Card className="border-amber-200">
+            <Card className="border-amber-500/20 bg-amber-500/5">
               <CardContent className="pt-4 text-center">
                 <p className="text-3xl font-bold text-amber-600">
                   {poamItems.filter(i => i.risk === 'moderate').length}
@@ -506,7 +501,7 @@ const POAMPage: React.FC = () => {
                 <p className="text-sm text-amber-700">Moderate Risk</p>
               </CardContent>
             </Card>
-            <Card className="border-blue-200">
+            <Card className="border-primary/20 bg-primary/5">
               <CardContent className="pt-4 text-center">
                 <p className="text-3xl font-bold text-blue-600">
                   {poamItems.filter(i => i.status === 'in_progress').length}
@@ -517,7 +512,7 @@ const POAMPage: React.FC = () => {
           </div>
 
           {/* POA&M Items Table */}
-          <Card>
+          <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
             <CardHeader>
               <CardTitle>POA&M Items</CardTitle>
               <CardDescription>Remediation tasks and milestones</CardDescription>
@@ -543,7 +538,7 @@ const POAMPage: React.FC = () => {
                   {poamItems.map(item => (
                     <div
                       key={item.id}
-                      className="flex items-start justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors"
+                      className="flex items-start justify-between rounded-2xl border border-border/60 bg-background/25 p-4 transition-colors hover:bg-muted/30"
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
@@ -575,7 +570,7 @@ const POAMPage: React.FC = () => {
 
       {/* Actions */}
       <div className="flex justify-between pt-4">
-        <Button variant="outline" onClick={() => navigate(`/company/systems/${id}/assess`)}>
+        <Button variant="outline" className="border-border/70 bg-background/30" onClick={() => navigate(`/company/systems/${id}/assess`)}>
           ← Back to Assessment
         </Button>
         {poamId && (

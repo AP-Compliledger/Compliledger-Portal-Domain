@@ -1,7 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
-  ChevronRight,
   Upload,
   FileText,
   Database,
@@ -40,6 +39,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { UploadedFileViewerDialog } from '@/components/rmf/UploadedFileViewerDialog';
+import WorkflowPageHeader from '@/components/company/WorkflowPageHeader';
 
 interface UploadedFile {
   id: string;
@@ -496,40 +496,42 @@ const IngestionPage: React.FC = () => {
 
   const completedFiles = uploadedFiles.filter(f => f.status === 'complete').length;
   const totalArtifacts = ingestedArtifacts.length || (completedFiles + connectedSources.reduce((sum, s) => sum + s.artifactCount, 0));
+  const ingestionStatusLabel = ingestionComplete ? 'Ready for OSCAL' : totalArtifacts > 0 ? 'Processing' : 'Awaiting evidence';
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm">
-        <Link to="/company/systems" className="text-muted-foreground hover:text-foreground">
-          Systems
-        </Link>
-        <ChevronRight className="h-4 w-4 text-muted-foreground" />
-        <Link to={`/company/systems/${system.system_id}/overview`} className="text-muted-foreground hover:text-foreground">
-          {system.name}
-        </Link>
-        <ChevronRight className="h-4 w-4 text-muted-foreground" />
-        <span className="font-medium">Ingestion</span>
-      </div>
-
-      {/* Header */}
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Connect Sources & Ingest Artifacts</h1>
-          <p className="text-muted-foreground mt-1">
-            Upload compliance artifacts or connect to external sources for {system.name}
-          </p>
-        </div>
-        <Badge variant="outline" className="text-sm">
-          {totalArtifacts} artifact{totalArtifacts !== 1 ? 's' : ''} ingested
-        </Badge>
-      </div>
+    <div className="mx-auto max-w-5xl space-y-6">
+      <WorkflowPageHeader
+        systemHref={`/company/systems/${system.system_id}/overview`}
+        systemName={system.name}
+        stepLabel="Ingestion"
+        eyebrow="RMF gate 3"
+        title="Connect sources & ingest artifacts"
+        description={`Upload evidence, attach external sources, and normalize compliance artifacts for ${system.name}.`}
+        icon={Database}
+        summaryItems={[
+          {
+            label: 'Artifacts',
+            value: totalArtifacts,
+            detail: `${completedFiles} uploaded file${completedFiles !== 1 ? 's' : ''} completed locally.`,
+          },
+          {
+            label: 'Status',
+            value: ingestionStatusLabel,
+            detail: ingestionComplete ? 'Artifacts are ready for OSCAL generation.' : 'Refresh status as ingestion progresses.',
+          },
+          {
+            label: 'Sources',
+            value: connectedSources.length,
+            detail: connectedSources.length > 0 ? 'Connected evidence sources are available.' : 'No persistent source connections yet.',
+          },
+        ]}
+      />
 
       {/* Progress Card */}
       {totalArtifacts > 0 && (
-        <Card className={ingestionComplete ? 'border-green-500/30 bg-green-500/5' : 'border-blue-500/30 bg-blue-500/5'}>
+        <Card className={ingestionComplete ? 'border-green-500/20 bg-green-500/5' : 'border-border/50 bg-gradient-to-br from-card to-card/70'}>
           <CardContent className="py-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
               <div className="flex items-center gap-3">
                 {ingestionComplete
                   ? <CheckCircle2 className="h-5 w-5 text-green-600" />
@@ -573,7 +575,7 @@ const IngestionPage: React.FC = () => {
 
       {/* Main Content Tabs */}
       <Tabs defaultValue="upload" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-3 bg-background/40">
           <TabsTrigger value="upload" className="flex items-center gap-2">
             <Upload className="h-4 w-4" />
             Upload Files
@@ -590,7 +592,7 @@ const IngestionPage: React.FC = () => {
 
         {/* Upload Tab */}
         <TabsContent value="upload" className="space-y-4">
-          <Card>
+          <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
             <CardHeader>
               <CardTitle className="text-lg">Upload Compliance Artifacts</CardTitle>
               <CardDescription>
@@ -600,7 +602,7 @@ const IngestionPage: React.FC = () => {
             <CardContent className="space-y-4">
               {/* Drop Zone */}
               <div
-                className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
+                className={`rounded-2xl border-2 border-dashed p-8 text-center transition-colors ${
                   dragActive
                     ? 'border-primary bg-primary/5'
                     : 'border-muted-foreground/25 hover:border-muted-foreground/50'
@@ -642,7 +644,7 @@ const IngestionPage: React.FC = () => {
                   {uploadedFiles.map(file => (
                     <div
                       key={file.id}
-                      className="flex items-center gap-3 p-3 rounded-lg border bg-card"
+                      className="flex items-center gap-3 rounded-xl border border-border/60 bg-background/25 p-3"
                     >
                       <FileText className="h-5 w-5 text-muted-foreground flex-shrink-0" />
                       <div className="flex-1 min-w-0">
@@ -709,7 +711,7 @@ const IngestionPage: React.FC = () => {
         {/* Connect Sources Tab */}
         <TabsContent value="sources" className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
-            <Card className="cursor-pointer hover:border-primary/50 transition-colors">
+            <Card className="border-border/50 bg-gradient-to-br from-card to-card/70 transition-colors hover:border-primary/30">
               <CardHeader>
                 <div className="flex items-center gap-3">
                   <div className="p-2 rounded-lg bg-blue-500/10">
@@ -733,7 +735,7 @@ const IngestionPage: React.FC = () => {
               </CardContent>
             </Card>
 
-            <Card className="cursor-pointer hover:border-primary/50 transition-colors border-purple-200">
+            <Card className="border-border/50 bg-gradient-to-br from-card to-card/70 transition-colors hover:border-primary/30">
               <CardHeader>
                 <div className="flex items-center gap-3">
                   <div className="p-2 rounded-lg bg-purple-500/10">
@@ -763,7 +765,7 @@ const IngestionPage: React.FC = () => {
               </CardContent>
             </Card>
 
-            <Card className="cursor-pointer hover:border-primary/50 transition-colors">
+            <Card className="border-border/50 bg-gradient-to-br from-card to-card/70 transition-colors hover:border-primary/30">
               <CardHeader>
                 <div className="flex items-center gap-3">
                   <div className="p-2 rounded-lg bg-orange-500/10">
@@ -787,7 +789,7 @@ const IngestionPage: React.FC = () => {
               </CardContent>
             </Card>
 
-            <Card className="cursor-pointer hover:border-primary/50 transition-colors">
+            <Card className="border-border/50 bg-gradient-to-br from-card to-card/70 transition-colors hover:border-primary/30">
               <CardHeader>
                 <div className="flex items-center gap-3">
                   <div className="p-2 rounded-lg bg-green-500/10">
@@ -814,14 +816,14 @@ const IngestionPage: React.FC = () => {
 
           {/* Connected Sources List */}
           {connectedSources.length > 0 && (
-            <Card>
+            <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
               <CardHeader>
                 <CardTitle className="text-lg">Connected Sources</CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
                   {connectedSources.map(source => (
-                    <div key={source.id} className="flex items-center justify-between p-3 rounded-lg border">
+                    <div key={source.id} className="flex items-center justify-between rounded-xl border border-border/60 bg-background/25 p-3">
                       <div className="flex items-center gap-3">
                         {source.type === 'cloud' && <Cloud className="h-5 w-5" />}
                         {source.type === 'repository' && <Server className="h-5 w-5" />}
@@ -846,7 +848,7 @@ const IngestionPage: React.FC = () => {
 
         {/* History Tab */}
         <TabsContent value="history" className="space-y-4">
-          <Card>
+          <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
             <CardHeader>
               <CardTitle className="text-lg">Ingestion History</CardTitle>
               <CardDescription>
@@ -866,7 +868,7 @@ const IngestionPage: React.FC = () => {
                     <div className="space-y-2">
                       <h4 className="font-medium text-sm">Backend Ingestion Results</h4>
                       {ingestedArtifacts.map(a => (
-                        <div key={a.artifact_id} className="flex items-center justify-between p-3 rounded-lg border">
+                        <div key={a.artifact_id} className="flex items-center justify-between rounded-xl border border-border/60 bg-background/25 p-3">
                           <div className="flex items-center gap-3">
                             <Database className="h-5 w-5 text-muted-foreground" />
                             <div>
@@ -890,7 +892,7 @@ const IngestionPage: React.FC = () => {
                       {uploadedFiles
                         .filter(f => f.status === 'complete')
                         .map(file => (
-                          <div key={file.id} className="flex items-center justify-between p-3 rounded-lg border">
+                          <div key={file.id} className="flex items-center justify-between rounded-xl border border-border/60 bg-background/25 p-3">
                             <div className="flex items-center gap-3">
                               <FileText className="h-5 w-5 text-muted-foreground" />
                               <div>

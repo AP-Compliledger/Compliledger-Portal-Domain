@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
-  ChevronRight,
   ClipboardCheck,
   CheckCircle2,
   AlertCircle,
@@ -27,6 +26,7 @@ import { Label } from '@/components/ui/label';
 import { OscalArtifactViewerDialog } from '@/components/rmf/OscalArtifactViewerDialog';
 import { getCachedOscalJson, setCachedOscalJson } from '@/lib/oscal-artifact-cache';
 import { generateOscalArtifactPDF } from '@/lib/oscal-pdf-generator';
+import WorkflowPageHeader from '@/components/company/WorkflowPageHeader';
 
 interface AssessmentResult {
   assessmentId: string;
@@ -387,43 +387,46 @@ const AssessmentPage: React.FC = () => {
     );
   }
 
-  return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm">
-        <Link to="/company/systems" className="text-muted-foreground hover:text-foreground">
-          Systems
-        </Link>
-        <ChevronRight className="h-4 w-4 text-muted-foreground" />
-        <Link to={`/company/systems/${id}`} className="text-muted-foreground hover:text-foreground">
-          {system?.name || 'System'}
-        </Link>
-        <ChevronRight className="h-4 w-4 text-muted-foreground" />
-        <span className="font-medium">Assessment</span>
-      </div>
+  const assessmentStatusLabel = assessmentResult?.status === 'complete'
+    ? 'Completed'
+    : assessmentResult?.status === 'running'
+      ? 'Running'
+      : assessmentResult?.status === 'failed'
+        ? 'Failed'
+        : 'Not started';
 
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <ClipboardCheck className="h-6 w-6" />
-            Security Assessment
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Run automated compliance assessment for {system?.name}
-          </p>
-        </div>
-        {assessmentResult?.status === 'complete' && (
-          <Badge variant="default" className="text-sm bg-green-600">
-            <CheckCircle2 className="h-3 w-3 mr-1" />
-            Assessment Complete
-          </Badge>
-        )}
-      </div>
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <WorkflowPageHeader
+        systemHref={`/company/systems/${id}`}
+        systemName={system?.name || 'System'}
+        stepLabel="Assessment"
+        eyebrow="RMF gate 5"
+        title="Security assessment"
+        description={`Run the automated assessment set and review the resulting control coverage for ${system?.name}.`}
+        icon={ClipboardCheck}
+        summaryItems={[
+          {
+            label: 'Evidence sources',
+            value: selectedSources.length,
+            detail: `${availableSources.length} source${availableSources.length !== 1 ? 's' : ''} available for this run.`,
+          },
+          {
+            label: 'Assessment',
+            value: assessmentStatusLabel,
+            detail: assessmentResult?.status === 'complete' ? 'The latest run is available below.' : 'Run an assessment to generate results.',
+          },
+          {
+            label: 'SAR',
+            value: assessmentResult?.sarId ? 'Generated' : 'Pending',
+            detail: assessmentResult?.sarId ? 'Security Assessment Report is ready.' : 'SAR becomes available after a successful run.',
+          },
+        ]}
+      />
 
       {/* Evidence Sources Selection */}
       {!assessmentResult && (
-        <Card>
+        <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
           <CardHeader>
             <CardTitle>Evidence Sources</CardTitle>
             <CardDescription>Select the evidence sources to include in the assessment</CardDescription>
@@ -467,7 +470,7 @@ const AssessmentPage: React.FC = () => {
       {assessmentResult && (
         <div className="space-y-4">
           {/* Summary Card */}
-          <Card className={assessmentResult.status === 'complete' ? 'border-green-200' : ''}>
+          <Card className={assessmentResult.status === 'complete' ? 'border-green-500/20 bg-green-500/5' : 'border-border/50 bg-gradient-to-br from-card to-card/70'}>
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle className="flex items-center gap-2">
@@ -491,20 +494,20 @@ const AssessmentPage: React.FC = () => {
                   </p>
                 </div>
               ) : assessmentResult.status === 'complete' ? (
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <div className="text-center p-4 bg-muted rounded-lg">
+                <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+                  <div className="rounded-2xl border border-border/60 bg-background/25 p-4 text-center">
                     <p className="text-3xl font-bold">{assessmentResult.totalControls ?? '—'}</p>
                     <p className="text-sm text-muted-foreground">Total Controls</p>
                   </div>
-                  <div className="text-center p-4 bg-green-50 rounded-lg">
+                  <div className="rounded-2xl border border-green-500/20 bg-green-500/5 p-4 text-center">
                     <p className="text-3xl font-bold text-green-600">{assessmentResult.passedControls ?? '—'}</p>
                     <p className="text-sm text-green-700">Passed</p>
                   </div>
-                  <div className="text-center p-4 bg-red-50 rounded-lg">
+                  <div className="rounded-2xl border border-red-500/20 bg-red-500/5 p-4 text-center">
                     <p className="text-3xl font-bold text-red-600">{assessmentResult.failedControls ?? '—'}</p>
                     <p className="text-sm text-red-700">Failed</p>
                   </div>
-                  <div className="text-center p-4 bg-blue-50 rounded-lg">
+                  <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 text-center">
                     <p className="text-3xl font-bold text-blue-600">
                       {typeof assessmentResult.passRate === 'number' ? `${Math.round(assessmentResult.passRate)}%` : '—'}
                     </p>
@@ -522,7 +525,7 @@ const AssessmentPage: React.FC = () => {
 
           {/* Findings Summary */}
           {assessmentResult.status === 'complete' && assessmentResult.findings > 0 && (
-            <Card className="border-amber-200 bg-amber-50/50">
+            <Card className="border-amber-500/20 bg-amber-500/5">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-amber-800">
                   <AlertTriangle className="h-5 w-5" />
@@ -539,7 +542,7 @@ const AssessmentPage: React.FC = () => {
           )}
 
           {assessmentResult.status === 'complete' && (assessmentResult.findings === undefined) && (
-            <Card className="border-amber-200 bg-amber-50/50">
+            <Card className="border-amber-500/20 bg-amber-500/5">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-amber-800">
                   <AlertTriangle className="h-5 w-5" />
@@ -556,7 +559,7 @@ const AssessmentPage: React.FC = () => {
 
           {/* SAR Generation */}
           {assessmentResult.status === 'complete' && (
-            <Card>
+            <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <FileText className="h-5 w-5" />
@@ -568,7 +571,7 @@ const AssessmentPage: React.FC = () => {
               </CardHeader>
               <CardContent>
                 {assessmentResult.sarId ? (
-                  <div className="flex items-center gap-3 p-4 bg-green-50 rounded-lg">
+                  <div className="flex items-center gap-3 rounded-2xl border border-green-500/20 bg-green-500/5 p-4">
                     <CheckCircle2 className="h-5 w-5 text-green-600" />
                     <div>
                       <p className="font-medium text-green-800">SAR Generated Successfully</p>
@@ -634,7 +637,7 @@ const AssessmentPage: React.FC = () => {
 
       {/* Actions */}
       <div className="flex justify-between pt-4">
-        <Button variant="outline" onClick={() => navigate(`/company/systems/${id}/oscal`)}>
+        <Button variant="outline" className="border-border/70 bg-background/30" onClick={() => navigate(`/company/systems/${id}/oscal`)}>
           ← Back to OSCAL Hub
         </Button>
         <div className="flex gap-3">

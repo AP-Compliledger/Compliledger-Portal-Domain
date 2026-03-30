@@ -1,6 +1,6 @@
 import React from 'react';
 import { Routes, Route, Navigate, NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Server, Zap, Shield, Sparkles } from 'lucide-react';
+import { LayoutDashboard, Server, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import CompanyDashboard from './CompanyDashboard';
 import SystemsList from './SystemsList';
@@ -29,28 +29,27 @@ const CompanyWorkspace: React.FC = () => {
     <div className="flex min-h-[calc(100vh-4rem)] relative">
       {/* Animated Background */}
       <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
-        <div className="absolute top-0 left-1/4 w-96 h-96 bg-primary/5 rounded-full blur-3xl animate-pulse" />
-        <div className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-purple-500/5 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }} />
-        <div className="absolute top-1/2 left-1/2 w-64 h-64 bg-cyan-500/5 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '2s' }} />
+        <div className="absolute top-0 left-1/4 h-96 w-96 rounded-full bg-primary/5 blur-3xl" />
+        <div className="absolute bottom-1/4 right-1/4 h-80 w-80 rounded-full bg-purple-500/5 blur-3xl" />
+        <div className="absolute top-1/2 left-1/2 h-64 w-64 rounded-full bg-cyan-500/5 blur-3xl" />
       </div>
 
       {/* Premium Sidebar Navigation */}
-      <aside className="w-72 border-r border-border/50 bg-gradient-to-b from-card/80 to-card/40 backdrop-blur-xl hidden md:flex flex-col">
+      <aside className="hidden w-72 flex-col border-r border-border/50 bg-card/70 backdrop-blur-xl md:flex">
         {/* Logo Section */}
         <div className="p-6 border-b border-border/50">
           <div className="flex items-center gap-3">
             <div className="relative">
-              <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-card to-card/80 flex items-center justify-center shadow-lg shadow-primary/10 border border-border/50 overflow-hidden">
+              <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-border/50 bg-background/40">
                 <img src="/Logo.png" alt="CompliPortal" className="w-8 h-8 object-contain" />
               </div>
-              <div className="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full border-2 border-card animate-pulse" />
+              <div className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-card bg-green-500" />
             </div>
             <div>
-              <h2 className="text-lg font-bold bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
+              <h2 className="text-lg font-semibold text-foreground">
                 CompliPortal
               </h2>
-              <p className="text-xs text-muted-foreground flex items-center gap-1">
-                <Sparkles className="h-3 w-3 text-primary" />
+              <p className="text-xs text-muted-foreground">
                 Compliance Engine Suite
               </p>
             </div>
@@ -70,16 +69,16 @@ const CompanyWorkspace: React.FC = () => {
                 key={item.to}
                 to={item.to}
                 className={cn(
-                  'group flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium transition-all duration-300',
+                  'group flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors',
                   isActive
-                    ? 'bg-gradient-to-r from-primary/20 to-primary/5 text-primary shadow-sm border border-primary/20'
-                    : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground hover:translate-x-1'
+                    ? 'border border-primary/20 bg-primary/10 text-primary'
+                    : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'
                 )}
               >
                 <div className={cn(
-                  'p-2 rounded-lg transition-all duration-300',
+                  'rounded-lg p-2 transition-colors',
                   isActive
-                    ? 'bg-primary text-primary-foreground shadow-md shadow-primary/30'
+                    ? 'bg-primary text-primary-foreground'
                     : 'bg-muted/50 group-hover:bg-muted'
                 )}>
                   <Icon className="h-4 w-4" />
@@ -100,9 +99,9 @@ const CompanyWorkspace: React.FC = () => {
 
         {/* Bottom Status Card */}
         <div className="p-4 border-t border-border/50">
-          <div className="rounded-xl bg-gradient-to-br from-primary/10 to-transparent p-4 border border-primary/10">
+          <div className="rounded-xl border border-border/60 bg-background/30 p-4">
             <div className="flex items-center gap-2 mb-2">
-              <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+              <div className="w-2 h-2 rounded-full bg-green-500" />
               <span className="text-xs font-medium text-green-600">System Active</span>
             </div>
             <p className="text-[10px] text-muted-foreground">
@@ -113,7 +112,7 @@ const CompanyWorkspace: React.FC = () => {
       </aside>
 
       {/* Mobile Navigation */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-gradient-to-t from-card to-card/95 backdrop-blur-xl border-t border-border/50 safe-area-pb">
+      <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-border/50 bg-card/95 backdrop-blur-xl safe-area-pb md:hidden">
         <nav className="flex justify-around py-3 px-2">
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -123,15 +122,15 @@ const CompanyWorkspace: React.FC = () => {
                 key={item.to}
                 to={item.to}
                 className={cn(
-                  'flex flex-col items-center gap-1 px-4 py-2 rounded-xl text-xs transition-all duration-300',
+                  'flex flex-col items-center gap-1 rounded-xl px-4 py-2 text-xs transition-colors',
                   isActive
-                    ? 'text-primary bg-primary/10 scale-105'
-                    : 'text-muted-foreground active:scale-95'
+                    ? 'bg-primary/10 text-primary'
+                    : 'text-muted-foreground'
                 )}
               >
                 <div className={cn(
                   'p-2 rounded-lg transition-all',
-                  isActive && 'bg-primary text-primary-foreground shadow-lg shadow-primary/30'
+                  isActive && 'bg-primary text-primary-foreground'
                 )}>
                   <Icon className="h-5 w-5" />
                 </div>

@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
-  ChevronRight,
   Activity,
   CheckCircle2,
   AlertCircle,
@@ -31,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import WorkflowPageHeader from '@/components/company/WorkflowPageHeader';
 
 interface MonitoringSignal {
   id: string;
@@ -59,8 +59,8 @@ const MonitorPage: React.FC = () => {
   const [isRunningCheck, setIsRunningCheck] = useState(false);
   const [cadence, setCadence] = useState('continuous');
   const [selectedSignals, setSelectedSignals] = useState<string[]>(MONITORING_SIGNALS.map(s => s.id));
-  const [repoOwner, setRepoOwner] = useState('openai');
-  const [repoName, setRepoName] = useState('openai-python');
+  const [repoOwner, setRepoOwner] = useState('');
+  const [repoName, setRepoName] = useState('');
   const [repoBranch, setRepoBranch] = useState('main');
   const [monitoringStatus, setMonitoringStatus] = useState<{
     enabled: boolean;
@@ -243,50 +243,40 @@ const MonitorPage: React.FC = () => {
     );
   }
 
-  return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm">
-        <Link to="/company/systems" className="text-muted-foreground hover:text-foreground">
-          Systems
-        </Link>
-        <ChevronRight className="h-4 w-4 text-muted-foreground" />
-        <Link to={`/company/systems/${id}`} className="text-muted-foreground hover:text-foreground">
-          {system?.name || 'System'}
-        </Link>
-        <ChevronRight className="h-4 w-4 text-muted-foreground" />
-        <span className="font-medium">Continuous Monitoring</span>
-      </div>
+  const monitoringStatusLabel = isEnabled ? 'Active' : 'Inactive';
 
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Activity className="h-6 w-6" />
-            Continuous Monitoring
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Real-time security monitoring for {system?.name}
-          </p>
-        </div>
-        <Badge
-          variant={isEnabled ? 'default' : 'secondary'}
-          className={`text-sm ${isEnabled ? 'bg-green-600' : ''}`}
-        >
-          {isEnabled ? (
-            <>
-              <Radio className="h-3 w-3 mr-1 animate-pulse" />
-              Active
-            </>
-          ) : (
-            'Inactive'
-          )}
-        </Badge>
-      </div>
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <WorkflowPageHeader
+        systemHref={`/company/systems/${id}`}
+        systemName={system?.name || 'System'}
+        stepLabel="Continuous monitoring"
+        eyebrow="RMF gate 8"
+        title="Continuous monitoring"
+        description={`Configure monitoring cadence, evidence signals, and manual checks for ${system?.name}.`}
+        icon={Activity}
+        summaryItems={[
+          {
+            label: 'Status',
+            value: monitoringStatusLabel,
+            detail: isEnabled ? 'Continuous monitoring is enabled for this system.' : 'Monitoring has not been enabled yet.',
+          },
+          {
+            label: 'Signals',
+            value: selectedSignals.length,
+            detail: 'Selected monitoring signals currently configured.',
+          },
+          {
+            label: 'Cadence',
+            value: cadence.charAt(0).toUpperCase() + cadence.slice(1),
+            detail: monitoringStatus?.lastCheck ? `Last check ${new Date(monitoringStatus.lastCheck).toLocaleString()}.` : 'No completed monitoring check yet.',
+          },
+        ]}
+      />
 
       {/* Status Card (when enabled) */}
       {isEnabled && monitoringStatus && (
-        <Card className="border-green-200 bg-green-50/50">
+        <Card className="border-green-500/20 bg-green-500/5">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-green-800">
               <CheckCircle2 className="h-5 w-5" />
@@ -314,7 +304,7 @@ const MonitorPage: React.FC = () => {
               </div>
             </div>
             {monitoringStatus.findings !== undefined && monitoringStatus.findings > 0 && (
-              <Alert className="mt-4 border-amber-200 bg-amber-50">
+              <Alert className="mt-4 border-amber-500/20 bg-amber-500/5">
                 <AlertTriangle className="h-4 w-4 text-amber-600" />
                 <AlertDescription className="text-amber-800">
                   {monitoringStatus.findings} active findings require attention
@@ -326,7 +316,7 @@ const MonitorPage: React.FC = () => {
       )}
 
       {/* Configuration */}
-      <Card>
+      <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
         <CardHeader>
           <CardTitle>Monitoring Configuration</CardTitle>
           <CardDescription>
@@ -373,8 +363,8 @@ const MonitorPage: React.FC = () => {
                 return (
                   <div
                     key={signal.id}
-                    className={`flex items-start space-x-3 p-4 border rounded-lg transition-colors ${
-                      selectedSignals.includes(signal.id) ? 'bg-blue-50/50 border-blue-200' : 'bg-muted/30'
+                    className={`flex items-start space-x-3 rounded-2xl border p-4 transition-colors ${
+                      selectedSignals.includes(signal.id) ? 'border-primary/20 bg-primary/5' : 'border-border/60 bg-background/25'
                     }`}
                   >
                     <Checkbox
@@ -475,10 +465,10 @@ const MonitorPage: React.FC = () => {
 
       {/* RMF Workflow Complete */}
       {isEnabled && (
-        <Card className="border-green-300 bg-gradient-to-r from-green-50 to-emerald-50">
+        <Card className="border-green-500/20 bg-green-500/5">
           <CardContent className="pt-6">
             <div className="flex items-center gap-4">
-              <div className="p-3 bg-green-100 rounded-full">
+              <div className="rounded-full bg-green-100 p-3">
                 <CheckCircle2 className="h-8 w-8 text-green-600" />
               </div>
               <div>
@@ -494,7 +484,7 @@ const MonitorPage: React.FC = () => {
 
       {/* Back Button */}
       <div className="flex justify-start pt-4">
-        <Button variant="outline" asChild>
+        <Button variant="outline" className="border-border/70 bg-background/30" asChild>
           <Link to={`/company/systems/${id}`}>
             ← Back to System Overview
           </Link>

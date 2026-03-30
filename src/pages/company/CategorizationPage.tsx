@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
-  ChevronRight,
   Lock,
   AlertCircle,
   Info,
@@ -34,6 +33,7 @@ import { rmfSystemsApi } from '@/api';
 import type { RmfSystem, GatesApiResponse } from '@/api';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LoadingOverlay, WorkflowLoadingCard } from '@/components/ui/loading-overlay';
+import WorkflowPageHeader from '@/components/company/WorkflowPageHeader';
 
 const INFO_TYPES = [
   { id: 'pii', label: 'PII (Personally Identifiable Information)' },
@@ -310,7 +310,7 @@ const CategorizationPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6 relative">
+    <div className="relative mx-auto max-w-5xl space-y-6">
       {/* Full-screen loading during lock operation */}
       <LoadingOverlay
         isLoading={isLocking}
@@ -319,22 +319,36 @@ const CategorizationPage: React.FC = () => {
         variant="fullscreen"
       />
 
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm">
-        <Link to="/company/systems" className="text-muted-foreground hover:text-foreground">
-          Systems
-        </Link>
-        <ChevronRight className="h-4 w-4 text-muted-foreground" />
-        <Link to={`/company/systems/${system.id}/overview`} className="text-muted-foreground hover:text-foreground">
-          {system.name}
-        </Link>
-        <ChevronRight className="h-4 w-4 text-muted-foreground" />
-        <span className="font-medium">Categorization</span>
-      </div>
+      <WorkflowPageHeader
+        systemHref={`/company/systems/${system.id}/overview`}
+        systemName={system.name}
+        stepLabel="Categorization"
+        eyebrow="RMF gate 1"
+        title="Categorization & privacy"
+        description={`Define information types, privacy applicability, and FIPS 199 impact levels for ${system.name}.`}
+        icon={Shield}
+        summaryItems={[
+          {
+            label: 'Overall impact',
+            value: computeOverallImpact(),
+            detail: 'Derived from the highest CIA selection.',
+          },
+          {
+            label: 'Gate status',
+            value: isLocked ? 'Locked' : 'In review',
+            detail: isLocked ? 'Categorization is authoritative.' : 'Human approval required before lock.',
+          },
+          {
+            label: 'Privacy',
+            value: formData.processesPii === 'yes' ? 'PII present' : formData.processesPii === 'no' ? 'No PII' : 'Undecided',
+            detail: formData.processesPii === 'yes' ? 'PIA will be required.' : 'Set once privacy threshold is complete.',
+          },
+        ]}
+      />
 
       {/* Locked Banner */}
       {isLocked && (
-        <Alert className="bg-green-500/10 border-green-500/30">
+        <Alert className="border-green-500/20 bg-green-500/10">
           <CheckCircle2 className="h-4 w-4 text-green-600" />
           <AlertDescription className="flex items-center justify-between w-full">
             <div>
@@ -350,16 +364,8 @@ const CategorizationPage: React.FC = () => {
         </Alert>
       )}
 
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold">Categorization & Privacy</h1>
-        <p className="text-muted-foreground mt-1">
-          Define information types and impact levels for {system.name}
-        </p>
-      </div>
-
       {/* Info Banner */}
-      <Alert>
+      <Alert className="border-border/60 bg-background/25">
         <Info className="h-4 w-4" />
         <AlertDescription>
           This step records the system's information types and impact levels per NIST 800-60 and FIPS 199.
@@ -368,7 +374,7 @@ const CategorizationPage: React.FC = () => {
       </Alert>
 
       {/* Information Types */}
-      <Card>
+      <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
         <CardHeader>
           <CardTitle>Information Types (NIST 800-60)</CardTitle>
           <CardDescription>Select all information types processed by this system</CardDescription>
@@ -379,7 +385,7 @@ const CategorizationPage: React.FC = () => {
               <div
                 key={type.id}
                 onClick={() => toggleInfoType(type.id)}
-                className={`flex items-center gap-3 p-3 rounded-md border cursor-pointer transition-colors ${
+                className={`flex items-center gap-3 rounded-xl border p-3 transition-colors ${
                   formData.infoTypes.includes(type.id)
                     ? 'border-primary bg-primary/5'
                     : 'border-border hover:bg-muted/50'
@@ -410,7 +416,7 @@ const CategorizationPage: React.FC = () => {
       </Card>
 
       {/* CIA Impact */}
-      <Card>
+      <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
         <CardHeader>
           <CardTitle>FIPS 199 CIA Impact</CardTitle>
           <CardDescription>Assess the potential impact of a security breach</CardDescription>
@@ -478,7 +484,7 @@ const CategorizationPage: React.FC = () => {
               {errors.availability && <p className="text-xs text-destructive">{errors.availability}</p>}
             </div>
           </div>
-          <div className="flex items-center gap-2 p-3 rounded-md bg-muted">
+          <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-background/25 p-3">
             <span className="text-sm text-muted-foreground">Overall Categorization:</span>
             <Badge variant="outline" className="font-semibold">
               {computeOverallImpact()}
@@ -488,7 +494,7 @@ const CategorizationPage: React.FC = () => {
       </Card>
 
       {/* Privacy Threshold */}
-      <Card>
+      <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
         <CardHeader>
           <CardTitle>Privacy Threshold / PIA</CardTitle>
           <CardDescription>Determine if a Privacy Impact Assessment is required</CardDescription>
@@ -529,7 +535,7 @@ const CategorizationPage: React.FC = () => {
               </Select>
             </div>
           </div>
-          <div className="flex items-center gap-2 p-3 rounded-md bg-muted">
+          <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-background/25 p-3">
             <span className="text-sm text-muted-foreground">PIA Required:</span>
             <Badge variant={formData.processesPii === 'yes' ? 'default' : 'outline'}>
               {formData.processesPii === 'yes' ? 'Yes' : formData.processesPii === 'no' ? 'No' : '—'}
@@ -550,7 +556,7 @@ const CategorizationPage: React.FC = () => {
       </Card>
 
       {/* Justification */}
-      <Card>
+      <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
         <CardHeader>
           <CardTitle>Justification</CardTitle>
           <CardDescription>Provide rationale for this categorization (required for audit)</CardDescription>
@@ -570,7 +576,7 @@ const CategorizationPage: React.FC = () => {
 
       {/* Lock Panel */}
       {!isLocked && (
-        <Card className="border-primary/50">
+        <Card className="border-primary/20 bg-primary/5">
           <CardContent className="pt-6">
             <div className="flex items-start gap-3 mb-4">
               <Checkbox

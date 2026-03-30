@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
-  ChevronRight,
   Lock,
   AlertCircle,
   Info,
@@ -29,12 +28,13 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
-import { useSystem, useBaseline, useSubmitBaseline, useLockBaseline, useGatesStatus } from '@/hooks/useSystems';
+import { useSystem, useBaseline, useSubmitBaseline, useLockBaseline, useGatesStatus, useCategorization } from '@/hooks/useSystems';
 import { rmfSystemsApi } from '@/api';
 import type { BaselineLevel as ApiBaselineLevel, RmfSystem, GatesApiResponse } from '@/api';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { System } from '@/lib/systemsStore';
 import { LoadingOverlay, WorkflowLoadingCard } from '@/components/ui/loading-overlay';
+import WorkflowPageHeader from '@/components/company/WorkflowPageHeader';
 
 type BaselineLevel = 'low' | 'moderate' | 'high';
 
@@ -112,12 +112,7 @@ function createSystemFromBackend(backend: RmfSystem): System {
     categorization: {
       status: categorizationLocked ? 'locked' : 'draft',
       lockedBy: categorizationLocked ? 'system' : undefined,
-      data: categorizationLocked ? {
-        infoTypes: [],
-        ciaImpact: { confidentiality: 'moderate', integrity: 'moderate', availability: 'moderate' },
-        piaRequired: false,
-        notes: '',
-      } : undefined,
+      data: undefined,
     },
     baseline: {
       status: baselineLocked ? 'locked' : 'draft',
@@ -142,6 +137,7 @@ const BaselinePage: React.FC = () => {
   // Backend API hooks
   const { data: backendSystem, isLoading: loadingSystem } = useSystem(id || '');
   const { data: backendBaseline, isLoading: loadingBackend } = useBaseline(id || '');
+  const { data: backendCategorization } = useCategorization(id || '');
   const { data: gatesData } = useGatesStatus(id || '');
   const submitBaselineMutation = useSubmitBaseline(id || '');
   const lockBaselineMutation = useLockBaseline(id || '');
@@ -231,9 +227,15 @@ const BaselinePage: React.FC = () => {
   }
 
   const getRecommendedBaseline = (): BaselineLevel => {
-    const cia = system.categorization.data?.ciaImpact;
-    if (!cia) return 'low';
-    const levels = [cia.confidentiality, cia.integrity, cia.availability];
+    const levels = [
+      backendCategorization?.data?.confidentiality,
+      backendCategorization?.data?.integrity,
+      backendCategorization?.data?.availability,
+    ]
+      .map((level) => String(level || '').toLowerCase())
+      .filter(Boolean);
+
+    if (levels.length === 0) return 'low';
     if (levels.includes('high')) return 'high';
     if (levels.includes('moderate')) return 'moderate';
     return 'low';
@@ -341,7 +343,7 @@ const BaselinePage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6 relative">
+    <div className="relative mx-auto max-w-5xl space-y-6">
       {/* Full-screen loading during lock operation */}
       <LoadingOverlay
         isLoading={isLocking}
@@ -350,22 +352,36 @@ const BaselinePage: React.FC = () => {
         variant="fullscreen"
       />
 
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm">
-        <Link to="/company/systems" className="text-muted-foreground hover:text-foreground">
-          Systems
-        </Link>
-        <ChevronRight className="h-4 w-4 text-muted-foreground" />
-        <Link to={`/company/systems/${system.id}/overview`} className="text-muted-foreground hover:text-foreground">
-          {system.name}
-        </Link>
-        <ChevronRight className="h-4 w-4 text-muted-foreground" />
-        <span className="font-medium">Baseline Selection</span>
-      </div>
+      <WorkflowPageHeader
+        systemHref={`/company/systems/${system.id}/overview`}
+        systemName={system.name}
+        stepLabel="Baseline selection"
+        eyebrow="RMF gate 2"
+        title="Baseline selection"
+        description={`Select and justify the FedRAMP control baseline for ${system.name}.`}
+        icon={Shield}
+        summaryItems={[
+          {
+            label: 'Recommended',
+            value: recommendedBaseline.toUpperCase(),
+            detail: 'Based on the current categorization impact levels.',
+          },
+          {
+            label: 'Selected',
+            value: selectedBaseline ? selectedBaseline.toUpperCase() : 'Pending',
+            detail: selectedBaseline ? 'Current working baseline choice.' : 'A human must select the baseline.',
+          },
+          {
+            label: 'Gate status',
+            value: isLocked ? 'Locked' : 'In review',
+            detail: isLocked ? 'Baseline is authoritative.' : 'Approval and rationale required before lock.',
+          },
+        ]}
+      />
 
       {/* Locked Banner */}
       {isLocked && (
-        <Alert className="bg-green-500/10 border-green-500/30">
+        <Alert className="border-green-500/20 bg-green-500/10">
           <CheckCircle2 className="h-4 w-4 text-green-600" />
           <AlertDescription className="flex items-center justify-between w-full">
             <div>
@@ -381,16 +397,8 @@ const BaselinePage: React.FC = () => {
         </Alert>
       )}
 
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold">Baseline Selection</h1>
-        <p className="text-muted-foreground mt-1">
-          Select the appropriate FedRAMP baseline for {system.name}
-        </p>
-      </div>
-
       {/* Recommendation Panel */}
-      <Alert className="bg-blue-500/10 border-blue-500/30">
+      <Alert className="border-border/60 bg-background/25">
         <Info className="h-4 w-4 text-blue-500" />
         <AlertDescription>
           <strong>Recommendation (Draft):</strong> Based on your categorization (CIA impact levels),
@@ -403,7 +411,7 @@ const BaselinePage: React.FC = () => {
       </Alert>
 
       {/* Baseline Selection Cards */}
-      <Card>
+      <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
         <CardHeader>
           <CardTitle>Select Baseline Level</CardTitle>
           <CardDescription>Choose the FedRAMP baseline that matches your system's requirements</CardDescription>
@@ -418,11 +426,11 @@ const BaselinePage: React.FC = () => {
               <div
                 key={option.level}
                 onClick={() => !isLocked && setSelectedBaseline(option.level)}
-                className={`relative p-4 rounded-lg border-2 transition-all cursor-pointer ${
+                className={`relative rounded-2xl border-2 p-4 transition-all ${
                   isSelected
                     ? 'border-primary bg-primary/5'
                     : 'border-border hover:border-muted-foreground/50'
-                } ${isLocked ? 'cursor-not-allowed opacity-70' : ''}`}
+                } ${isLocked ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}
               >
                 {isRecommended && (
                   <Badge className="absolute -top-2 right-4 bg-blue-500">Recommended</Badge>
@@ -457,7 +465,7 @@ const BaselinePage: React.FC = () => {
 
       {/* Downgrade Warning */}
       {isDowngrade() && !isLocked && (
-        <Alert variant="destructive" className="bg-yellow-500/10 border-yellow-500/50">
+        <Alert variant="destructive" className="border-yellow-500/30 bg-yellow-500/10">
           <AlertTriangle className="h-4 w-4 text-yellow-600" />
           <AlertDescription>
             <strong>Downgrade Warning:</strong> This baseline appears lower than the categorization
@@ -467,7 +475,7 @@ const BaselinePage: React.FC = () => {
       )}
 
       {/* Rationale */}
-      <Card>
+      <Card className="border-border/50 bg-gradient-to-br from-card to-card/70">
         <CardHeader>
           <CardTitle>Rationale</CardTitle>
           <CardDescription>Explain why this baseline is appropriate for your system</CardDescription>
@@ -508,7 +516,7 @@ const BaselinePage: React.FC = () => {
 
       {/* Lock Panel */}
       {!isLocked && (
-        <Card className="border-primary/50">
+        <Card className="border-primary/20 bg-primary/5">
           <CardContent className="pt-6">
             <div className="flex items-start gap-3 mb-4">
               <Checkbox
